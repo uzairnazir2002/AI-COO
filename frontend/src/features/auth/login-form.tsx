@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Labeled } from "@/components/ui/labeled";
 import { AuthLayout } from "@/features/auth/auth-layout";
-import { useLogin } from "@/features/auth/hooks";
+import { isNotConfirmed, useLogin } from "@/features/auth/hooks";
 import { bootstrapSession } from "@/lib/api/client";
 import { useAppStore } from "@/store/appStore";
 
@@ -20,6 +20,7 @@ export function LoginForm({ returnTo }: { returnTo?: string | null }) {
   const [recoveryCode, setRecoveryCode] = useState("");
   const [twoStep, setTwoStep] = useState(false);
   const [error, setError] = useState("");
+  const [notConfirmed, setNotConfirmed] = useState(false);
   const setSession = useAppStore((s) => s.setSession);
   const login = useLogin();
   const safeReturnTo = useMemo(() => {
@@ -32,6 +33,7 @@ export function LoginForm({ returnTo }: { returnTo?: string | null }) {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    setNotConfirmed(false);
     try {
       await login.mutateAsync({
         email,
@@ -57,6 +59,7 @@ export function LoginForm({ returnTo }: { returnTo?: string | null }) {
     } catch (err) {
       const message = err instanceof Error ? err.message : "Signing in did not work. Please try again.";
       if (/mfa/i.test(message)) setTwoStep(true);
+      setNotConfirmed(isNotConfirmed(err));
       setError(message);
     }
   }
@@ -89,7 +92,19 @@ export function LoginForm({ returnTo }: { returnTo?: string | null }) {
             I use two-step sign-in
           </button>
         )}
-        {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
+        {error ? (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+            {notConfirmed ? (
+              <>
+                {". "}
+                <Link className="underline underline-offset-4" href={`/auth/confirm?email=${encodeURIComponent(email)}`}>
+                  Enter your code
+                </Link>
+              </>
+            ) : null}
+          </p>
+        ) : null}
         <Button className="w-full" disabled={login.isPending} type="submit">
           {login.isPending ? "Signing in..." : "Sign in"}
         </Button>

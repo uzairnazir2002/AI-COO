@@ -55,6 +55,7 @@ async def app_error_handler(request: Request, exc: AppError):
             status_code=exc.status_code,
             message=str(exc),
             details=str(exc),
+            code=exc.code,
         ),
     )
 

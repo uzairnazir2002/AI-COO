@@ -41,6 +41,7 @@ class ConfirmIn(BaseModel):
     code: str | None = Field(default=None, min_length=6, max_length=6)
     email: EmailStr | None = None
     password: str | None = Field(default=None, min_length=8, max_length=128)
+    new_password: str | None = Field(default=None, min_length=8, max_length=128)
 
 
 class ResendConfirmationIn(BaseModel):
@@ -55,6 +56,7 @@ class ResendConfirmationOut(BaseModel):
 class DevConfirmationTokenOut(BaseModel):
     email: EmailStr
     token: str | None = None
+    code: str | None = None
     found: bool
 
 

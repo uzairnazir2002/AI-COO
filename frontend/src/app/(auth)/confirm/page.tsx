@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Labeled } from "@/components/ui/labeled";
 import { AuthLayout } from "@/features/auth/auth-layout";
-import { useConfirmRegistration, useResendConfirmation } from "@/features/auth/hooks";
+import { useConfirmRegistration, useLocalConfirmationCode, useResendConfirmation } from "@/features/auth/hooks";
+import { forgetSignUp, pendingPassword } from "@/features/auth/pending-sign-up";
 
 export default function ConfirmPage() {
   const router = useRouter();
@@ -23,12 +24,14 @@ export default function ConfirmPage() {
   const [cooldown, setCooldown] = useState(0);
   const confirm = useConfirmRegistration();
   const resend = useResendConfirmation();
+  const local = useLocalConfirmationCode(email ?? "").data;
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     const fromLink = params.get("token") || "";
-    setToken(fromLink);
+    // Without a code in the link, keep what the visitor may already have typed.
+    if (fromLink) setToken(fromLink);
     setLinkToken(fromLink);
     setEmail(params.get("email"));
   }, []);
@@ -69,7 +72,8 @@ export default function ConfirmPage() {
           setError("Enter your email and the 6-digit code.");
           return;
         }
-        await confirm.mutateAsync({ email: resolvedEmail, code: code.trim() });
+        await confirm.mutateAsync({ email: resolvedEmail, code: code.trim(), new_password: pendingPassword(resolvedEmail) });
+        forgetSignUp();
       }
       router.replace("/auth/login");
     } catch (err) {
@@ -79,14 +83,24 @@ export default function ConfirmPage() {
 
   return (
     <AuthLayout
-      title="Check your email"
-      description={email ? `We sent a 6-digit code to ${email}. Enter it here.` : "Enter your email and the 6-digit code we sent you."}
+      title={local?.emailsOff ? "Confirm your email" : "Check your email"}
+      description={local?.emailsOff ? "This copy of the app runs on your own computer and sends no emails." : email ? `We sent a 6-digit code to ${email}. Enter it here.` : "Enter your email and the 6-digit code we sent you."}
     >
       <form className="space-y-4" onSubmit={onSubmit}>
         {!email ? (
           <Labeled label="Email">
             <Input type="email" autoComplete="email" value={emailForResend} onChange={(e) => setEmailForResend(e.target.value)} />
           </Labeled>
+        ) : null}
+        {local?.emailsOff && local.code ? (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/50 p-3 text-sm">
+            <p>
+              Your code is <strong className="tabular-nums">{local.code}</strong>
+            </p>
+            <Button type="button" variant="outline" size="sm" onClick={() => setCode(local.code ?? "")}>
+              Use this code
+            </Button>
+          </div>
         ) : null}
         <Labeled label="6-digit code">
           <Input inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value)} />

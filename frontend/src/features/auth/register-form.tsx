@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Labeled } from "@/components/ui/labeled";
 import { AuthLayout } from "@/features/auth/auth-layout";
-import { useAcceptInvite, useRegister } from "@/features/auth/hooks";
+import { isNotConfirmed, useAcceptInvite, useRegister, useResendConfirmation } from "@/features/auth/hooks";
+import { rememberSignUp } from "@/features/auth/pending-sign-up";
 
 export function RegisterForm() {
   const router = useRouter();
@@ -18,6 +19,7 @@ export function RegisterForm() {
   const [inviteToken, setInviteToken] = useState("");
   const register = useRegister();
   const acceptInvite = useAcceptInvite();
+  const resend = useResendConfirmation();
   const inviteMode = inviteToken.length > 0;
 
   useEffect(() => {
@@ -35,7 +37,14 @@ export function RegisterForm() {
         router.replace("/auth/login");
         return;
       }
-      await register.mutateAsync({ email, password });
+      rememberSignUp(email, password);
+      try {
+        await register.mutateAsync({ email, password });
+      } catch (err) {
+        if (!isNotConfirmed(err)) throw err;
+        // Signed up before, but never entered the code: send a new one and carry on.
+        await resend.mutateAsync({ email });
+      }
       router.replace(`/auth/confirm?email=${encodeURIComponent(email)}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : inviteMode ? "The invitation could not be accepted" : "The account could not be created");
@@ -65,7 +74,7 @@ export function RegisterForm() {
           />
         </Labeled>
         {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
-        <Button className="w-full" disabled={register.isPending || acceptInvite.isPending} type="submit">
+        <Button className="w-full" disabled={register.isPending || acceptInvite.isPending || resend.isPending} type="submit">
           {inviteMode ? "Accept invitation" : "Create account"}
         </Button>
         <p className="text-center text-sm text-muted-foreground">

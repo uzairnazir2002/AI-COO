@@ -28,4 +28,5 @@ async def health(db: AsyncSession = Depends(get_db)):
         "redis": redis_ok,
         "auth_cookie_mode": settings.auth_cookie_mode,
         "env": settings.env,
+        "emails_off": settings.emails_off,
     }

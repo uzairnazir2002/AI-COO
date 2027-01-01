@@ -42,7 +42,7 @@ test.describe("auth confirm page (UI)", () => {
     }
     expect(token, "confirmation token not found in dev outbox after register").toBeTruthy();
 
-    await page.goto("/auth/confirm", { waitUntil: "domcontentloaded" });
+    await page.goto("/auth/confirm", { waitUntil: "networkidle" });
     await page.getByText("I have a long code from a link").click();
     await page.getByLabel("Code from the link").fill(token!);
     await Promise.all([
@@ -54,5 +54,36 @@ test.describe("auth confirm page (UI)", () => {
     await page.getByLabel("Password").fill(password);
     await page.getByRole("button", { name: /Sign in/i }).click();
     await page.waitForURL(/\/app\/(dashboard|orgs)/, { timeout: 30_000 });
+  });
+
+  test("signing up twice still works, with the latest password", async ({ page, request }, testInfo) => {
+    const health = (await (await request.get(`${apiBase}/health`)).json()) as { emails_off?: boolean };
+    test.skip(!health.emails_off, "this backend sends real emails");
+    const email = `e2e_twice_${Date.now()}-w${testInfo.workerIndex}@example.com`;
+    const signUp = async (password: string) => {
+      await page.goto("/auth/register");
+      await page.getByLabel("Email").fill(email);
+      await page.getByLabel("Password").fill(password);
+      await page.getByRole("button", { name: "Create account" }).click();
+      await page.waitForURL(/\/auth\/confirm\?email=/);
+      await expect(page.getByText("sends no emails")).toBeVisible();
+    };
+    const signIn = async (password: string) => {
+      await page.getByLabel("Email").fill(email);
+      await page.getByLabel("Password").fill(password);
+      await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    };
+
+    await signUp("First-password1");
+    await page.goto("/auth/login");
+    await signIn("First-password1");
+    await expect(page.getByRole("link", { name: "Enter your code" })).toBeVisible();
+
+    await signUp("Second-password2");
+    await page.getByRole("button", { name: "Use this code" }).click();
+    await page.getByRole("button", { name: "Confirm", exact: true }).click();
+    await page.waitForURL(/\/auth\/login/);
+    await signIn("Second-password2");
+    await page.waitForURL(/\/app\/orgs/);
   });
 });

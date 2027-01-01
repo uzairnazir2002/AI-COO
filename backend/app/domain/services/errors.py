@@ -1,5 +1,6 @@
 ﻿class AppError(Exception):
     status_code = 400
+    code: str | None = None
 
 
 class UnauthorizedError(AppError):
@@ -16,6 +17,12 @@ class NotFoundError(AppError):
 
 class ConflictError(AppError):
     status_code = 409
+
+
+class AccountNotConfirmedError(ConflictError):
+    """The account exists, but its owner has not entered the code from the email yet."""
+
+    code = "account_not_confirmed"
 
 
 class LimitExceededError(AppError):
