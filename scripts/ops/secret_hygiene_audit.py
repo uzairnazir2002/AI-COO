@@ -7,18 +7,18 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-
 SECRET_ENV_KEYS = [
     "SECRET_KEY",
     "DATABASE_URL",
     "REDIS_URL",
     "MINIO_SECRET_KEY",
     "SMTP_PASSWORD",
+    "AI_GEMINI_API_KEY",
+    "AI_GROQ_API_KEY",
     "AI_OPENAI_API_KEY",
     "STRIPE_SECRET_KEY",
     "STRIPE_WEBHOOK_SECRET",
     "PLAID_SECRET",
-    "PLAID_WEBHOOK_SECRET",
 ]
 
 PLACEHOLDER_RE = re.compile(
@@ -28,6 +28,8 @@ PLACEHOLDER_RE = re.compile(
 
 SENSITIVE_VALUE_PATTERNS = {
     "openai_key": re.compile(r"\bsk-[A-Za-z0-9]{20,}\b"),
+    "google_key": re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b"),
+    "groq_key": re.compile(r"\bgsk_[A-Za-z0-9]{20,}\b"),
     "stripe_secret": re.compile(r"\bsk_(?:live|test)_[A-Za-z0-9]{16,}\b"),
     "github_token": re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b"),
     "aws_access_key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, CheckCircle2, Info, XCircle } from "lucide-react";
 
 import { useToastStore } from "@/components/common/use-toast";
@@ -29,16 +28,12 @@ export function Toaster() {
 
   return (
     <div className="pointer-events-none fixed bottom-4 right-4 z-[120] flex w-[min(92vw,380px)] flex-col gap-3">
-      <AnimatePresence>
         {toasts.map((toast) => {
           const Icon = iconByVariant[toast.variant ?? "default"];
           return (
-            <motion.div
+            <div
               key={toast.id}
-              initial={{ opacity: 0, y: 16, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 12, scale: 0.98 }}
-              className="pointer-events-auto rounded-[22px] border border-border/70 bg-card/95 p-4 shadow-2xl backdrop-blur-xl"
+              className="pointer-events-auto animate-toast rounded-xl border border-border/70 bg-card p-4 shadow-2xl backdrop-blur-xl"
             >
               <div className="flex items-start gap-3">
                 <div className="mt-0.5 rounded-xl bg-primary/10 p-2 text-primary">
@@ -49,10 +44,9 @@ export function Toaster() {
                   {toast.description ? <p className="mt-1 text-xs leading-5 text-muted-foreground">{toast.description}</p> : null}
                 </div>
               </div>
-            </motion.div>
+            </div>
           );
         })}
-      </AnimatePresence>
     </div>
   );
 }

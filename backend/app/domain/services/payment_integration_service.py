@@ -1,14 +1,14 @@
 from __future__ import annotations
 
-import json
 import uuid
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
-from decimal import Decimal, ROUND_HALF_UP
+from datetime import UTC, date, datetime
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 import stripe
 
+from app.core.money import ZERO_DECIMAL_CURRENCIES
 from app.domain.repos.audit_repo import AuditRepo
 from app.domain.repos.payment_repo import PaymentRepo
 
@@ -194,24 +194,19 @@ class PaymentIntegrationService:
         raise ValueError("Invalid Stripe event payload: unable to normalize event")
 
     def _construct_stripe_event(self, *, payload: bytes, signature_header: str | None) -> dict[str, Any]:
-        if self.stripe_webhook_secret:
-            if not signature_header:
-                raise ValueError("Missing Stripe signature header")
-            try:
-                event = stripe.Webhook.construct_event(
-                    payload=payload,
-                    sig_header=signature_header,
-                    secret=self.stripe_webhook_secret,
-                )
-                return self._normalize_event(event)
-            except Exception as exc:
-                raise ValueError(f"Invalid Stripe webhook signature: {exc}") from exc
+        if not self.stripe_webhook_secret:
+            raise ValueError("Stripe webhooks are not configured: STRIPE_WEBHOOK_SECRET is missing")
+        if not signature_header:
+            raise ValueError("Missing Stripe signature header")
         try:
-            parsed = json.loads(payload.decode("utf-8"))
-            event = stripe.Event.construct_from(parsed, self.stripe_secret_key)
+            event = stripe.Webhook.construct_event(
+                payload=payload,
+                sig_header=signature_header,
+                secret=self.stripe_webhook_secret,
+            )
             return self._normalize_event(event)
         except Exception as exc:
-            raise ValueError(f"Invalid Stripe webhook payload: {exc}") from exc
+            raise ValueError(f"Invalid Stripe webhook signature: {exc}") from exc
 
     async def _resolve_org_and_connection(
         self, *, event: dict, obj: dict
@@ -252,13 +247,14 @@ class PaymentIntegrationService:
             return None
 
         direction, amount_minor, entry_type = mapped
-        amount = (Decimal(amount_minor) / Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        currency_code = str(obj.get("currency") or "USD").upper()
+        units = Decimal("1") if currency_code in ZERO_DECIMAL_CURRENCIES else Decimal("100")
+        amount = (Decimal(amount_minor) / units).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         created_unix = event.get("created") or obj.get("created")
         if isinstance(created_unix, int):
-            occurred_at = datetime.fromtimestamp(created_unix, tz=timezone.utc)
+            occurred_at = datetime.fromtimestamp(created_unix, tz=UTC)
         else:
-            occurred_at = datetime.now(tz=timezone.utc)
-        currency_code = str(obj.get("currency") or "USD").upper()
+            occurred_at = datetime.now(tz=UTC)
         description = obj.get("description") or obj.get("statement_descriptor") or str(event.get("type") or "")
         return {
             "org_id": org_id,

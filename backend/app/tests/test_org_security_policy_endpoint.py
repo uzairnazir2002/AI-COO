@@ -37,6 +37,8 @@ async def test_update_settings_allows_editor_financial_fields(monkeypatch):
 
         async def update_settings(self, *_args, **_kwargs):
             return SimpleNamespace(
+                currency="USD",
+                timezone="UTC",
                 starting_cash=Decimal("1000.00"),
                 runway_alert_threshold_days=60,
                 vendor_concentration_threshold_pct=Decimal("50.00"),

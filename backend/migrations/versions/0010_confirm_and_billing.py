@@ -5,10 +5,9 @@ Revises: 0009_plans_usage_import_history
 Create Date: 2026-03-06
 """
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects import postgresql
-
 
 revision = "0010_confirm_and_billing"
 down_revision = "0009_plans_usage_import_history"

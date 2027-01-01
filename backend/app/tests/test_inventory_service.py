@@ -1,6 +1,7 @@
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import pytest
@@ -26,8 +27,13 @@ class _StockLevel:
     on_hand_qty: Decimal
 
 
+async def _utc(_query):
+    return "UTC"
+
+
 class _Repo:
     def __init__(self):
+        self.db = SimpleNamespace(scalar=_utc)
         self.items: list[_Item] = []
         self.stock_levels: dict[tuple[UUID, UUID | None], Decimal] = {}
         self.outbound: dict[tuple[UUID, UUID | None], Decimal] = {}
@@ -88,16 +94,14 @@ class _Repo:
     async def create_purchase_order(self, row):
         return row
 
-    async def outbound_quantity(self, org_id, item_id, location_id, from_dt, to_dt):
-        _ = (org_id, from_dt, to_dt)
-        return self.outbound.get((item_id, location_id), Decimal("0"))
+    async def quantities_on_hand(self, org_id):
+        return self.stock_levels
 
-    async def open_purchase_quantity(self, org_id, item_id, location_id, horizon_date):
-        _ = (org_id, horizon_date)
-        return self.open_po.get((item_id, location_id), Decimal("0"))
+    async def quantities_used(self, org_id, from_dt, to_dt):
+        return self.outbound
 
-    async def upsert_sales_velocity(self, **kwargs):
-        return kwargs
+    async def quantities_on_order(self, org_id, horizon_date):
+        return self.open_po
 
 
 @pytest.mark.asyncio
@@ -198,5 +202,5 @@ async def test_forecast_marks_high_risk_when_cover_is_short():
     assert line.units_per_day == Decimal("1.0000")
     assert line.days_of_cover == Decimal("5.0")
     assert line.projected_stockout_date <= (
-        datetime.now(tz=timezone.utc).date() + timedelta(days=6)
+        datetime.now(tz=UTC).date() + timedelta(days=6)
     )

@@ -15,7 +15,7 @@ export const DialogOverlay = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Overlay>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
 >(({ className, ...props }, ref) => (
-  <DialogPrimitive.Overlay ref={ref} className={cn("fixed inset-0 z-50 bg-background/70 backdrop-blur-sm", className)} {...props} />
+  <DialogPrimitive.Overlay ref={ref} className={cn("fixed inset-0 z-50 bg-foreground/30 dark:bg-background/70", className)} {...props} />
 ));
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
@@ -36,16 +36,16 @@ export const DialogContent = React.forwardRef<
       <DialogPrimitive.Content
         ref={ref}
         onCloseAutoFocus={handleCloseAutoFocus}
+        // Most dialogs are a title and a form; the ones with a description name it themselves.
+        aria-describedby={undefined}
         className={cn(
-          "fixed left-1/2 top-1/2 z-50 grid w-[min(92vw,760px)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-[28px] border border-border bg-card p-6 shadow-2xl",
+          "fixed left-1/2 top-1/2 z-50 grid max-h-[90dvh] content-start w-[min(92vw,760px)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-2xl",
           className,
         )}
         {...props}
       >
-        <DialogPrimitive.Title className="sr-only">Dialog</DialogPrimitive.Title>
-        <DialogPrimitive.Description className="sr-only">Dialog content</DialogPrimitive.Description>
         {children}
-        <DialogPrimitive.Close className="absolute right-4 top-4 rounded-full p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground">
+        <DialogPrimitive.Close className="absolute right-3 top-3 rounded-full p-2.5 text-muted-foreground transition hover:bg-muted hover:text-foreground">
           <X className="h-4 w-4" />
           <span className="sr-only">Close</span>
         </DialogPrimitive.Close>
@@ -56,7 +56,7 @@ export const DialogContent = React.forwardRef<
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 export function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex flex-col space-y-2 text-left", className)} {...props} />;
+  return <div className={cn("flex flex-col space-y-1.5 pr-8 text-left", className)} {...props} />;
 }
 
 export function DialogTitle({ className, ...props }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>) {

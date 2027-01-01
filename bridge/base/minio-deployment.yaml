@@ -25,7 +25,9 @@ spec:
         spec:
             containers:
                 - name: minio
-                  image: minio/minio:latest
+                  image: cgr.dev/chainguard/minio:latest
+                  securityContext:
+                    runAsUser: 0
                   imagePullPolicy: IfNotPresent
                   args:
                     - server

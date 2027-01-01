@@ -7,10 +7,9 @@ Create Date: 2026-03-27 06:20:00
 
 from collections.abc import Sequence
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects import postgresql
-
 
 revision: str = "0027_inventory_forecasting_foundation"
 down_revision: str | None = "0026_alerts_location_scope"

@@ -5,7 +5,6 @@ from cryptography.fernet import Fernet
 
 from app.core.config import get_settings
 
-
 _PREFIX = "enc:v1:"
 
 

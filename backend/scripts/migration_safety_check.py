@@ -4,7 +4,6 @@ import os
 import subprocess
 import sys
 
-
 os.environ.setdefault("SECRET_KEY", "migration-safety-local")
 os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://ai_coo:ai_coo@localhost:5432/ai_coo")
 os.environ.setdefault("REDIS_URL", "redis://localhost:6379/0")

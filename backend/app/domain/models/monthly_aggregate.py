@@ -1,5 +1,5 @@
 ﻿import uuid
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from sqlalchemy import Date, DateTime, ForeignKey, Numeric, UniqueConstraint
@@ -22,5 +22,5 @@ class MonthlyAggregate(Base, UUIDPrimaryKeyMixin):
     expense_total: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=0)
     net_total: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=0)
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(tz=timezone.utc), nullable=False
+        DateTime(timezone=True), default=lambda: datetime.now(tz=UTC), nullable=False
     )

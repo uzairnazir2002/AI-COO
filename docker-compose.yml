@@ -6,24 +6,32 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-ai_coo}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ai_coo}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ai_coo} -d ${POSTGRES_DB:-ai_coo}"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
 
   redis:
     image: redis:7
     ports:
-      - "6379:6379"
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
 
   minio:
-    image: minio/minio:latest
+    # Docker Hub no longer serves minio/minio; this is a maintained build of the same server.
+    image: ${MINIO_IMAGE:-cgr.dev/chainguard/minio:latest}
+    user: "0:0"
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
       MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "127.0.0.1:${MINIO_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
     volumes:
       - miniodata:/data
 
@@ -35,12 +43,15 @@ services:
     environment:
       APP_ROLE: api
     depends_on:
-      - postgres
-      - redis
-      - minio
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      minio:
+        condition: service_started
     ports:
-      - "8000:8000"
-    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=*"
+      - "${BACKEND_PORT:-8000}:8000"
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='${FORWARDED_ALLOW_IPS:-127.0.0.1}'"
 
   worker:
     build:
@@ -51,9 +62,12 @@ services:
     environment:
       APP_ROLE: worker
     depends_on:
-      - postgres
-      - redis
-      - minio
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      minio:
+        condition: service_started
     command: celery -A app.jobs.celery_app.celery_app worker --loglevel=INFO --concurrency=${WORKER_CONCURRENCY:-3} --prefetch-multiplier=${WORKER_PREFETCH_MULTIPLIER:-1}
 
   beat:
@@ -65,19 +79,27 @@ services:
     environment:
       APP_ROLE: beat
     depends_on:
-      - postgres
-      - redis
-    command: celery -A app.jobs.celery_app.celery_app beat --loglevel=INFO
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    command: celery -A app.jobs.celery_app.celery_app beat --loglevel=INFO --schedule=/tmp/celerybeat-schedule
 
   frontend:
     build:
       context: ./frontend
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+        NEXT_PUBLIC_AUTH_MODE: ${NEXT_PUBLIC_AUTH_MODE:-bearer}
+        NEXT_PUBLIC_MINIO_PUBLIC_BASE_URL: ${NEXT_PUBLIC_MINIO_PUBLIC_BASE_URL:-http://localhost:9000}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
     env_file:
       - ${ENV_FILE:-.env}
     depends_on:
       - backend
     ports:
-      - "3000:3000"
+      - "${FRONTEND_PORT:-3000}:3000"
 
 volumes:
   pgdata:

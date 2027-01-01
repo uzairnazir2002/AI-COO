@@ -2,16 +2,21 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { api } from "@/lib/api/client";
+import { ApiError, api } from "@/lib/api/client";
 import { apiPaths } from "@/lib/api/endpoints";
 import {
+  type AiAction,
+  type AiChatMessage,
+  type AiChatStatus,
+  aiActionSchema,
   aiChatResponseSchema,
   aiChatSessionDetailSchema,
   aiChatSessionSchema,
+  aiChatStatusSchema,
 } from "@/lib/api/schemas";
 import { qk } from "@/lib/query/keys";
 import { useAppStore } from "@/store/appStore";
-import type { AiChatMessage, AiChatSession, AiChatSessionDetail } from "@/types/domain";
+import type { AiChatSession, AiChatSessionDetail } from "@/types/domain";
 
 type ListSessionOpts = {
   mineOnly?: boolean;
@@ -61,11 +66,41 @@ export function useAiChatSession(sessionId: string | null) {
   });
 }
 
+export function useAiChatStatus() {
+  const orgId = useAppStore((s) => s.selectedOrgId);
+  return useQuery({
+    queryKey: qk.aiChatStatus(orgId || ""),
+    queryFn: () =>
+      api<AiChatStatus>(`${apiPaths.aiChatStatus}?${new URLSearchParams({ org_id: orgId || "" })}`, {
+        schema: aiChatStatusSchema,
+      }),
+    enabled: Boolean(orgId),
+  });
+}
+
+export function useDecideAiAction() {
+  const orgId = useAppStore((s) => s.selectedOrgId);
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, approve }: { id: string; approve: boolean }) =>
+      api<AiAction>(apiPaths.aiActionDecision(id), {
+        method: "POST",
+        body: JSON.stringify({ org_id: orgId, approve }),
+        schema: aiActionSchema,
+      }),
+    // An approved change can show up on any page, and a refused one means this page is out of date.
+    onSettled: () => qc.invalidateQueries(),
+  });
+}
+
 export function useCreateAiChatSession() {
   const orgId = useAppStore((s) => s.selectedOrgId);
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (payload: CreateSessionPayload) => {
+      if (!orgId) {
+        throw new ApiError("Select an organization before starting an AI chat session.", 400);
+      }
       const out = await api<AiChatSession>(apiPaths.aiChatSessions, {
         method: "POST",
         body: JSON.stringify({
@@ -86,6 +121,9 @@ export function useSendAiChatMessage() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (payload: SendMessagePayload) => {
+      if (!orgId) {
+        throw new ApiError("Select an organization before sending messages.", 400);
+      }
       const out = await api<{ session_id: string; message: AiChatMessage }>(apiPaths.aiChat, {
         method: "POST",
         body: JSON.stringify({
@@ -98,9 +136,12 @@ export function useSendAiChatMessage() {
       });
       return aiChatResponseSchema.parse(out);
     },
-    onSuccess: async (result) => {
-      await qc.invalidateQueries({ queryKey: qk.aiChatSession(orgId || "", result.session_id) });
-      await qc.invalidateQueries({ queryKey: ["aiChatSessions", orgId || ""] });
+    // Also after a failure: the question itself may have been saved and counted.
+    onSettled: (_result, _error, payload) => {
+      void qc.invalidateQueries({ queryKey: ["aiChatSessions", orgId || ""] });
+      void qc.invalidateQueries({ queryKey: qk.aiChatStatus(orgId || "") });
+      // Waited for, so that the question does not disappear before the saved one is on screen.
+      return qc.invalidateQueries({ queryKey: qk.aiChatSession(orgId || "", payload.sessionId) });
     },
   });
 }

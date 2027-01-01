@@ -1,7 +1,7 @@
+import uuid
 from decimal import Decimal
 from importlib import reload
 from types import SimpleNamespace
-import uuid
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient

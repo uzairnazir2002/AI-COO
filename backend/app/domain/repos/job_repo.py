@@ -1,5 +1,4 @@
 import uuid
-
 from datetime import datetime
 
 from sqlalchemy import func, or_, select
@@ -8,6 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.models.job_state import JobState
 from app.utils.time import utc_now
+
+FINISHED_STATUSES = frozenset({"SUCCEEDED", "FAILED", "CANCELLED"})
 
 
 class JobRepo:
@@ -19,6 +20,18 @@ class JobRepo:
         if org_id is not None:
             stmt = stmt.where(JobState.org_id == org_id)
         return await self.db.scalar(stmt)
+
+    @staticmethod
+    def _start_new_run(state: JobState, task_id: str) -> None:
+        """Give a finished job the id of its new run, so the id returned to the caller can be followed."""
+        if state.task_id == task_id or state.status not in FINISHED_STATUSES:
+            return
+        state.task_id = task_id
+        state.status = "PENDING"
+        state.progress = 0
+        state.result = None
+        state.retry_count = 0
+        state.last_retry_at = None
 
     async def upsert_pending(
         self,
@@ -79,6 +92,7 @@ class JobRepo:
         state.org_id = org_id
         state.request_id = request_id
         state.correlation_id = correlation_id
+        self._start_new_run(state, task_id)
         if state.status in {"RUNNING", "RETRYING", "SUCCEEDED"}:
             state.updated_at = utc_now()
             await self.db.flush()
@@ -146,7 +160,8 @@ class JobRepo:
                 await self.db.flush()
             return state
 
-        # Preserve existing task_id; API enqueue and worker execution should refer to one stable identifier.
+        # While a job is waiting or running, everyone keeps the id the API gave out. A new run gets a new id.
+        self._start_new_run(state, task_id)
         state.status = "RUNNING"
         state.task_name = task_name
         state.job_name = task_name

@@ -1,6 +1,6 @@
+import uuid
 from datetime import timedelta
 from types import SimpleNamespace
-import uuid
 
 import pytest
 

@@ -4,38 +4,52 @@ import json
 import uuid
 from datetime import date
 
-from fastapi import APIRouter, Body, Depends, File, Form, Header, HTTPException, Query, Request, Response, UploadFile
+from fastapi import (
+    APIRouter,
+    Body,
+    Depends,
+    File,
+    Form,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+)
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, get_org_context, require_roles
+from app.core.config import get_settings
 from app.db.session import get_db
 from app.domain.models.user import User
 from app.domain.repos.audit_repo import AuditRepo
-from app.domain.repos.import_repo import ImportRepo
-from app.domain.repos.import_profile_repo import ImportProfileRepo
 from app.domain.repos.idempotency_repo import IdempotencyRepo
+from app.domain.repos.import_profile_repo import ImportProfileRepo
+from app.domain.repos.import_repo import ImportRepo
 from app.domain.repos.job_repo import JobRepo
 from app.domain.repos.location_repo import LocationRepo
-from app.domain.repos.notification_repo import NotificationRepo
 from app.domain.repos.plan_repo import PlanRepo
 from app.domain.repos.transaction_repo import TransactionRepo
 from app.domain.schemas.common import TransactionOut
 from app.domain.schemas.transaction import (
     BulkCategoryRemapIn,
     CSVImportOut,
+    ImportHistoryItem,
+    ImportHistoryPageOut,
     ImportMappingProfileIn,
     ImportMappingProfileOut,
     ImportMappingProfileUpdateIn,
-    ImportHistoryItem,
-    ImportHistoryPageOut,
     TransactionCreateIn,
     TransactionPageOut,
     TransactionUpdateIn,
 )
-from app.domain.services.import_profile_service import ImportProfileService
-from app.domain.services.idempotency_service import IdempotencyService
 from app.domain.services.alerts_refresh_service import AlertRefreshService
+from app.domain.services.errors import ForbiddenError, NotFoundError
+from app.domain.services.idempotency_service import IdempotencyService
+from app.domain.services.import_profile_service import ImportProfileService
+from app.domain.services.location_service import LocationService
 from app.domain.services.read_cache_service import (
     analytics_summary_cache_prefix,
     cache_delete_prefix,
@@ -44,12 +58,8 @@ from app.domain.services.read_cache_service import (
     transactions_cache_key,
     transactions_cache_prefix,
 )
-from app.domain.services.errors import ForbiddenError, NotFoundError
-from app.domain.services.location_service import LocationService
-from app.domain.services.notification_service import NotificationService
 from app.domain.services.transaction_service import TransactionService
 from app.domain.services.usage_service import UsageService
-from app.core.config import get_settings
 from app.utils.idempotency_request import bytes_sha256, request_hash
 
 router = APIRouter()
@@ -64,37 +74,6 @@ def _apply_alert_recalc_headers(response: Response, *, task_id: str, status: str
     response.headers["X-Alert-Recalc-Task-Id"] = task_id
     response.headers["X-Alert-Recalc-Status"] = status
     response.headers["X-Alert-Recalc-Queued"] = "true" if enqueued else "false"
-
-
-async def _notify_alert_recalc(
-    *,
-    db: AsyncSession,
-    org_id: uuid.UUID,
-    source: str,
-    task_id: str,
-    status: str,
-    enqueued: bool,
-) -> None:
-    title = "Alert refresh queued" if enqueued else "Alert refresh already pending"
-    message = (
-        f"{source} enqueued alert refresh job {task_id} ({status})."
-        if enqueued
-        else f"{source} reused pending alert refresh job {task_id} ({status})."
-    )
-    await NotificationService(NotificationRepo(db)).create_org_notification(
-        org_id=org_id,
-        category="OPS",
-        title=title,
-        message=message,
-        link="/app/activity",
-        metadata_json={
-            "event": "alert.recalc.enqueue",
-            "source": source,
-            "task_id": task_id,
-            "status": status,
-            "enqueued": enqueued,
-        },
-    )
 
 
 @router.post("", response_model=dict)
@@ -150,14 +129,6 @@ async def create_tx(
         "job_state",
         refresh.task_id,
         {"source": "transaction.create", "status": refresh.status, "enqueued": refresh.enqueued},
-    )
-    await _notify_alert_recalc(
-        db=db,
-        org_id=body.org_id,
-        source="transaction.create",
-        task_id=refresh.task_id,
-        status=refresh.status,
-        enqueued=refresh.enqueued,
     )
     _apply_alert_recalc_headers(
         response,
@@ -274,14 +245,6 @@ async def update_tx(
         refresh.task_id,
         {"source": "transaction.update", "status": refresh.status, "enqueued": refresh.enqueued},
     )
-    await _notify_alert_recalc(
-        db=db,
-        org_id=org_id,
-        source="transaction.update",
-        task_id=refresh.task_id,
-        status=refresh.status,
-        enqueued=refresh.enqueued,
-    )
     _apply_alert_recalc_headers(
         response,
         task_id=refresh.task_id,
@@ -325,14 +288,6 @@ async def delete_tx(
         "job_state",
         refresh.task_id,
         {"source": "transaction.delete", "status": refresh.status, "enqueued": refresh.enqueued},
-    )
-    await _notify_alert_recalc(
-        db=db,
-        org_id=org_id,
-        source="transaction.delete",
-        task_id=refresh.task_id,
-        status=refresh.status,
-        enqueued=refresh.enqueued,
     )
     _apply_alert_recalc_headers(
         response,
@@ -468,14 +423,6 @@ async def import_csv(
                 "inserted_count": inserted,
             },
         )
-        await _notify_alert_recalc(
-            db=db,
-            org_id=org_id,
-            source="transaction.import_csv",
-            task_id=refresh.task_id,
-            status=refresh.status,
-            enqueued=refresh.enqueued,
-        )
         _apply_alert_recalc_headers(
             response,
             task_id=refresh.task_id,
@@ -595,14 +542,6 @@ async def bulk_remap_category(
                 "enqueued": refresh.enqueued,
                 "updated_count": updated_count,
             },
-        )
-        await _notify_alert_recalc(
-            db=db,
-            org_id=body.org_id,
-            source="transaction.bulk_remap_category",
-            task_id=refresh.task_id,
-            status=refresh.status,
-            enqueued=refresh.enqueued,
         )
         _apply_alert_recalc_headers(
             response,

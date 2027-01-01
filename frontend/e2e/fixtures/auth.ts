@@ -13,7 +13,7 @@ type AuthSession = {
 
 type SessionOrg = {
   org_id: string;
-  role: "OWNER" | "EDITOR" | "VIEWER";
+  role: "OWNER" | "EDITOR" | "MANAGER" | "VIEWER";
   name: string;
 };
 
@@ -22,7 +22,8 @@ type Fixtures = {
   authenticatedPage: void;
 };
 
-const apiBase = process.env.E2E_API_URL || "http://localhost:8000/api/v1";
+// Prefer IPv4 loopback by default on Windows (some setups bind the API to 127.0.0.1 but not ::1).
+const apiBase = process.env.E2E_API_URL || "http://127.0.0.1:8000/api/v1";
 const authMode = (process.env.E2E_AUTH_MODE || "bearer") as "bearer" | "cookie";
 const csrfCookieName = process.env.E2E_CSRF_COOKIE_NAME || "ai_coo_csrf_token";
 const csrfHeaderName = process.env.E2E_CSRF_HEADER_NAME || "X-CSRF-Token";
@@ -84,9 +85,15 @@ function nextUniqueIdentity(workerIndex: number) {
 }
 
 async function ensureRegistered(page: Page, email: string, password: string, errorPrefix = "register failed") {
-  const reg = await postWithCookieCsrf(page, `${apiBase}/auth/register`, {
+  let reg = await postWithCookieCsrf(page, `${apiBase}/auth/register`, {
     data: { email, password },
   });
+  if (reg.status() === 429) {
+    await delay(loginBackoffMaxMs);
+    reg = await postWithCookieCsrf(page, `${apiBase}/auth/register`, {
+      data: { email, password },
+    });
+  }
   if (![200, 409].includes(reg.status())) {
     throw new Error(`${errorPrefix}: ${reg.status()} ${await reg.text()}`);
   }
@@ -101,7 +108,11 @@ async function withCookieCsrfHeaders(
   page: Page,
   headers?: Record<string, string>,
 ): Promise<Record<string, string> | undefined> {
-  if (authMode !== "cookie") return headers;
+  /**
+   * When the API runs with AUTH_COOKIE_MODE, register/login set session cookies even if E2E uses
+   * bearer tokens from the JSON body. Mutating requests that carry those cookies require a matching
+   * CSRF header — so always forward the CSRF cookie when present, not only for E2E_AUTH_MODE=cookie.
+   */
   const csrfToken = await readCookieFromContext(page, csrfCookieName);
   if (!csrfToken) return headers;
   return {
@@ -120,6 +131,40 @@ async function postWithCookieCsrf(
     data: options.data,
     headers,
   });
+}
+
+/** Minimal session shape for E2E calls that must work in bearer or cookie auth mode. */
+export type E2eAuthSessionSlice = {
+  authMode: "bearer" | "cookie";
+  accessToken?: string;
+  orgId?: string;
+};
+
+export async function e2eAuthenticatedPost(page: Page, url: string, data: unknown, session: E2eAuthSessionSlice) {
+  const orgHeaders: Record<string, string> = {};
+  if (session.orgId) orgHeaders["X-Org-Id"] = session.orgId;
+  if (session.authMode === "bearer") {
+    const token = session.accessToken;
+    if (!token) throw new Error("E2E bearer mode requires accessToken on auth session");
+    return page.request.post(url, {
+      data,
+      headers: { Authorization: `Bearer ${token}`, ...orgHeaders },
+    });
+  }
+  return postWithCookieCsrf(page, url, { data, headers: orgHeaders });
+}
+
+export async function e2eAuthenticatedGet(page: Page, url: string, session: E2eAuthSessionSlice) {
+  const orgHeaders: Record<string, string> = {};
+  if (session.orgId) orgHeaders["X-Org-Id"] = session.orgId;
+  if (session.authMode === "bearer") {
+    const token = session.accessToken;
+    if (!token) throw new Error("E2E bearer mode requires accessToken on auth session");
+    return page.request.get(url, {
+      headers: { Authorization: `Bearer ${token}`, ...orgHeaders },
+    });
+  }
+  return page.request.get(url, { headers: orgHeaders });
 }
 
 async function loginWithBackoff(page: Page, email: string, password: string) {
@@ -198,6 +243,14 @@ async function seedBrowserSessionState(page: Page, session: AuthSession) {
       refreshToken: session.refreshToken,
     },
   );
+}
+
+async function loginThroughUi(page: Page, email: string, password: string) {
+  await page.goto("/auth/login", { waitUntil: "domcontentloaded" });
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: /Sign in/i }).click();
+  await page.waitForURL(/\/(app\/(dashboard|orgs)|auth\/login)/, { timeout: 30_000 });
 }
 
 export const test = base.extend<Fixtures>({
@@ -312,8 +365,16 @@ export const test = base.extend<Fixtures>({
   },
 
   authenticatedPage: async ({ page, authSession }, use) => {
+    const forcedViewport = process.env.E2E_FORCE_VIEWPORT;
+    if (forcedViewport) {
+      const parts = forcedViewport.split("x").map((p) => Number.parseInt(p, 10));
+      if (parts.length === 2 && Number.isFinite(parts[0]) && Number.isFinite(parts[1])) {
+        await page.setViewportSize({ width: parts[0], height: parts[1] });
+      }
+    }
+
     let lastLoginError: string | null = null;
-    for (let attempt = 1; attempt <= 3; attempt += 1) {
+    for (let attempt = 1; attempt <= 4; attempt += 1) {
       await seedBrowserSessionState(page, authSession);
       await page.goto("/app/dashboard");
       await page.waitForURL(/\/(app\/(dashboard|orgs)|auth\/login)/, { timeout: 30_000 });
@@ -333,7 +394,19 @@ export const test = base.extend<Fixtures>({
             continue;
           }
         }
-        continue;
+
+        await seedBrowserSessionState(page, authSession);
+        await page.goto("/app/dashboard");
+        await page.waitForURL(/\/(app\/(dashboard|orgs)|auth\/login)/, { timeout: 30_000 });
+
+        if (page.url().includes("/auth/login")) {
+          await loginThroughUi(page, authSession.email, authSession.password);
+          if (page.url().includes("/auth/login")) {
+            const bodyText = (await page.locator("body").innerText()).slice(0, 220).replace(/\s+/g, " ").trim();
+            lastLoginError = `attempt ${attempt} still redirected to /auth/login after API+UI bootstrap. Page snippet: ${bodyText}`;
+            continue;
+          }
+        }
       }
 
       if (page.url().includes("/app/orgs")) {

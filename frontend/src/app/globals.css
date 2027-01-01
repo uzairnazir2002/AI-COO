@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  --background: 210 33% 98%;
+  --background: 210 25% 98%;
   --foreground: 220 31% 10%;
   --card: 0 0% 100%;
   --card-foreground: 220 31% 10%;
@@ -15,13 +15,20 @@
   --muted-foreground: 218 15% 38%;
   --border: 215 26% 86%;
   --ring: 213 79% 45%;
-  --success: 162 78% 32%;
-  --warning: 34 92% 48%;
-  --danger: 3 77% 53%;
+  --success: 162 80% 24%;
+  --warning: 30 90% 33%;
+  --danger: 3 70% 45%;
   --accent: 196 100% 44%;
+  --ai: 264 78% 58%;
+  --live: 190 88% 46%;
   --surface: 210 28% 99%;
   --surface-2: 214 30% 96%;
-  --radius: 1.1rem;
+  --money-in: #1668c9;
+  --money-out: #e07a1f;
+  --radius: 1rem;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
 }
 
 .dark {
@@ -41,6 +48,10 @@
   --warning: 38 93% 58%;
   --danger: 0 80% 60%;
   --accent: 190 91% 48%;
+  --ai: 268 78% 68%;
+  --live: 190 84% 54%;
+  --money-in: #4a90e2;
+  --money-out: #d9752b;
   --surface: 222 33% 9%;
   --surface-2: 223 23% 13%;
 }
@@ -53,13 +64,23 @@ html {
   scroll-behavior: smooth;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 body {
   @apply bg-background text-foreground antialiased;
-  font-family: var(--font-body), sans-serif;
-  background-image:
-    radial-gradient(circle at 0% 0%, hsl(var(--accent) / 0.12), transparent 24%),
-    radial-gradient(circle at 100% 0%, hsl(var(--primary) / 0.12), transparent 28%),
-    linear-gradient(180deg, hsl(var(--surface)) 0%, hsl(var(--background)) 36%, hsl(var(--surface-2)) 100%);
+  font-family: var(--font-body), var(--font-body-extra), sans-serif;
   min-height: 100vh;
 }
 
@@ -67,8 +88,8 @@ h1,
 h2,
 h3,
 h4 {
-  font-family: var(--font-display), sans-serif;
-  letter-spacing: -0.03em;
+  font-family: var(--font-display), var(--font-display-extra), sans-serif;
+  letter-spacing: -0.02em;
 }
 
 input,
@@ -97,44 +118,15 @@ textarea {
 }
 
 @layer utilities {
-  .bg-grid {
-    background-image:
-      linear-gradient(hsl(var(--border) / 0.45) 1px, transparent 1px),
-      linear-gradient(90deg, hsl(var(--border) / 0.45) 1px, transparent 1px);
-    background-size: 32px 32px;
-  }
-
   .glass-panel {
-    @apply border border-white/10 bg-card/75 backdrop-blur-xl;
-    box-shadow:
-      0 24px 60px -34px hsl(var(--foreground) / 0.45),
-      inset 0 1px 0 hsl(0 0% 100% / 0.08);
+    @apply border border-border bg-card shadow-sm;
   }
 
   .page-container {
-    @apply mx-auto w-full max-w-[1600px] px-4 py-4 md:px-6 md:py-6;
+    @apply mx-auto w-full max-w-[1400px] px-4 py-5 md:px-6 md:py-6;
   }
 
   .text-balance {
     text-wrap: balance;
-  }
-
-  .panel-edge {
-    position: relative;
-  }
-
-  .panel-edge::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1px;
-    background: linear-gradient(135deg, hsl(var(--primary) / 0.3), transparent 35%, hsl(var(--accent) / 0.18));
-    -webkit-mask:
-      linear-gradient(#fff 0 0) content-box,
-      linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    pointer-events: none;
   }
 }

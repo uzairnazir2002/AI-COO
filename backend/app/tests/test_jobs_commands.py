@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
@@ -13,7 +13,7 @@ class FakeJobRepo:
         self.cancelled = None
 
     async def list_jobs(self, **kwargs):
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         item = SimpleNamespace(
             id=uuid.uuid4(),
             org_id=kwargs["org_id"],
@@ -36,7 +36,7 @@ class FakeJobRepo:
         return [item], 1
 
     async def by_id(self, job_id):
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         return SimpleNamespace(
             id=job_id,
             org_id=self.org_id,
@@ -71,6 +71,7 @@ def jobs_module(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://u:p@localhost:5432/db")
     monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
     from importlib import reload
+
     import app.api.v1.jobs as jobs
 
     return reload(jobs)

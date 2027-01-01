@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
@@ -12,7 +12,7 @@ class FakeNotificationRepo:
         self.db = db
 
     async def list_for_user(self, **kwargs):
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         item = SimpleNamespace(
             id=uuid.uuid4(),
             org_id=kwargs["org_id"],
@@ -40,6 +40,7 @@ def notifications_module(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://u:p@localhost:5432/db")
     monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
     from importlib import reload
+
     import app.api.v1.notifications as notifications
 
     return reload(notifications)

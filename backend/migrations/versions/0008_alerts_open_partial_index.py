@@ -7,7 +7,6 @@ Create Date: 2026-03-05
 
 from alembic import op
 
-
 revision = "0008_alerts_open_partial_index"
 down_revision = "0007_refresh_reuse_detection"
 branch_labels = None

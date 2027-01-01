@@ -1,8 +1,8 @@
-from importlib import reload
-from types import SimpleNamespace
 import uuid
 from datetime import date
 from decimal import Decimal
+from importlib import reload
+from types import SimpleNamespace
 
 import pytest
 from fastapi import FastAPI

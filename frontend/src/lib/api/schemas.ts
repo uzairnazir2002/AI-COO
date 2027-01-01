@@ -12,23 +12,73 @@ export const meSchema = z.object({
     id: z.string().uuid(),
     email: z.string().email(),
     created_at: z.string(),
+    demo_expires_at: z.string().nullable().optional(),
   }),
   orgs: z.array(
     z.object({
       org_id: z.string().uuid(),
-      role: z.enum(["OWNER", "EDITOR", "VIEWER"]),
+      role: z.enum(["OWNER", "EDITOR", "MANAGER", "VIEWER"]),
       name: z.string(),
+      currency: z.string(),
+      timezone: z.string(),
     }),
   ),
 });
 
+const explanationSchema = z.object({
+  formula: z.string(),
+  inputs: z.array(z.object({ label: z.string(), value: z.string(), kind: z.enum(["money", "text"]) })),
+});
+
 export const summarySchema = z.object({
+  as_of: z.string(),
   cash_balance: z.string(),
+  revenue: z.string(),
+  expenses: z.string(),
+  net_profit: z.string(),
+  net_margin_pct: z.string().nullable(),
   revenue_mtd: z.string(),
   expenses_mtd: z.string(),
   net_profit_mtd: z.string(),
-  burn_rate_monthly: z.string(),
+  burn_rate_monthly: z.string().nullable(),
   alerts_count_open: z.number(),
+  explain: z.record(z.string(), explanationSchema),
+});
+
+export const runwaySchema = z.object({
+  status: z.enum(["BURNING", "NOT_BURNING", "OUT_OF_CASH", "NOT_ENOUGH_DATA", "WHOLE_BUSINESS_ONLY"]),
+  runway_days: z.number().nullable(),
+  monthly_burn: z.string().nullable(),
+  cash_balance: z.string(),
+  months_used: z.number(),
+  threshold_days: z.number(),
+  alert: z.boolean(),
+  explain: explanationSchema,
+});
+
+const forecastPointSchema = z.object({
+  month: z.string(),
+  revenue_pred: z.string(),
+  expense_pred: z.string(),
+  confidence_low: z.string(),
+  confidence_high: z.string(),
+  revenue_calculated: z.string(),
+  expense_calculated: z.string(),
+  revenue_override: z.string().nullable(),
+  expense_override: z.string().nullable(),
+});
+
+export const forecastSchema = z.object({
+  scenarios: z.object({
+    base: z.array(forecastPointSchema),
+    high: z.array(forecastPointSchema),
+    low: z.array(forecastPointSchema),
+  }),
+  generated_at: z.string(),
+  cash_today: z.string(),
+  months_used: z.number(),
+  enough_data: z.boolean(),
+  explain: explanationSchema,
 });
 
 export const aiSummarySchema = z.object({
@@ -52,6 +102,17 @@ export const aiChatSessionSchema = z.object({
   updated_at: z.string(),
 });
 
+export const aiActionSchema = z.object({
+  id: z.string().uuid(),
+  kind: z.string(),
+  title: z.string(),
+  reason: z.string(),
+  details: explanationSchema.shape.inputs,
+  status: z.string(),
+  created_at: z.string(),
+  decided_at: z.string().nullable(),
+});
+
 export const aiChatMessageSchema = z.object({
   id: z.string().uuid(),
   session_id: z.string().uuid(),
@@ -62,6 +123,18 @@ export const aiChatMessageSchema = z.object({
   fallback_used: z.boolean(),
   grounding_violations: z.array(z.string()),
   created_at: z.string(),
+  sources: z.array(
+    z.object({ title: z.string(), detail: z.string(), href: z.string(), explain: explanationSchema }),
+  ),
+  model: z.string().nullable(),
+  actions: z.array(aiActionSchema),
+});
+
+export const aiChatStatusSchema = z.object({
+  services: z.array(z.string()),
+  google_may_use_data: z.boolean(),
+  questions_left: z.number(),
+  daily_limit: z.number(),
 });
 
 export const aiChatSessionDetailSchema = z.object({
@@ -85,8 +158,7 @@ export const registerOutSchema = z.object({
 
 export const resendConfirmationSchema = z.object({
   ok: z.boolean(),
-  sent: z.boolean(),
-  already_active: z.boolean(),
+  message: z.string(),
 });
 
 export const reportGenerateSchema = z.object({
@@ -155,6 +227,7 @@ export const beatScheduleSchema = z.object({
 });
 
 export const systemStatusSchema = z.object({
+  can_control_schedules: z.boolean().default(false),
   scheduler: z.array(beatScheduleSchema),
   system_jobs: z.array(jobSchema),
   system_job_total: z.number(),
@@ -414,9 +487,448 @@ export const inventoryForecastSchema = z.object({
   high_risk_items: z.number(),
 });
 
+export const workforceDepartmentSchema = z.object({
+  id: z.string().uuid(),
+  org_id: z.string().uuid(),
+  created_by_user_id: z.string().uuid(),
+  name: z.string(),
+  code: z.string().nullable(),
+  is_active: z.boolean(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const workforceTitleSchema = z.object({
+  id: z.string().uuid(),
+  org_id: z.string().uuid(),
+  created_by_user_id: z.string().uuid(),
+  name: z.string(),
+  level: z.number().nullable(),
+  is_active: z.boolean(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const workforceEmployeeSchema = z.object({
+  id: z.string().uuid(),
+  org_id: z.string().uuid(),
+  created_by_user_id: z.string().uuid(),
+  employee_code: z.string().nullable(),
+  first_name: z.string(),
+  last_name: z.string(),
+  email: z.string().nullable(),
+  phone: z.string().nullable(),
+  department_id: z.string().uuid().nullable(),
+  title_id: z.string().uuid().nullable(),
+  manager_employee_id: z.string().uuid().nullable(),
+  location_id: z.string().uuid().nullable(),
+  employment_type: z.string(),
+  employment_status: z.string(),
+  start_date: z.string().nullable(),
+  end_date: z.string().nullable(),
+  contract_start: z.string().nullable().optional(),
+  contract_end: z.string().nullable().optional(),
+  probation_end: z.string().nullable().optional(),
+  salary_type: z.string(),
+  base_salary: z.string().nullable(),
+  hourly_rate: z.string().nullable(),
+  is_active: z.boolean(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const workforcePolicySchema = z.object({
+  id: z.string().uuid(),
+  org_id: z.string().uuid(),
+  created_by_user_id: z.string().uuid(),
+  code: z.string(),
+  title: z.string(),
+  body: z.string(),
+  version: z.number(),
+  requires_ack: z.boolean(),
+  is_active: z.boolean(),
+  published_at: z.string().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const workforcePolicyAckSchema = z.object({
+  id: z.string().uuid(),
+  org_id: z.string().uuid(),
+  policy_id: z.string().uuid(),
+  employee_id: z.string().uuid(),
+  acknowledged_at: z.string(),
+  acknowledged_by_user_id: z.string().uuid(),
+});
+
+export const workforceDocumentSchema = z.object({
+  id: z.string().uuid(),
+  org_id: z.string().uuid(),
+  created_by_user_id: z.string().uuid(),
+  employee_id: z.string().uuid().nullable(),
+  policy_id: z.string().uuid().nullable(),
+  name: z.string(),
+  content_type: z.string(),
+  size_bytes: z.number(),
+  object_key: z.string(),
+  url: z.string(),
+  is_active: z.boolean(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const workforceChecklistItemSchema = z.object({
+  id: z.string().uuid(),
+  org_id: z.string().uuid(),
+  employee_id: z.string().uuid(),
+  kind: z.string(),
+  title: z.string(),
+  details: z.string().nullable(),
+  due_date: z.string().nullable(),
+  is_done: z.boolean(),
+  completed_at: z.string().nullable(),
+  completed_by_user_id: z.string().uuid().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const workforceShiftSchema = z.object({
+  id: z.string().uuid(),
+  org_id: z.string().uuid(),
+  created_by_user_id: z.string().uuid(),
+  name: z.string(),
+  start_time: z.string(),
+  end_time: z.string(),
+  grace_minutes: z.number(),
+  is_active: z.boolean(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const workforceShiftAssignmentSchema = z.object({
+  id: z.string().uuid(),
+  org_id: z.string().uuid(),
+  created_by_user_id: z.string().uuid(),
+  employee_id: z.string().uuid(),
+  shift_id: z.string().uuid(),
+  effective_from: z.string(),
+  effective_to: z.string().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const workforceAttendanceSchema = z.object({
+  id: z.string().uuid(),
+  org_id: z.string().uuid(),
+  employee_id: z.string().uuid(),
+  created_by_user_id: z.string().uuid(),
+  work_date: z.string(),
+  status: z.string(),
+  source: z.string(),
+  shift_id: z.string().uuid().nullable(),
+  shift_assignment_id: z.string().uuid().nullable(),
+  clock_in_at: z.string().nullable(),
+  clock_out_at: z.string().nullable(),
+  is_late: z.boolean(),
+  minutes_late: z.number(),
+  missing_checkout: z.boolean(),
+  worked_minutes: z.number(),
+  overtime_minutes: z.number(),
+  payable_hours: z.string(),
+  notes: z.string().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const workforceAttendanceDailySchema = z.object({
+  org_id: z.string().uuid(),
+  date: z.string(),
+  items: z.array(workforceAttendanceSchema),
+});
+
+export const workforceAttendanceCalendarDaySchema = z.object({
+  date: z.string(),
+  totals: z.record(z.string(), z.number()),
+  late_count: z.number(),
+  missing_checkout_count: z.number(),
+});
+
+export const workforceAttendanceCalendarSchema = z.object({
+  org_id: z.string().uuid(),
+  month: z.string(),
+  days: z.array(workforceAttendanceCalendarDaySchema),
+});
+
+export const workforceAttendanceCorrectionSchema = z.object({
+  id: z.string().uuid(),
+  org_id: z.string().uuid(),
+  employee_id: z.string().uuid(),
+  attendance_record_id: z.string().uuid(),
+  requested_by_user_id: z.string().uuid(),
+  reviewed_by_user_id: z.string().uuid().nullable(),
+  status: z.string(),
+  reason: z.string(),
+  proposed_clock_in_at: z.string().nullable(),
+  proposed_clock_out_at: z.string().nullable(),
+  proposed_status: z.string().nullable(),
+  reviewer_note: z.string().nullable(),
+  reviewed_at: z.string().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const workforceLeaveTypeSchema = z.object({
+  id: z.string().uuid(),
+  org_id: z.string().uuid(),
+  created_by_user_id: z.string().uuid(),
+  name: z.string(),
+  code: z.string().nullable(),
+  is_paid: z.boolean(),
+  requires_approval: z.boolean(),
+  is_active: z.boolean(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const workforceLeaveBalanceSchema = z.object({
+  id: z.string().uuid(),
+  org_id: z.string().uuid(),
+  created_by_user_id: z.string().uuid(),
+  employee_id: z.string().uuid(),
+  leave_type_id: z.string().uuid(),
+  year: z.number(),
+  allocated_days: z.string(),
+  used_days: z.string(),
+  pending_days: z.string(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const workforceAnnouncementReceiptSchema = z.object({
+  read_at: z.string().nullable(),
+  acknowledged_at: z.string().nullable(),
+});
+
+export const workforceAnnouncementAttachmentSchema = z.object({
+  name: z.string(),
+  url: z.string(),
+});
+
+export const workforceAnnouncementSchema = z.object({
+  id: z.string().uuid(),
+  org_id: z.string().uuid(),
+  created_by_user_id: z.string().uuid(),
+  template_id: z.string().uuid().nullable().optional(),
+  title: z.string(),
+  body: z.string(),
+  priority: z.string(),
+  status: z.string(),
+  published_at: z.string().nullable(),
+  scheduled_publish_at: z.string().nullable(),
+  expires_at: z.string().nullable(),
+  pinned: z.boolean(),
+  acknowledgement_required: z.boolean(),
+  audience_kind: z.string(),
+  audience_ids: z.array(z.string()).nullable().optional(),
+  attachments_json: z.array(workforceAnnouncementAttachmentSchema).nullable().optional(),
+  send_email_on_publish: z.boolean(),
+  automation_dedupe_key: z.string().nullable().optional(),
+  created_at: z.string(),
+  updated_at: z.string(),
+  my_receipt: workforceAnnouncementReceiptSchema.nullable().optional(),
+});
+
+export const workforceAnnouncementTemplateSchema = z.object({
+  id: z.string().uuid(),
+  org_id: z.string().uuid(),
+  created_by_user_id: z.string().uuid(),
+  name: z.string(),
+  code: z.string().nullable(),
+  description: z.string().nullable(),
+  body_template: z.string(),
+  automation_key: z.string().nullable(),
+  is_active: z.boolean(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const workforceAnnouncementDeliverySchema = z.object({
+  id: z.string().uuid(),
+  org_id: z.string().uuid(),
+  announcement_id: z.string().uuid(),
+  channel: z.string(),
+  user_id: z.string().uuid().nullable(),
+  recipient_email: z.string(),
+  status: z.string(),
+  error: z.string().nullable(),
+  outbox_event_id: z.string().uuid().nullable(),
+  sent_at: z.string().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+  outbox_status: z.string().nullable().optional(),
+  outbox_attempts: z.number().nullable().optional(),
+  outbox_last_error: z.string().nullable().optional(),
+});
+
+export const workforceAnnouncementDeliveryListSchema = z.object({
+  items: z.array(workforceAnnouncementDeliverySchema),
+  total: z.number(),
+  page: z.number(),
+  page_size: z.number(),
+});
+
+export const workforceAnnouncementAttachmentUploadSchema = z.object({
+  name: z.string(),
+  url: z.string(),
+  content_type: z.string(),
+  size_bytes: z.number(),
+});
+
+export const workforceAutomationKeysSchema = z.object({
+  keys: z.array(z.string()),
+});
+
+export const workforceLeaveRequestSchema = z.object({
+  id: z.string().uuid(),
+  org_id: z.string().uuid(),
+  created_by_user_id: z.string().uuid(),
+  employee_id: z.string().uuid(),
+  leave_type_id: z.string().uuid(),
+  start_date: z.string(),
+  end_date: z.string(),
+  days: z.string(),
+  status: z.string(),
+  reason: z.string().nullable(),
+  reviewed_by_user_id: z.string().uuid().nullable(),
+  reviewed_at: z.string().nullable(),
+  reviewer_note: z.string().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const workforcePayrollPeriodSchema = z.object({
+  id: z.string().uuid(),
+  org_id: z.string().uuid(),
+  created_by_user_id: z.string().uuid(),
+  start_date: z.string(),
+  end_date: z.string(),
+  status: z.string(),
+  approved_by_user_id: z.string().uuid().nullable(),
+  approved_at: z.string().nullable(),
+  paid_by_user_id: z.string().uuid().nullable(),
+  paid_at: z.string().nullable(),
+  expense_transaction_id: z.string().uuid().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const workforcePayrollEntrySchema = z.object({
+  id: z.string().uuid(),
+  org_id: z.string().uuid(),
+  created_by_user_id: z.string().uuid(),
+  payroll_period_id: z.string().uuid(),
+  employee_id: z.string().uuid(),
+  salary_type: z.string(),
+  base_salary: z.string().nullable(),
+  hourly_rate: z.string().nullable(),
+  overtime_multiplier: z.string().nullable(),
+  worked_minutes: z.number(),
+  overtime_minutes: z.number(),
+  payable_hours: z.string().nullable(),
+  unpaid_leave_deduction: z.string().nullable(),
+  gross_pay: z.string().nullable(),
+  adjustments_total: z.string().nullable(),
+  net_pay: z.string().nullable(),
+  status: z.string(),
+  is_locked: z.boolean(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const workforcePayrollAdjustmentSchema = z.object({
+  id: z.string().uuid(),
+  org_id: z.string().uuid(),
+  created_by_user_id: z.string().uuid(),
+  payroll_period_id: z.string().uuid(),
+  payroll_entry_id: z.string().uuid(),
+  employee_id: z.string().uuid(),
+  kind: z.string(),
+  amount: z.string().nullable(),
+  label: z.string().nullable(),
+  notes: z.string().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const workforcePayslipPreviewSchema = z.object({
+  entry: workforcePayrollEntrySchema,
+  adjustments: z.array(workforcePayrollAdjustmentSchema),
+  period: workforcePayrollPeriodSchema,
+});
+
+export const workforceDepartmentHeadcountRowSchema = z.object({
+  department_id: z.string().uuid().nullable().optional(),
+  department_name: z.string(),
+  headcount: z.number(),
+});
+
+export const workforceLaborCostPeriodRowSchema = z.object({
+  payroll_period_id: z.string().uuid(),
+  period_start: z.string(),
+  period_end: z.string(),
+  total_net_pay: z.string(),
+});
+
+export const workforceDashboardIntelSchema = z.object({
+  org_id: z.string().uuid(),
+  as_of: z.string(),
+  present_today: z.number(),
+  absent_today: z.number(),
+  late_today: z.number(),
+  missing_checkout_today: z.number(),
+  pending_leave_requests: z.number(),
+  payroll_due_periods: z.number(),
+  unpaid_payroll_entries: z.number(),
+  contract_expiring_soon: z.number(),
+  probation_ending_soon: z.number(),
+  unacknowledged_announcements: z.number(),
+  top_risks: z.array(z.string()),
+});
+
+export const workforceReportsSummarySchema = z.object({
+  org_id: z.string().uuid(),
+  from_date: z.string(),
+  to_date: z.string(),
+  attendance: z.object({
+    present_days: z.number(),
+    absent_days: z.number(),
+    late_incidents: z.number(),
+    missing_checkouts: z.number(),
+    total_records: z.number(),
+  }),
+  leave: z.object({
+    pending_requests: z.number(),
+    approved_requests_overlapping: z.number(),
+  }),
+  payroll: z.object({
+    periods_overlapping: z.number(),
+    total_net_pay_in_range: z.string().nullable(),
+    unpaid_entries_in_overlapping_periods: z.number(),
+  }),
+  department_headcount: z.array(workforceDepartmentHeadcountRowSchema),
+  labor_cost_by_period: z.array(workforceLaborCostPeriodRowSchema),
+  summary_lines: z.array(z.string()),
+});
+
 export type TokenResponse = z.infer<typeof tokenSchema>;
 export type MeResponse = z.infer<typeof meSchema>;
+export type Explanation = z.infer<typeof explanationSchema>;
+export type RunwayResponse = z.infer<typeof runwaySchema>;
+export type ForecastResponse = z.infer<typeof forecastSchema>;
 export type SummaryResponse = z.infer<typeof summarySchema>;
+export type AiAction = z.infer<typeof aiActionSchema>;
+export type AiChatMessage = z.infer<typeof aiChatMessageSchema>;
+export type AiChatStatus = z.infer<typeof aiChatStatusSchema>;
 export type AiSummaryResponse = z.infer<typeof aiSummarySchema>;
 export type AiChatSessionResponse = z.infer<typeof aiChatSessionSchema>;
 export type AiChatMessageResponse = z.infer<typeof aiChatMessageSchema>;
@@ -442,3 +954,22 @@ export type InventoryItemResponse = z.infer<typeof inventoryItemSchema>;
 export type InventoryStockEventResponse = z.infer<typeof inventoryStockEventSchema>;
 export type InventoryPurchaseOrderResponse = z.infer<typeof inventoryPurchaseOrderSchema>;
 export type InventoryForecastResponse = z.infer<typeof inventoryForecastSchema>;
+export type WorkforceDepartmentResponse = z.infer<typeof workforceDepartmentSchema>;
+export type WorkforceTitleResponse = z.infer<typeof workforceTitleSchema>;
+export type WorkforceEmployeeResponse = z.infer<typeof workforceEmployeeSchema>;
+export type WorkforceShiftResponse = z.infer<typeof workforceShiftSchema>;
+export type WorkforceShiftAssignmentResponse = z.infer<typeof workforceShiftAssignmentSchema>;
+export type WorkforceAttendanceResponse = z.infer<typeof workforceAttendanceSchema>;
+export type WorkforceAttendanceDailyResponse = z.infer<typeof workforceAttendanceDailySchema>;
+export type WorkforceAttendanceCalendarResponse = z.infer<typeof workforceAttendanceCalendarSchema>;
+export type WorkforceAttendanceCorrectionResponse = z.infer<typeof workforceAttendanceCorrectionSchema>;
+export type WorkforceLeaveTypeResponse = z.infer<typeof workforceLeaveTypeSchema>;
+export type WorkforceLeaveBalanceResponse = z.infer<typeof workforceLeaveBalanceSchema>;
+export type WorkforceAnnouncementResponse = z.infer<typeof workforceAnnouncementSchema>;
+export type WorkforceLeaveRequestResponse = z.infer<typeof workforceLeaveRequestSchema>;
+export type WorkforcePayrollPeriodResponse = z.infer<typeof workforcePayrollPeriodSchema>;
+export type WorkforcePayrollEntryResponse = z.infer<typeof workforcePayrollEntrySchema>;
+export type WorkforcePayrollAdjustmentResponse = z.infer<typeof workforcePayrollAdjustmentSchema>;
+export type WorkforcePayslipPreviewResponse = z.infer<typeof workforcePayslipPreviewSchema>;
+export type WorkforceDashboardIntelResponse = z.infer<typeof workforceDashboardIntelSchema>;
+export type WorkforceReportsSummaryResponse = z.infer<typeof workforceReportsSummarySchema>;

@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import time
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import httpx
+from jose import jwt
+from jose.exceptions import JOSEError
 
 from app.core.config import Settings
 from app.domain.services.errors import AppError
@@ -67,7 +70,7 @@ class BankProvider:
 
 class StubBankProvider(BankProvider):
     async def create_link_token(self, *, org_id: str, user_id: str) -> dict:
-        expires_at = (datetime.now(tz=timezone.utc) + timedelta(hours=1)).isoformat()
+        expires_at = (datetime.now(tz=UTC) + timedelta(hours=1)).isoformat()
         return {
             "link_token": f"stub-link-{org_id[:8]}-{user_id[:8]}",
             "expiration": expires_at,
@@ -246,8 +249,40 @@ def build_bank_provider(settings: Settings) -> BankProvider:
     return StubBankProvider()
 
 
-def verify_plaid_webhook_signature(payload: bytes, signature: str | None, secret: str) -> bool:
-    if not signature or not secret:
+PLAID_WEBHOOK_MAX_AGE_SECONDS = 5 * 60
+PLAID_KEY_CACHE_SECONDS = 60 * 60
+_plaid_key_cache: dict[str, tuple[float, dict]] = {}
+
+
+async def _plaid_webhook_key(settings: Settings, key_id: str) -> dict:
+    cached = _plaid_key_cache.get(key_id)
+    if cached and time.time() - cached[0] < PLAID_KEY_CACHE_SECONDS:
+        return cached[1]
+    body = await PlaidBankProvider(settings)._post("/webhook_verification_key/get", {"key_id": key_id})
+    key = body["key"]
+    _plaid_key_cache[key_id] = (time.time(), key)
+    return key
+
+
+async def verify_plaid_webhook(payload: bytes, token: str | None, settings: Settings) -> bool:
+    """Check the signed `Plaid-Verification` header.
+
+    See https://plaid.com/docs/api/webhooks/webhook-verification/
+    """
+    if not token:
         return False
-    expected = hmac.new(secret.encode("utf-8"), payload, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(signature.strip().lower(), expected.lower())
+    try:
+        header = jwt.get_unverified_header(token)
+        if header.get("alg") != "ES256" or not header.get("kid"):
+            return False
+        key = await _plaid_webhook_key(settings, str(header["kid"]))
+        if key.get("expired_at") and float(key["expired_at"]) <= time.time():
+            return False
+        claims = jwt.decode(token, key, algorithms=["ES256"])
+        age = time.time() - float(claims["iat"])
+        body_hash = str(claims["request_body_sha256"])
+    except (JOSEError, BankProviderError, httpx.HTTPError, KeyError, TypeError, ValueError):
+        return False
+    if not -60 <= age <= PLAID_WEBHOOK_MAX_AGE_SECONDS:
+        return False
+    return hmac.compare_digest(body_hash, hashlib.sha256(payload).hexdigest())

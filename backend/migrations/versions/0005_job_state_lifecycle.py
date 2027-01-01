@@ -5,10 +5,9 @@ Revises: 0004_invites_and_org_thresholds
 Create Date: 2026-03-05
 """
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects import postgresql
-
 
 revision = "0005_job_state_lifecycle"
 down_revision = "0004_invites_and_org_thresholds"

@@ -2,57 +2,14 @@
 from __future__ import annotations
 
 import argparse
-import asyncio
 import json
-import os
-import re
 import subprocess
 import sys
 import uuid
 from datetime import UTC, date, datetime
 from pathlib import Path
-from urllib.parse import urlparse, urlunparse
 
-import asyncpg
 import httpx
-
-
-def _normalize_db_url(raw: str | None) -> str:
-    db_url = raw or "postgresql://ai_coo:ai_coo@localhost:5432/ai_coo"
-    db_url = db_url.replace("+asyncpg", "")
-    parsed = urlparse(db_url)
-    host = parsed.hostname or "localhost"
-    if host in {"postgres", "db"}:
-        netloc = parsed.netloc.replace(host, "localhost")
-        parsed = parsed._replace(netloc=netloc)
-        db_url = urlunparse(parsed)
-    return db_url
-
-
-async def _fetch_confirmation_token(database_url: str, email: str, timeout_seconds: int = 12) -> str:
-    conn = await asyncpg.connect(dsn=database_url)
-    started_at = datetime.now(UTC)
-    try:
-        while (datetime.now(UTC) - started_at).total_seconds() < timeout_seconds:
-            body = await conn.fetchval(
-                """
-                SELECT payload->>'body'
-                FROM outbox_events
-                WHERE event_type='email.send'
-                  AND payload->>'to'=$1
-                ORDER BY created_at DESC
-                LIMIT 1
-                """,
-                email.lower(),
-            )
-            if body:
-                match = re.search(r"token:\s*\n([A-Za-z0-9_\-]+)", body)
-                if match:
-                    return match.group(1)
-            await asyncio.sleep(0.25)
-    finally:
-        await conn.close()
-    raise RuntimeError("Unable to fetch confirmation token from outbox_events")
 
 
 def _run_fallback_test(pytest_target: str) -> dict[str, object]:
@@ -70,7 +27,6 @@ def _run_fallback_test(pytest_target: str) -> dict[str, object]:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Verify live AI provider mode safely with API checks and fallback guard test.")
     parser.add_argument("--api-base-url", default="http://localhost:8000/api/v1")
-    parser.add_argument("--database-url", default=os.getenv("DATABASE_URL", "postgresql://ai_coo:ai_coo@localhost:5432/ai_coo"))
     parser.add_argument("--email", default="")
     parser.add_argument("--password", default="Password123!")
     parser.add_argument("--org-name", default="AI Live Verify Org")
@@ -94,7 +50,6 @@ def main() -> int:
     }
 
     try:
-        db_url = _normalize_db_url(args.database_url)
         today = date.today().isoformat()
         month_start = date.today().replace(day=1).isoformat()
         base = args.api_base_url.rstrip("/")
@@ -103,7 +58,9 @@ def main() -> int:
             reg.raise_for_status()
             report["steps"].append({"name": "register", "status": "ok"})
 
-            token = asyncio.run(_fetch_confirmation_token(db_url, email))
+            code = client.get(f"{base}/auth/dev/confirmation-token", params={"email": email})
+            code.raise_for_status()
+            token = code.json()["token"]
             confirm = client.post(f"{base}/auth/confirm", json={"token": token})
             confirm.raise_for_status()
             report["steps"].append({"name": "confirm", "status": "ok"})

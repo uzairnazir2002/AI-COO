@@ -17,8 +17,23 @@ frontend/test-results/
 
 # Env & secrets
 .env
-.env.production
+.env.*
+!.env.example
+!.env.*.example
+
+# Generated output
+*.egg-info/
+*.log
+*.pid
+.tmp-*
+tmp/
+perf-artifacts/
+test-results/
+playwright-report*
+ai-live-mode-report.json
+secret-hygiene-report.*
 
 # OS/editor
 .DS_Store
 Thumbs.db
+*.tsbuildinfo

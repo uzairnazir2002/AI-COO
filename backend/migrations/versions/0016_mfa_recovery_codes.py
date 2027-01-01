@@ -7,9 +7,8 @@ Create Date: 2026-03-24 22:10:00
 
 from collections.abc import Sequence
 
-from alembic import op
 import sqlalchemy as sa
-
+from alembic import op
 
 revision: str = "0016_mfa_recovery_codes"
 down_revision: str | None = "0015_mfa_sessions"

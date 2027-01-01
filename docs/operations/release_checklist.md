@@ -26,11 +26,11 @@ Owner: Release Manager / Tech Lead
 - [ ] `migration-safety`
 - [ ] `precommit`
 - [ ] `secret-hygiene`
+- [ ] `playwright-e2e-smoke`
+- [ ] `playwright-cookie-csrf`
+- [ ] `playwright-visual`
 
 Env-gated suites (required for full production candidate):
-- [ ] `playwright-cookie-csrf`
-- [ ] `playwright-sse-fallback`
-- [ ] `playwright-visual`
 - [ ] `plaid-epic-a` (if Plaid is enabled for target environment)
 - [ ] `ai-live-mode` (if `AI_PROVIDER=openai` for target environment)
 
@@ -40,12 +40,18 @@ Env-gated suites (required for full production candidate):
 - [ ] Alembic downgrade smoke path verified in CI (`migration-safety`).
 - [ ] Post-migration schema sanity checks pass (critical tables/indexes present).
 
+## 4b. Demo (When `DEMO_ENABLED=true`)
+
+- [ ] `FORWARDED_ALLOW_IPS` is set for the host's proxy, so visitors are counted separately.
+- [ ] `NEXT_PUBLIC_SITE_URL` was set when the website was built.
+- [ ] `/demo` opens a demo, and old demos are removed. See [the demo](demo.md).
+
 ## 5. AI Live-Mode Readiness (When Enabled)
 
-- [ ] `AI_PROVIDER=openai` configured in staging/prod as intended.
+- [ ] `AI_PROVIDER` and, before going public, `AI_COUNTRY_HEADER` configured in staging/prod as intended.
 - [ ] `GET /api/v1/ai/health` returns healthy provider state.
 - [ ] Live-mode verification script passes:
-  - `python scripts/ops/verify_ai_live_mode.py --api-base-url <url>/api/v1 --database-url <db_url> --live-check --verify-fallback-test --fallback-test-path backend/app/tests/test_ai_service.py::test_ai_service_falls_back_on_provider_error`
+  - `python scripts/ops/verify_ai_live_mode.py --api-base-url <url>/api/v1 --live-check --verify-fallback-test --fallback-test-path backend/app/tests/test_ai_service.py::test_ai_service_falls_back_on_provider_error`
 - [ ] Fallback path behavior confirmed (provider failure still yields deterministic summary).
 
 ## 6. Performance and Scalability Gates

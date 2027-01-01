@@ -1,8 +1,8 @@
-﻿from datetime import date, datetime, timezone
+﻿from datetime import UTC, date, datetime
 
 
 def utc_now() -> datetime:
-    return datetime.now(tz=timezone.utc)
+    return datetime.now(tz=UTC)
 
 
 def month_start(d: date) -> date:

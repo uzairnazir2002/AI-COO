@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 
 from app.core.config import get_settings
+from app.core.money import org_currency
+from app.core.secret_crypto import decrypt_secret, encrypt_secret
 from app.domain.models.bank_account import BankAccount
 from app.domain.models.bank_connection import BankConnection
 from app.domain.models.bank_sync_run import BankSyncRun
@@ -13,7 +15,11 @@ from app.domain.models.transaction import Transaction
 from app.domain.repos.audit_repo import AuditRepo
 from app.domain.repos.bank_repo import BankRepo
 from app.domain.repos.transaction_repo import TransactionRepo
-from app.domain.services.bank_provider import BankProvider, ProviderExchangeResult, build_bank_provider
+from app.domain.services.bank_provider import (
+    BankProvider,
+    ProviderExchangeResult,
+    build_bank_provider,
+)
 from app.domain.services.errors import ForbiddenError, NotFoundError
 
 
@@ -24,6 +30,7 @@ class BankSyncStats:
     duplicate_count: int
     cursor_before: str | None
     cursor_after: str | None
+    other_currency_count: int = 0
 
 
 class BankIntegrationService:
@@ -89,7 +96,7 @@ class BankIntegrationService:
         if not connection:
             raise NotFoundError("Bank connection not found")
         connection.status = "REVOKED"
-        connection.revoked_at = datetime.now(tz=timezone.utc)
+        connection.revoked_at = datetime.now(tz=UTC)
         connection.access_token_ref = ""
         await self.repo.save_connection(connection)
         await self.audit_repo.log(
@@ -120,13 +127,16 @@ class BankIntegrationService:
         fetched_count = 0
         inserted_count = 0
         duplicate_count = 0
+        other_currency_count = 0
         cursor = cursor_before
+        currency = await org_currency(self.repo.db, org_id)
 
         try:
+            access_token = decrypt_secret(connection.access_token_ref)
             loops = 0
             while loops < 10:
                 loops += 1
-                batch = await self.provider.sync_transactions(access_token_ref=connection.access_token_ref, cursor=cursor)
+                batch = await self.provider.sync_transactions(access_token_ref=access_token, cursor=cursor)
                 cursor = batch.next_cursor
                 rows = [row for row in batch.transactions if not row.pending]
                 fetched_count += len(rows)
@@ -137,6 +147,10 @@ class BankIntegrationService:
                 for row in rows:
                     if row.external_transaction_id in existing_ids:
                         duplicate_count += 1
+                        continue
+                    if row.currency_code and row.currency_code.upper() != currency:
+                        # Adding 100 EUR to a USD total as if it were 100 USD would make every number wrong.
+                        other_currency_count += 1
                         continue
                     tx_type = "EXPENSE" if row.amount >= 0 else "REVENUE"
                     tx_amount = abs(Decimal(row.amount))
@@ -167,11 +181,15 @@ class BankIntegrationService:
 
             await self.repo.upsert_cursor(org_id=org_id, connection_id=connection_id, cursor_value=cursor)
             run.status = "SUCCEEDED"
-            run.finished_at = datetime.now(tz=timezone.utc)
+            run.finished_at = datetime.now(tz=UTC)
             run.cursor_after = cursor
             run.fetched_count = fetched_count
             run.inserted_count = inserted_count
             run.duplicate_count = duplicate_count
+            if other_currency_count:
+                run.error_message = (
+                    f"{other_currency_count} transactions were not imported because they are not in {currency}."
+                )
             await self.repo.save_sync_run(run)
             await self.audit_repo.log(
                 actor_user_id,
@@ -183,6 +201,7 @@ class BankIntegrationService:
                     "fetched_count": fetched_count,
                     "inserted_count": inserted_count,
                     "duplicate_count": duplicate_count,
+                    "other_currency_count": other_currency_count,
                     "cursor_after": cursor,
                 },
             )
@@ -192,10 +211,11 @@ class BankIntegrationService:
                 duplicate_count=duplicate_count,
                 cursor_before=cursor_before,
                 cursor_after=cursor,
+                other_currency_count=other_currency_count,
             )
         except Exception as exc:
             run.status = "FAILED"
-            run.finished_at = datetime.now(tz=timezone.utc)
+            run.finished_at = datetime.now(tz=UTC)
             run.error_message = str(exc)
             run.cursor_after = cursor
             await self.repo.save_sync_run(run)
@@ -234,7 +254,7 @@ class BankIntegrationService:
                 external_item_id=exchange.external_item_id,
                 institution_id=exchange.institution_id,
                 institution_name=institution_name,
-                access_token_ref=exchange.access_token_ref,
+                access_token_ref=encrypt_secret(exchange.access_token_ref),
                 last_error=None,
             )
         else:
@@ -243,7 +263,7 @@ class BankIntegrationService:
             connection.external_item_id = exchange.external_item_id
             connection.institution_id = exchange.institution_id
             connection.institution_name = institution_name
-            connection.access_token_ref = exchange.access_token_ref
+            connection.access_token_ref = encrypt_secret(exchange.access_token_ref)
             connection.last_error = None
             connection.revoked_at = None
         connection = await self.repo.save_connection(connection)

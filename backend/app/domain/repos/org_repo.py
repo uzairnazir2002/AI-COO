@@ -4,6 +4,9 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.business_time import DEFAULT_TIMEZONE
+from app.core.money import DEFAULT_CURRENCY
+from app.core.pii_crypto import pii_encrypt
 from app.domain.models.category import Category
 from app.domain.models.membership import Membership
 from app.domain.models.organization import Organization
@@ -12,18 +15,26 @@ from app.domain.models.organization_invite import OrganizationInvite
 from app.domain.models.organization_plan import OrganizationPlan
 from app.domain.models.organization_setting import OrganizationSetting
 from app.domain.models.user import User
-from app.core.pii_crypto import pii_encrypt
 
 
 class OrgRepo:
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    async def create_org(self, name: str) -> Organization:
+    async def create_org(
+        self, name: str, *, currency: str | None = None, timezone: str | None = None
+    ) -> Organization:
         org = Organization(name=name)
         self.db.add(org)
         await self.db.flush()
-        self.db.add(OrganizationSetting(org_id=org.id, starting_cash=0))
+        self.db.add(
+            OrganizationSetting(
+                org_id=org.id,
+                starting_cash=0,
+                currency=currency or DEFAULT_CURRENCY,
+                timezone=timezone or DEFAULT_TIMEZONE,
+            )
+        )
         self.db.add(
             OrganizationBilling(
                 org_id=org.id,
@@ -60,6 +71,15 @@ class OrgRepo:
         self.db.add(m)
         await self.db.flush()
         return m
+
+    async def business_settings_for_user(self, user_id: uuid.UUID) -> dict[uuid.UUID, tuple[str, str]]:
+        """Currency and time zone of each business the user belongs to."""
+        rows = await self.db.execute(
+            select(OrganizationSetting.org_id, OrganizationSetting.currency, OrganizationSetting.timezone)
+            .join(Membership, Membership.org_id == OrganizationSetting.org_id)
+            .where(Membership.user_id == user_id)
+        )
+        return {row.org_id: (row.currency, row.timezone) for row in rows}
 
     async def list_orgs_for_user(self, user_id: uuid.UUID) -> list[tuple[Organization, Membership]]:
         q = await self.db.execute(

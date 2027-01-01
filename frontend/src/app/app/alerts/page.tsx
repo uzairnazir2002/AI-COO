@@ -1,315 +1,185 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { BellRing } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { CheckCircle2, ChevronRight } from "lucide-react";
 
-import { AlertCard } from "@/components/common/alert-card";
 import { EmptyState } from "@/components/common/empty-state";
-import { SectionHeader } from "@/components/common/section-header";
+import { SeverityMark } from "@/components/common/severity-mark";
 import { useToast } from "@/components/common/use-toast";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/layout/page-header";
+import { Panel, PanelHeader } from "@/components/layout/panel";
+import { TabNav } from "@/components/layout/tab-nav";
+import { ErrorState } from "@/components/common/error-state";
+import { SkeletonPanel } from "@/components/states/skeleton-panel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useAcknowledgeAlert, useAlertHistory, useAlerts, useAssignAlert, useDismissAlert } from "@/features/alerts/hooks";
+import { AlertDrawer } from "@/features/alerts/alert-drawer";
+import { useAcknowledgeAlert, useAlerts, useAssignAlert, useDismissAlert } from "@/features/alerts/hooks";
 import { useOrgMembers } from "@/features/settings/hooks";
-import { alertImpactValue } from "@/lib/utils/chart";
+import { canEdit } from "@/lib/auth/rbac";
+import { alertKindLabel } from "@/lib/ux/labels";
 import { useAppStore } from "@/store/appStore";
 import type { Alert } from "@/types/domain";
 
-function getErrorMessage(error: unknown): string {
-  if (error instanceof Error && error.message.trim()) return error.message;
-  return "Request failed. Please try again.";
-}
+type Status = "open" | "dismissed" | "resolved";
+
+const kinds: Alert["kind"][] = ["RUNWAY", "ANOMALY", "PROFIT_LEAK", "INVENTORY", "WORKFORCE"];
+const emptyText: Record<Status, { title: string; description: string }> = {
+  open: {
+    title: "Nothing needs you right now",
+    description: "Problems with cash, spending, stock or your team will show up here as your data comes in.",
+  },
+  dismissed: { title: "No dismissed alerts", description: "Alerts you dismiss are kept here." },
+  resolved: { title: "No solved alerts yet", description: "An alert moves here by itself when its problem is gone." },
+};
 
 export default function AlertsPage() {
-  const [status, setStatus] = useState<"open" | "dismissed">("open");
-  const [kind, setKind] = useState("ALL");
-  const [assigneeFilter, setAssigneeFilter] = useState("ALL");
-  const [assigneeSelection, setAssigneeSelection] = useState("");
-  const [activeAlertId, setActiveAlertId] = useState<string | null>(null);
-  const userId = useAppStore((s) => s.user?.id ?? null);
-  const alerts = useAlerts(status, assigneeFilter !== "ALL" && assigneeFilter !== "UNASSIGNED" ? assigneeFilter : undefined);
-  const members = useOrgMembers();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const { toast } = useToast();
+  const role = useAppStore((s) => s.orgs.find((o) => o.org_id === s.selectedOrgId)?.role);
+
+  // The address holds the choices, so a link opens the same view and "back" closes the side panel.
+  const statusParam = searchParams.get("status");
+  const status: Status = statusParam === "dismissed" || statusParam === "resolved" ? statusParam : "open";
+  const kind = searchParams.get("kind") ?? "ALL";
+  const activeId = searchParams.get("alert");
+
+  const alerts = useAlerts(status);
+  const members = useOrgMembers().data ?? [];
   const dismiss = useDismissAlert();
   const assign = useAssignAlert();
   const acknowledge = useAcknowledgeAlert();
-  const history = useAlertHistory(activeAlertId);
-  const toast = useToast();
 
-  const filtered = useMemo(() => {
-    const items = alerts.data?.items ?? [];
-    const kindFiltered = kind === "ALL" ? items : items.filter((a) => a.kind === kind);
-    if (assigneeFilter === "UNASSIGNED") {
-      return kindFiltered.filter((a) => !a.assigned_to_user_id);
+  const items = (alerts.data?.items ?? []).filter((alert) => kind === "ALL" || alert.kind === kind);
+  const active = alerts.data?.items.find((alert) => alert.id === activeId);
+  const urgent = items.filter((alert) => alert.severity === "HIGH");
+  const other = items.filter((alert) => alert.severity !== "HIGH");
+
+  function show(changes: Record<string, string | null>) {
+    const params = new URLSearchParams(searchParams.toString());
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) params.set(key, value);
+      else params.delete(key);
     }
-    return kindFiltered;
-  }, [alerts.data?.items, kind, assigneeFilter]);
-  const maxImpact = useMemo(() => filtered.reduce((acc, row) => Math.max(acc, alertImpactValue(row.meta)), 0), [filtered]);
-  const activeAlert = filtered.find((row) => row.id === activeAlertId) ?? null;
-  const memberEmailById = useMemo(
-    () => new Map((members.data ?? []).map((member) => [member.user_id, member.email])),
-    [members.data],
-  );
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }
 
-  useEffect(() => {
-    if (!activeAlert) return;
-    setAssigneeSelection(activeAlert.assigned_to_user_id || "UNASSIGNED_PICK");
-  }, [activeAlert]);
+  async function run(action: Promise<unknown>, done: string, after?: () => void) {
+    try {
+      await action;
+      after?.();
+      toast({ title: done, variant: "success" });
+    } catch (error) {
+      toast({ title: error instanceof Error ? error.message : "That did not work. Please try again.", variant: "danger" });
+    }
+  }
+
+  function group(title: string, rows: Alert[]) {
+    if (rows.length === 0) return null;
+    return (
+      <Panel>
+        <PanelHeader>
+          <h2 className="text-base font-semibold">
+            {title} <span className="font-normal text-muted-foreground">({rows.length})</span>
+          </h2>
+        </PanelHeader>
+        <ul className="divide-y divide-border">
+          {rows.map((alert) => {
+            const owner = members.find((member) => member.user_id === alert.assigned_to_user_id)?.email;
+            return (
+              <li key={alert.id}>
+                <button
+                  type="button"
+                  data-testid="alert-row"
+                  onClick={() => show({ alert: alert.id })}
+                  className="flex w-full items-start gap-3 px-5 py-4 text-left hover:bg-muted/50"
+                >
+                  {alert.status === "OPEN" ? (
+                    <SeverityMark severity={alert.severity} className="mt-0.5" />
+                  ) : (
+                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">{alert.title}</span>
+                    <span className="mt-0.5 block text-sm text-muted-foreground">{alert.description}</span>
+                    {owner ? <span className="mt-1 block text-xs text-muted-foreground">With {owner}</span> : null}
+                  </span>
+                  <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </Panel>
+    );
+  }
 
   return (
-    <div className="space-y-4">
-      <SectionHeader
+    <div className="space-y-5">
+      <PageHeader
         title="Alerts"
-        description="Open and dismissed signals from anomaly detection, runway pressure, and profit leakage monitoring."
-        actions={
-          <>
-            <div className="w-32">
-              <Select value={status} onValueChange={(value) => setStatus(value as "open" | "dismissed")}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="open">Open</SelectItem>
-                  <SelectItem value="dismissed">Dismissed</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="w-44">
-              <Select value={kind} onValueChange={setKind}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">All kinds</SelectItem>
-                  <SelectItem value="ANOMALY">Anomaly</SelectItem>
-                  <SelectItem value="PROFIT_LEAK">Profit leak</SelectItem>
-                  <SelectItem value="RUNWAY">Runway</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="w-48">
-              <Select value={assigneeFilter} onValueChange={setAssigneeFilter}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">All assignees</SelectItem>
-                  <SelectItem value="UNASSIGNED">Unassigned</SelectItem>
-                  {(members.data ?? []).map((member) => (
-                    <SelectItem key={member.user_id} value={member.user_id}>
-                      {member.email}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </>
-        }
+        description="Problems found in your data. Each one updates by itself and closes when it is solved."
       />
 
-      {filtered.length === 0 ? (
-        <EmptyState
-          eyebrow="Quiet board"
-          title="No alerts in this view."
-          description="Signals appear once enough transaction history exists. Use imports or manual entry to activate monitoring."
-          actions={[{ label: "Add transactions", href: "/app/transactions" }]}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <TabNav
+          active={status}
+          onChange={(value) => show({ status: value === "open" ? null : value, alert: null })}
+          items={[
+            { id: "open", label: "Open" },
+            { id: "resolved", label: "Solved" },
+            { id: "dismissed", label: "Dismissed" },
+          ]}
         />
+        <div className="w-full sm:w-52">
+          <Select value={kind} onValueChange={(value) => show({ kind: value === "ALL" ? null : value })}>
+            <SelectTrigger aria-label="Kind of alert">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All kinds</SelectItem>
+              {kinds.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {alertKindLabel(value)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {alerts.isLoading ? <SkeletonPanel rows={4} /> : null}
+      {alerts.error ? <ErrorState title="The alerts could not be loaded" onRetry={() => void alerts.refetch()} /> : null}
+      {alerts.data && items.length === 0 ? <EmptyState {...emptyText[status]} /> : null}
+
+      {status === "open" ? (
+        <>
+          {group("Urgent", urgent)}
+          {group("Less urgent", other)}
+        </>
       ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <BellRing className="h-4 w-4 text-primary" />
-              Alert stream
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {filtered.map((alert) => (
-              <AlertCard
-                key={alert.id}
-                alert={alert}
-                maxImpact={maxImpact}
-                assigneeLabel={alert.assigned_to_user_id ? memberEmailById.get(alert.assigned_to_user_id) ?? "Unknown" : null}
-                onOpen={setActiveAlertId}
-                onDismiss={
-                  status === "open"
-                    ? async (id) => {
-                        try {
-                          await dismiss.mutateAsync(id);
-                          toast.toast({ title: "Alert dismissed" });
-                        } catch (error) {
-                          toast.toast({ title: "Could not dismiss alert", description: getErrorMessage(error), variant: "danger" });
-                        }
-                      }
-                    : undefined
-                }
-              />
-            ))}
-          </CardContent>
-        </Card>
+        group(status === "resolved" ? "Solved" : "Dismissed", items)
       )}
 
-      <AnimatePresence>
-        {activeAlert ? (
-          <>
-            <motion.button
-              type="button"
-              className="fixed inset-0 z-40 bg-background/55 backdrop-blur-sm"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setActiveAlertId(null)}
-              aria-label="Close alert detail"
-            />
-            <motion.aside
-              initial={{ x: 420 }}
-              animate={{ x: 0 }}
-              exit={{ x: 420 }}
-              className="fixed right-0 top-0 z-50 h-full w-full max-w-xl border-l border-border bg-background p-6 shadow-2xl"
-            >
-              <AlertDetail
-                alert={activeAlert}
-                userId={userId}
-                onClose={() => setActiveAlertId(null)}
-                onAssignToMe={async (id) => {
-                  if (!userId) return;
-                  try {
-                    await assign.mutateAsync({ id, assigneeUserId: userId });
-                    toast.toast({ title: "Alert assigned to you" });
-                  } catch (error) {
-                    toast.toast({ title: "Could not assign alert", description: getErrorMessage(error), variant: "danger" });
-                  }
-                }}
-                onUnassign={async (id) => {
-                  try {
-                    await assign.mutateAsync({ id, assigneeUserId: null });
-                    toast.toast({ title: "Alert unassigned" });
-                  } catch (error) {
-                    toast.toast({ title: "Could not unassign alert", description: getErrorMessage(error), variant: "danger" });
-                  }
-                }}
-                onAcknowledge={async (id) => {
-                  try {
-                    await acknowledge.mutateAsync(id);
-                    toast.toast({ title: "Alert acknowledged" });
-                  } catch (error) {
-                    toast.toast({ title: "Could not acknowledge alert", description: getErrorMessage(error), variant: "danger" });
-                  }
-                }}
-                members={members.data ?? []}
-                assigneeSelection={assigneeSelection}
-                onAssigneeSelectionChange={setAssigneeSelection}
-                onAssignToMember={async (id, memberId) => {
-                  try {
-                    await assign.mutateAsync({ id, assigneeUserId: memberId });
-                    toast.toast({ title: "Alert assignment updated" });
-                  } catch (error) {
-                    toast.toast({ title: "Could not update assignee", description: getErrorMessage(error), variant: "danger" });
-                  }
-                }}
-                historyItems={history.data?.items ?? []}
-                memberEmailById={memberEmailById}
-              />
-            </motion.aside>
-          </>
-        ) : null}
-      </AnimatePresence>
+      {active ? (
+        <AlertDrawer
+          alert={active}
+          editable={canEdit(role)}
+          busy={dismiss.isPending || assign.isPending || acknowledge.isPending}
+          members={members}
+          onClose={() => show({ alert: null })}
+          onAssign={(memberId) =>
+            void run(
+              assign.mutateAsync({ id: active.id, assigneeUserId: memberId }),
+              memberId ? "Saved who takes care of it" : "Nobody takes care of it now",
+            )
+          }
+          onSeen={() => void run(acknowledge.mutateAsync(active.id), "Marked as seen")}
+          onDismiss={() => void run(dismiss.mutateAsync(active.id), "Alert dismissed", () => show({ alert: null }))}
+        />
+      ) : null}
     </div>
-  );
-}
-
-function AlertDetail({
-  alert,
-  userId,
-  onClose,
-  onAssignToMe,
-  onUnassign,
-  onAcknowledge,
-  members,
-  assigneeSelection,
-  onAssigneeSelectionChange,
-  onAssignToMember,
-  historyItems,
-  memberEmailById,
-}: {
-  alert: Alert;
-  userId: string | null;
-  onClose: () => void;
-  onAssignToMe: (id: string) => Promise<void>;
-  onUnassign: (id: string) => Promise<void>;
-  onAcknowledge: (id: string) => Promise<void>;
-  members: Array<{ user_id: string; email: string }>;
-  assigneeSelection: string;
-  onAssigneeSelectionChange: (value: string) => void;
-  onAssignToMember: (id: string, memberId: string | null) => Promise<void>;
-  historyItems: Array<{ id: string; action: string; created_at: string; actor_user_id: string | null }>;
-  memberEmailById: Map<string, string>;
-}) {
-  const entries = Object.entries(alert.meta || {});
-  const isAssignedToMe = Boolean(userId && alert.assigned_to_user_id === userId);
-  return (
-    <>
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-primary">Alert detail</p>
-          <h2 className="mt-2 text-2xl font-semibold">{alert.title}</h2>
-        </div>
-        <Button variant="ghost" onClick={onClose}>
-          Close
-        </Button>
-      </div>
-      <div className="mt-6 rounded-[24px] border border-border/70 bg-card/75 p-5">
-        <p className="text-sm text-muted-foreground">{alert.description}</p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Button size="sm" variant={isAssignedToMe ? "secondary" : "outline"} onClick={() => onAssignToMe(alert.id)}>
-            {isAssignedToMe ? "Assigned to you" : "Assign to me"}
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => onAcknowledge(alert.id)}>
-            {alert.acknowledged_at ? "Acknowledged" : "Acknowledge"}
-          </Button>
-          {alert.assigned_to_user_id ? (
-            <Button size="sm" variant="ghost" onClick={() => onUnassign(alert.id)}>
-              Unassign
-            </Button>
-          ) : null}
-        </div>
-        <div className="mt-4 flex items-center gap-2">
-          <div className="w-72">
-            <Select value={assigneeSelection} onValueChange={onAssigneeSelectionChange}>
-              <SelectTrigger><SelectValue placeholder="Assign to member" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="UNASSIGNED_PICK">Unassigned</SelectItem>
-                {members.map((member) => (
-                  <SelectItem key={member.user_id} value={member.user_id}>{member.email}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <Button size="sm" variant="outline" onClick={() => onAssignToMember(alert.id, assigneeSelection === "UNASSIGNED_PICK" ? null : (assigneeSelection || null))}>
-            Apply assignee
-          </Button>
-        </div>
-        <div className="mt-4 grid gap-2">
-          {entries.length === 0 ? (
-            <p className="text-xs text-muted-foreground">No metadata for this alert.</p>
-          ) : (
-            entries.map(([key, value]) => (
-              <div key={key} className="flex items-center justify-between rounded-xl border border-border/60 px-3 py-2 text-xs">
-                <span className="uppercase tracking-[0.12em] text-muted-foreground">{key.replace(/_/g, " ")}</span>
-                <span className="font-medium">{String(value)}</span>
-              </div>
-            ))
-          )}
-        </div>
-        <div className="mt-5 rounded-xl border border-border/60 p-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Assignment audit trail</p>
-          <div className="mt-2 space-y-2">
-            {historyItems.length === 0 ? (
-              <p className="text-xs text-muted-foreground">No assignment activity yet.</p>
-            ) : (
-              historyItems.map((item) => (
-                <div key={item.id} className="text-xs text-muted-foreground">
-                  <span className="font-medium text-foreground">{item.action}</span> by {item.actor_user_id ? (memberEmailById.get(item.actor_user_id) ?? item.actor_user_id) : "system"} at {item.created_at}
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      </div>
-    </>
   );
 }

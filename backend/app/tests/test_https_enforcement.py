@@ -16,11 +16,9 @@ def _app():
     return app
 
 
-def test_https_enforcement_blocks_plain_http(monkeypatch):
-    monkeypatch.setenv("SECRET_KEY", "test")
+def test_https_enforcement_blocks_plain_http(monkeypatch, production_env):
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://u:p@localhost:5432/db")
     monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
-    monkeypatch.setenv("ENV", "production")
     monkeypatch.setenv("ENFORCE_HTTPS", "true")
     get_settings.cache_clear()
 
@@ -32,11 +30,9 @@ def test_https_enforcement_blocks_plain_http(monkeypatch):
     get_settings.cache_clear()
 
 
-def test_https_enforcement_allows_forwarded_https(monkeypatch):
-    monkeypatch.setenv("SECRET_KEY", "test")
+def test_https_enforcement_allows_forwarded_https(monkeypatch, production_env):
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://u:p@localhost:5432/db")
     monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
-    monkeypatch.setenv("ENV", "production")
     monkeypatch.setenv("ENFORCE_HTTPS", "true")
     get_settings.cache_clear()
 

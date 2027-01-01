@@ -1,11 +1,34 @@
 import uuid
 from decimal import Decimal
+from typing import Annotated
 
-from pydantic import BaseModel, EmailStr, field_validator
+from pydantic import AfterValidator, BaseModel, EmailStr, field_validator
+
+from app.core.business_time import is_valid_timezone
+from app.core.money import CURRENCY_CODES
+
+
+def _currency(value: str) -> str:
+    code = value.strip().upper()
+    if code not in CURRENCY_CODES:
+        raise ValueError("currency must be a 3-letter currency code, for example USD or PKR")
+    return code
+
+
+def _timezone(value: str) -> str:
+    if not is_valid_timezone(value):
+        raise ValueError("timezone must be a time zone name, for example Asia/Karachi")
+    return value
+
+
+CurrencyCode = Annotated[str, AfterValidator(_currency)]
+TimezoneName = Annotated[str, AfterValidator(_timezone)]
 
 
 class OrganizationCreateIn(BaseModel):
     name: str
+    currency: CurrencyCode | None = None
+    timezone: TimezoneName | None = None
 
 
 class OrganizationOut(BaseModel):
@@ -21,7 +44,7 @@ class InviteIn(BaseModel):
     @field_validator("role")
     @classmethod
     def role_allowed(cls, value: str) -> str:
-        allowed = {"OWNER", "EDITOR", "VIEWER"}
+        allowed = {"OWNER", "EDITOR", "MANAGER", "VIEWER"}
         if value not in allowed:
             raise ValueError("Invalid role")
         return value
@@ -35,6 +58,8 @@ class MemberOut(BaseModel):
 
 class OrgSettingsOut(BaseModel):
     org_id: uuid.UUID
+    currency: str
+    timezone: str
     starting_cash: Decimal
     runway_alert_threshold_days: int
     vendor_concentration_threshold_pct: Decimal
@@ -44,9 +69,12 @@ class OrgSettingsOut(BaseModel):
     owner_mfa_required: bool
     owner_session_max_minutes: int
     sensitive_action_reauth_minutes: int
+    workforce_org_context_canonical: bool = True
 
 
 class OrgSettingsUpdateIn(BaseModel):
+    currency: CurrencyCode | None = None
+    timezone: TimezoneName | None = None
     starting_cash: Decimal | None = None
     runway_alert_threshold_days: int | None = None
     vendor_concentration_threshold_pct: Decimal | None = None
@@ -56,6 +84,7 @@ class OrgSettingsUpdateIn(BaseModel):
     owner_mfa_required: bool | None = None
     owner_session_max_minutes: int | None = None
     sensitive_action_reauth_minutes: int | None = None
+    workforce_org_context_canonical: bool | None = None
 
     @field_validator("starting_cash")
     @classmethod

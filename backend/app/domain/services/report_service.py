@@ -1,7 +1,6 @@
 import io
 import uuid
 from datetime import date, timedelta
-from decimal import Decimal
 from urllib.parse import urlparse, urlunparse
 
 from reportlab.lib.pagesizes import letter
@@ -9,6 +8,7 @@ from reportlab.pdfgen import canvas
 from sqlalchemy import select
 
 from app.core.config import get_settings
+from app.core.money import format_money, org_currency
 from app.domain.models.membership import Membership
 from app.domain.models.report import Report
 from app.domain.models.user import User
@@ -20,8 +20,9 @@ from app.domain.repos.outbox_repo import OutboxRepo
 from app.domain.repos.report_repo import ReportRepo
 from app.domain.services.ai_service import AIService
 from app.domain.services.alerts_service import AlertsService
-from app.domain.services.analytics_service import AnalyticsService
+from app.domain.services.analytics_service import AnalyticsService, kpis_for_ai
 from app.domain.services.forecast_service import ForecastService
+from app.domain.services.workforce_intelligence_service import WorkforceIntelligenceService
 from app.infra.s3 import ensure_bucket, s3_client
 from app.utils.idempotency import report_key
 
@@ -133,7 +134,7 @@ class ReportService:
         db = self.repo.db
         analytics = AnalyticsService(AnalyticsRepo(db))
         summary = await analytics.summary(org_id, week_start, week_end, location_id=location_id)
-        runway = await analytics.runway(org_id, 6, conservative=False, location_id=location_id)
+        runway = await analytics.runway(org_id, location_id=location_id)
 
         alerts_service = AlertsService(db, AlertRepo(db), AuditRepo(db))
         await alerts_service.detect_and_create(org_id)
@@ -145,13 +146,21 @@ class ReportService:
                 if str((alert.meta or {}).get("location_id", "")) == str(location_id)
             ]
 
-        forecast_rows = await ForecastService(ForecastRepo(db), AnalyticsRepo(db)).ensure_forecasts(org_id, 3)
-        base_forecast = [f for f in forecast_rows if str(f.scenario).upper() == "BASE"][:3]
+        forecast = await ForecastService(ForecastRepo(db), AnalyticsRepo(db)).forecast(org_id, 3)
+        base_forecast = [row for row in forecast.rows if row.scenario == "BASE"] if forecast.enough_data else []
 
+        wf = WorkforceIntelligenceService(db)
+        dash = await wf.dashboard_intelligence(org_id=org_id, as_of=week_end)
+        # Every member can download reports, so pay amounts must never reach the AI text in them.
+        rep = (await wf.reports_summary(org_id=org_id, from_date=week_start, to_date=week_end)).without_pay()
         ai_payload = {
-            "kpis": summary,
+            "kpis": kpis_for_ai(summary),
             "alerts": [{"title": a.title, "severity": a.severity} for a in alerts[:5]],
             "location_id": str(location_id) if location_id else None,
+            "workforce": {
+                "dashboard": dash.model_dump(mode="json"),
+                "reports": rep.model_dump(mode="json"),
+            },
         }
         ai_summary = await AIService().summary(ai_payload)
         return {
@@ -159,12 +168,18 @@ class ReportService:
             "runway": runway,
             "alerts": alerts,
             "forecast": base_forecast,
+            "currency": await org_currency(db, org_id),
             "ai_summary": ai_summary.summary_json,
         }
 
     @staticmethod
-    def _fmt_money(value: Decimal | int | float) -> str:
-        return f"${Decimal(value):,.2f}"
+    def _runway_text(runway: dict) -> str:
+        if runway["runway_days"] is not None:
+            return f"{runway['runway_days']} days"
+        return {
+            "NOT_BURNING": "Not running out: revenue covers expenses",
+            "NOT_ENOUGH_DATA": "Needs one complete month of transactions",
+        }.get(runway["status"], "Only for the whole business")
 
     def _build_pdf(self, org_id, week_start, week_end, context: dict) -> bytes:
         buf = io.BytesIO()
@@ -182,32 +197,40 @@ class ReportService:
 
         summary = context["summary"]
         runway = context["runway"]
+        currency = context["currency"]
+
+        def money(value) -> str:
+            return "Not known yet" if value is None else format_money(value, currency)
+
         pdf.setFont("Helvetica-Bold", 12)
         pdf.drawString(72, y, "KPI Summary")
         y -= 16
         pdf.setFont("Helvetica", 10)
-        pdf.drawString(72, y, f"Cash balance: {self._fmt_money(summary['cash_balance'])}")
-        y -= 14
-        pdf.drawString(72, y, f"Revenue MTD: {self._fmt_money(summary['revenue_mtd'])}")
-        y -= 14
-        pdf.drawString(72, y, f"Expenses MTD: {self._fmt_money(summary['expenses_mtd'])}")
-        y -= 14
-        pdf.drawString(72, y, f"Net profit MTD: {self._fmt_money(summary['net_profit_mtd'])}")
-        y -= 14
-        pdf.drawString(72, y, f"Monthly burn: {self._fmt_money(runway['monthly_burn'])}")
-        y -= 14
-        pdf.drawString(72, y, f"Runway days: {runway['runway_days']}")
-        y -= 22
+        for line in (
+            f"Cash balance on {summary['as_of']}: {money(summary['cash_balance'])}",
+            f"This week: revenue {money(summary['revenue'])}, expenses {money(summary['expenses'])}, "
+            f"net profit {money(summary['net_profit'])}",
+            f"Month to {week_end}: revenue {money(summary['revenue_mtd'])}, "
+            f"expenses {money(summary['expenses_mtd'])}, net profit {money(summary['net_profit_mtd'])}",
+            f"Average loss per month (burn rate): {money(runway['monthly_burn'])}",
+            f"Cash lasts (runway): {self._runway_text(runway)}",
+        ):
+            pdf.drawString(72, y, line)
+            y -= 14
+        y -= 8
 
         pdf.setFont("Helvetica-Bold", 12)
         pdf.drawString(72, y, "Base Forecast (3 Months)")
         y -= 16
         pdf.setFont("Helvetica", 10)
+        if not context["forecast"]:
+            pdf.drawString(72, y, "Needs at least one complete month of transactions.")
+            y -= 14
         for point in context["forecast"]:
             pdf.drawString(
                 72,
                 y,
-                f"{point.month}: rev {self._fmt_money(point.revenue_pred)}, exp {self._fmt_money(point.expense_pred)}",
+                f"{point.month}: revenue {money(point.revenue_pred)}, expenses {money(point.expense_pred)}",
             )
             y -= 14
 

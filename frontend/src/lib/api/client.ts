@@ -5,7 +5,7 @@ import { z } from "zod";
 import { apiPaths } from "@/lib/api/endpoints";
 import { emitApiClientEvent } from "@/lib/api/events";
 import { meSchema, tokenSchema, type MeResponse, type TokenResponse } from "@/lib/api/schemas";
-import { clearTokens, getAccessToken, getRefreshToken, setTokens } from "@/lib/auth/tokens";
+import { clearTokens, getAccessToken, getRefreshToken, rememberDemo, setTokens } from "@/lib/auth/tokens";
 
 const baseUrl = process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
 const authMode = process.env.NEXT_PUBLIC_AUTH_MODE || "bearer";
@@ -47,6 +47,10 @@ function readCookie(name: string): string | null {
   if (typeof document === "undefined") return null;
   const cookie = document.cookie.split("; ").find((entry) => entry.startsWith(`${name}=`));
   return cookie ? decodeURIComponent(cookie.split("=").slice(1).join("=")) : null;
+}
+
+function selectedOrgFromCookie(): string | null {
+  return readCookie("ai_coo_selected_org");
 }
 
 function withCsrf(headers: Headers, method: string | undefined) {
@@ -133,6 +137,10 @@ export async function apiFetchRaw(path: string, options?: ApiRawOptions): Promis
   }
 
   headers.set("X-Request-ID", crypto.randomUUID());
+  if (!headers.has("X-Org-Id")) {
+    const selectedOrg = selectedOrgFromCookie();
+    if (selectedOrg) headers.set("X-Org-Id", selectedOrg);
+  }
   withCsrf(headers, method);
 
   const run = async () => {
@@ -206,5 +214,6 @@ export async function logout(refreshTokenValue?: string) {
     });
   } finally {
     clearTokens();
+    rememberDemo(false);
   }
 }

@@ -5,10 +5,9 @@ Revises: 0008_alerts_open_partial_index
 Create Date: 2026-03-05
 """
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects import postgresql
-
 
 revision = "0009_plans_usage_import_history"
 down_revision = "0008_alerts_open_partial_index"

@@ -3,7 +3,6 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-
 MIGRATIONS_DIR = Path(__file__).resolve().parents[2] / "migrations"
 VERSIONS_DIR = MIGRATIONS_DIR / "versions"
 ENV_PY = MIGRATIONS_DIR / "env.py"

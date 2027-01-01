@@ -1,5 +1,5 @@
-import secrets
 import re
+import secrets
 import uuid
 from datetime import timedelta
 
@@ -9,26 +9,30 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, get_org_context
 from app.core.auth_lockout import clear_login_failures, is_locked, record_login_failure
+from app.core.business_time import DEFAULT_TIMEZONE
 from app.core.config import get_settings
+from app.core.money import DEFAULT_CURRENCY
 from app.core.rate_limit import enforce_auth_rate_limit
 from app.core.security import access_ttl, create_token, refresh_ttl
 from app.db.session import get_db
-from app.domain.models.user import User
 from app.domain.models.outbox_event import OutboxEvent
+from app.domain.models.user import User
 from app.domain.repos.audit_repo import AuditRepo
 from app.domain.repos.auth_repo import AuthRepo
-from app.domain.repos.outbox_repo import OutboxRepo
+from app.domain.repos.deletion_repo import DeletionRepo
 from app.domain.repos.org_repo import OrgRepo
+from app.domain.repos.outbox_repo import OutboxRepo
 from app.domain.schemas.auth import (
     AccountDeletionRequestIn,
     ConfirmIn,
     DeletionRequestOut,
+    DemoStartIn,
     DevConfirmationTokenOut,
     InviteAcceptIn,
     LoginIn,
     LogoutIn,
-    MeOut,
     MeOrg,
+    MeOut,
     MeUser,
     MfaDisableIn,
     MfaEnableIn,
@@ -37,25 +41,25 @@ from app.domain.schemas.auth import (
     MfaSetupIn,
     MfaSetupOut,
     MfaStatusOut,
+    ReauthIn,
+    ReauthOut,
     RegisterIn,
     RegisterOut,
     ResendConfirmationIn,
     ResendConfirmationOut,
     RevokeOthersIn,
-    ReauthIn,
-    ReauthOut,
     SessionListOut,
     TokenOut,
     TokenRefreshIn,
 )
 from app.domain.schemas.privacy import DeletionRequestItemOut, DeletionRequestListOut
 from app.domain.services.auth_service import AuthService
+from app.domain.services.demo_service import DemoService
 from app.domain.services.errors import UnauthorizedError
 from app.domain.services.privacy_service import PrivacyService
-from app.domain.repos.deletion_repo import DeletionRepo
 
 router = APIRouter()
-_CONFIRM_TOKEN_RE = re.compile(r"token:\n([A-Za-z0-9_-]+)")
+_CONFIRM_TOKEN_RE = re.compile(r"(?:token=|token:\n)([A-Za-z0-9_-]+)")
 
 
 def _set_auth_cookies(response: Response, access_token: str, refresh_token: str) -> None:
@@ -139,6 +143,20 @@ async def register(request: Request, response: Response, body: RegisterIn, db: A
         expires_in=body_token.expires_in,
         account_confirmed=False,
     )
+
+
+@router.post("/demo", response_model=TokenOut)
+async def start_demo(request: Request, response: Response, body: DemoStartIn, db: AsyncSession = Depends(get_db)):
+    """Sign the visitor in to their own copy of a made-up business. No email or password needed."""
+    await enforce_auth_rate_limit(request, "demo", 5)
+    user = await DemoService(db).start(
+        ip_address=request.client.host if request.client else None, timezone_name=body.timezone
+    )
+    svc = AuthService(AuthRepo(db), OrgRepo(db), AuditRepo(db), OutboxRepo(db))
+    tok = await svc.issue_registration_tokens(user.id, request)
+    _set_auth_cookies(response, tok.access_token, tok.refresh_token)
+    await db.commit()
+    return _token_response(tok)
 
 
 @router.post("/login", response_model=TokenOut)
@@ -254,9 +272,16 @@ async def confirm(request: Request, body: ConfirmIn, db: AsyncSession = Depends(
     await enforce_auth_rate_limit(request, "confirm", 10)
     svc = AuthService(AuthRepo(db), OrgRepo(db), AuditRepo(db), OutboxRepo(db))
     if body.password:
+        if not body.token:
+            raise HTTPException(status_code=400, detail="Invite token is required")
         user = await svc.accept_invite(body.token, body.password)
     else:
-        user = await svc.confirm_registration(body.token)
+        try:
+            user = await svc.confirm_registration(token=body.token, code=body.code, email=body.email)
+        except UnauthorizedError as exc:
+            if body.code and body.email:
+                await svc.register_invalid_code_attempt(email=str(body.email), code=body.code)
+            raise HTTPException(status_code=401, detail=str(exc)) from exc
     await db.commit()
     return RegisterOut(user_id=user.id, account_confirmed=True)
 
@@ -265,9 +290,12 @@ async def confirm(request: Request, body: ConfirmIn, db: AsyncSession = Depends(
 async def resend_confirmation(request: Request, body: ResendConfirmationIn, db: AsyncSession = Depends(get_db)):
     await enforce_auth_rate_limit(request, "resend_confirmation", 10)
     svc = AuthService(AuthRepo(db), OrgRepo(db), AuditRepo(db), OutboxRepo(db))
-    sent, already_active = await svc.resend_confirmation(body.email)
+    await svc.resend_confirmation(body.email)
     await db.commit()
-    return ResendConfirmationOut(ok=True, sent=sent, already_active=already_active)
+    return ResendConfirmationOut(
+        ok=True,
+        message="If an account exists and needs confirmation, we sent a new confirmation email.",
+    )
 
 
 @router.get("/dev/confirmation-token", response_model=DevConfirmationTokenOut)
@@ -318,10 +346,22 @@ async def logout(
 
 @router.get("/me", response_model=MeOut)
 async def me(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    orgs = await OrgRepo(db).list_orgs_for_user(user.id)
+    repo = OrgRepo(db)
+    orgs = await repo.list_orgs_for_user(user.id)
+    business = await repo.business_settings_for_user(user.id)
+    defaults = (DEFAULT_CURRENCY, DEFAULT_TIMEZONE)
     return MeOut(
-        user=MeUser(id=user.id, email=user.email, created_at=user.created_at),
-        orgs=[MeOrg(org_id=o.id, role=str(m.role), name=o.name) for o, m in orgs],
+        user=MeUser(
+            id=user.id,
+            email=user.email,
+            created_at=user.created_at,
+            demo_expires_at=getattr(user, "demo_expires_at", None),
+        ),
+        orgs=[
+            MeOrg(org_id=o.id, role=str(m.role), name=o.name, currency=currency, timezone=timezone_name)
+            for o, m in orgs
+            for currency, timezone_name in [business.get(o.id, defaults)]
+        ],
     )
 
 

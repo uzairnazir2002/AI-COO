@@ -1,57 +1,35 @@
 "use client";
 
-import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { api } from "@/lib/api/client";
 import { apiPaths } from "@/lib/api/endpoints";
-import { aiSummarySchema, budgetVarianceSchema, locationBenchmarkSchema, summarySchema } from "@/lib/api/schemas";
+import {
+  aiSummarySchema,
+  budgetVarianceSchema,
+  locationBenchmarkSchema,
+  runwaySchema,
+  summarySchema,
+  workforceDashboardIntelSchema,
+} from "@/lib/api/schemas";
 import type {
   AiSummaryResponse,
   BudgetVarianceResponse,
   LocationBenchmarkResponse,
+  RunwayResponse,
   SummaryResponse,
+  WorkforceDashboardIntelResponse,
 } from "@/lib/api/schemas";
 import { qk } from "@/lib/query/keys";
 import { useAppStore } from "@/store/appStore";
-import type { Alert, Cashflow, Runway } from "@/types/domain";
+import { previousRange } from "@/lib/utils/date-range";
+import { daysBetween } from "@/lib/utils/format";
+import type { Alert, Cashflow } from "@/types/domain";
 
-type PersistedBudgetThresholdAlert = {
-  alertId: string;
-  category: string;
-  periodMonth: string | null;
-  variancePct: number;
-  thresholdPct: number | null;
-  plannedAmount: number;
-  actualAmount: number;
-  varianceAmount: number;
-};
-
-function toNumber(value: unknown): number {
-  if (typeof value === "number") return Number.isFinite(value) ? value : 0;
-  if (typeof value === "string") {
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : 0;
-  }
-  return 0;
-}
-
-function parsePersistedBudgetThresholdAlert(alert: Alert): PersistedBudgetThresholdAlert | null {
-  if (alert.kind !== "PROFIT_LEAK") return null;
-  const meta = (alert.meta || {}) as Record<string, unknown>;
-  if (String(meta.subkind || "").toUpperCase() !== "BUDGET_THRESHOLD") return null;
-
-  return {
-    alertId: alert.id,
-    category: String(meta.category || "Uncategorized"),
-    periodMonth: meta.period_month ? String(meta.period_month) : null,
-    variancePct: toNumber(meta.variance_pct),
-    thresholdPct:
-      meta.threshold_pct === undefined || meta.threshold_pct === null ? null : toNumber(meta.threshold_pct),
-    plannedAmount: toNumber(meta.planned_amount),
-    actualAmount: toNumber(meta.actual_amount),
-    varianceAmount: toNumber(meta.variance_amount),
-  };
+/** Short ranges by day, up to four months by week, longer ones by month, so the chart never gets crowded. */
+export function chartStep(from: string, to: string): "day" | "week" | "month" {
+  const days = daysBetween(from, to);
+  return days <= 14 ? "day" : days <= 124 ? "week" : "month";
 }
 
 export function useDashboardData() {
@@ -74,21 +52,32 @@ export function useDashboardData() {
     enabled,
   });
 
-  const cashflowGranularity = useAppStore((s) => s.cashflowGranularity ?? "week");
+  const before = previousRange(range);
+  const previous = useQuery({
+    queryKey: qk.summary(orgId || "", before.from, before.to, selectedLocationId || ""),
+    queryFn: () =>
+      api<SummaryResponse>(
+        apiPaths.summary + `?org_id=${orgId}&from=${before.from}&to=${before.to}${locationQuery}`,
+        { schema: summarySchema },
+      ),
+    enabled,
+  });
+
+  const step = chartStep(from, to);
 
   const cashflow = useQuery({
-    queryKey: qk.cashflow(orgId || "", from, to, cashflowGranularity, selectedLocationId || ""),
+    queryKey: qk.cashflow(orgId || "", from, to, step, selectedLocationId || ""),
     queryFn: () =>
       api<Cashflow>(
-        apiPaths.cashflow + `?org_id=${orgId}&from=${from}&to=${to}&granularity=${cashflowGranularity}${locationQuery}`,
+        apiPaths.cashflow + `?org_id=${orgId}&from=${from}&to=${to}&granularity=${step}${locationQuery}`,
       ),
     enabled,
   });
 
   const runway = useQuery({
-    queryKey: qk.runway(orgId || "", 6, true, selectedLocationId || ""),
+    queryKey: qk.runway(orgId || "", selectedLocationId || ""),
     queryFn: () =>
-      api<Runway>(apiPaths.runway + `?org_id=${orgId}&lookback_months=6&conservative=true${locationQuery}`),
+      api<RunwayResponse>(apiPaths.runway + `?org_id=${orgId}${locationQuery}`, { schema: runwaySchema }),
     enabled,
   });
 
@@ -128,63 +117,36 @@ export function useDashboardData() {
     enabled,
   });
 
-  const budgetThresholdAlerts = useMemo(() => {
-    return (alerts.data?.items || [])
-      .map((item) => parsePersistedBudgetThresholdAlert(item))
-      .filter((item): item is PersistedBudgetThresholdAlert => item !== null);
-  }, [alerts.data]);
+  const workforceDashboard = useQuery({
+    queryKey: qk.workforceIntelligenceDashboard(orgId || "", to),
+    queryFn: () =>
+      api<WorkforceDashboardIntelResponse>(
+        `${apiPaths.workforceIntelligenceDashboard}?as_of=${encodeURIComponent(to)}`,
+        { schema: workforceDashboardIntelSchema },
+      ),
+    enabled,
+  });
 
-  const nonBudgetAlerts = useMemo(
-    () => (alerts.data?.items || []).filter((item) => parsePersistedBudgetThresholdAlert(item) === null),
-    [alerts.data],
-  );
+  // The page is useful without the written summary, the comparison or the team figures, so only these can stop it.
+  const needed = [summary, cashflow, runway, alerts];
 
-  const budgetThresholdPct = useMemo(() => {
-    if (budgetThresholdAlerts.length === 0) return null;
-    const thresholds = budgetThresholdAlerts
-      .map((item) => item.thresholdPct)
-      .filter((value): value is number => value !== null);
-    if (thresholds.length === 0) return null;
-    return thresholds[0];
-  }, [budgetThresholdAlerts]);
-
-  const loading = [summary, cashflow, runway, alerts, ai, budgetVariance, locationBenchmark].some((q) => q.isLoading);
-  const error = [summary, cashflow, runway, alerts, ai, budgetVariance, locationBenchmark].find((q) => q.error)?.error;
-
-  return useMemo(
-    () => ({
-      orgId,
-      from,
-      to,
-      cashflowGranularity,
-      summary: summary.data,
-      cashflow: cashflow.data,
-      runway: runway.data,
-      alerts: nonBudgetAlerts,
-      ai: ai.data,
-      budgetVariance: budgetVariance.data,
-      locationBenchmark: locationBenchmark.data,
-      budgetThresholdPct,
-      budgetThresholdAlerts,
-      loading,
-      error,
-    }),
-    [
-      orgId,
-      from,
-      to,
-      cashflowGranularity,
-      summary.data,
-      cashflow.data,
-      runway.data,
-      nonBudgetAlerts,
-      ai.data,
-      budgetVariance.data,
-      locationBenchmark.data,
-      budgetThresholdPct,
-      budgetThresholdAlerts,
-      loading,
-      error,
-    ],
-  );
+  return {
+    orgId,
+    from,
+    to,
+    step,
+    before,
+    summary: summary.data,
+    previous: previous.data,
+    cashflow: cashflow.data,
+    runway: runway.data,
+    alerts: alerts.data?.items ?? [],
+    brief: ai.data,
+    briefLoading: ai.isLoading,
+    budgets: budgetVariance.data,
+    locations: locationBenchmark.data?.locations ?? [],
+    team: workforceDashboard.data,
+    loading: needed.some((query) => query.isLoading),
+    error: needed.find((query) => query.error)?.error,
+  };
 }

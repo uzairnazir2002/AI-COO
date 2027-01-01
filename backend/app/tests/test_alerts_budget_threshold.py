@@ -32,11 +32,11 @@ async def test_detect_budget_threshold_creates_persistent_alert_with_audit_metad
     service = AlertsService(db=object(), repo=SimpleNamespace())  # type: ignore[arg-type]
     captured = []
 
-    async def _fake_create_if_new(alert, **kwargs):
+    async def _fake_raise_alert(alert, _identity, **kwargs):
         captured.append((alert, kwargs))
         return 1
 
-    monkeypatch.setattr(service, "_create_if_new", _fake_create_if_new)
+    monkeypatch.setattr(service, "_raise_alert", _fake_raise_alert)
     created = await service._detect_budget_threshold(uuid4(), Decimal("10.00"), location=None)
 
     assert created == 1
@@ -74,12 +74,12 @@ async def test_detect_budget_threshold_ignores_rows_below_threshold(monkeypatch)
     service = AlertsService(db=object(), repo=SimpleNamespace())  # type: ignore[arg-type]
     invoked = False
 
-    async def _fake_create_if_new(_alert, **_kwargs):
+    async def _fake_raise_alert(_alert, _identity, **_kwargs):
         nonlocal invoked
         invoked = True
         return 1
 
-    monkeypatch.setattr(service, "_create_if_new", _fake_create_if_new)
+    monkeypatch.setattr(service, "_raise_alert", _fake_raise_alert)
     created = await service._detect_budget_threshold(uuid4(), Decimal("10.00"), location=None)
 
     assert created == 0

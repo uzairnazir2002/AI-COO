@@ -1,9 +1,10 @@
 from types import SimpleNamespace
 
+import httpx
 import pytest
 
-from app.domain.services.ai_service import AIService
 from app.domain.schemas.ai import AISummaryResponse
+from app.domain.services.ai_service import AIService
 from app.infra import ai_client
 
 
@@ -261,7 +262,7 @@ async def test_ai_service_falls_back_on_provider_error(monkeypatch, sample_metri
     out = await AIService().summary(sample_metrics)
 
     assert out.fallback_used is True
-    assert out.summary_json.headline == "Weekly COO Summary"
+    assert out.summary_json.headline == "$1,200.00 came in and $900.00 went out: a profit of $300.00."
     assert any(event == "ai_summary_fallback_used" for event, _ in fake_logger.events)
 
 
@@ -281,44 +282,14 @@ async def test_ai_service_falls_back_on_grounding_violation(monkeypatch, sample_
     out = await AIService().summary(sample_metrics)
 
     assert out.fallback_used is True
-    assert out.summary_json.headline == "Weekly COO Summary"
+    assert out.summary_json.headline == "$1,200.00 came in and $900.00 went out: a profit of $300.00."
 
 
 @pytest.mark.asyncio
-async def test_ai_chat_uses_grounded_summary(monkeypatch, sample_metrics):
-    monkeypatch.setattr(
-        "app.domain.services.ai_service.generate_summary",
-        lambda _metrics: AISummaryResponse(
-            headline="Weekly COO Summary",
-            highlights=["Revenue remains steady this period."],
-            risks=["Runway risk remains visible."],
-            actions=["Reduce discretionary spend."],
-            confidence="high",
-        ),
-    )
+async def test_ai_service_falls_back_when_the_provider_is_unreachable(monkeypatch, sample_metrics):
+    def unreachable(_metrics):
+        raise httpx.ConnectError("no network")
 
-    out = await AIService().chat("What should I focus on this week?", sample_metrics)
+    monkeypatch.setattr("app.domain.services.ai_service.generate_summary", unreachable)
 
-    assert out.fallback_used is False
-    assert out.grounding_violations == []
-    assert "What should I focus on this week?" in out.answer
-
-
-@pytest.mark.asyncio
-async def test_ai_chat_falls_back_on_grounding_violation(monkeypatch, sample_metrics):
-    monkeypatch.setattr(
-        "app.domain.services.ai_service.generate_summary",
-        lambda _metrics: AISummaryResponse(
-            headline="Weekly COO Summary",
-            highlights=["EBITDA improved significantly."],
-            risks=[],
-            actions=[],
-            confidence="high",
-        ),
-    )
-
-    out = await AIService().chat("Is margin healthy?", sample_metrics)
-
-    assert out.fallback_used is True
-    assert any(v.startswith("unsupported_metric") for v in out.grounding_violations)
-    assert "Question: \"Is margin healthy?\"" in out.answer
+    assert (await AIService().summary(sample_metrics)).fallback_used is True

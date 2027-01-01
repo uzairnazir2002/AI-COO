@@ -25,11 +25,11 @@ Use this checklist before every staging/production release.
 - `REDIS_URL`
 - `MINIO_SECRET_KEY`
 - `SMTP_PASSWORD`
+- `AI_GEMINI_API_KEY` and `AI_GROQ_API_KEY` (if listed in `AI_PROVIDER`)
 - `AI_OPENAI_API_KEY` (if `AI_PROVIDER=openai`)
 - `STRIPE_SECRET_KEY`
 - `STRIPE_WEBHOOK_SECRET`
 - `PLAID_SECRET`
-- `PLAID_WEBHOOK_SECRET`
 
 ## 4) Rotation cadence
 

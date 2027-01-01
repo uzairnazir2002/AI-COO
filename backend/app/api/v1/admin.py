@@ -1,26 +1,32 @@
-import uuid
 import hashlib
 import json
-from datetime import datetime, timezone
+import uuid
+from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user, get_org_context, require_roles
+from app.api.deps import (
+    get_current_user,
+    get_org_context,
+    is_server_admin,
+    require_roles,
+    require_server_admin,
+)
 from app.core.auth_lockout import lockout_metrics
 from app.core.config import get_settings
 from app.core.slo_metrics import runtime_slo_snapshot
 from app.db.session import get_db
 from app.domain.models.user import User
+from app.domain.repos.audit_repo import AuditRepo
+from app.domain.repos.dead_letter_repo import DeadLetterRepo
+from app.domain.repos.deletion_repo import DeletionRepo
 from app.domain.repos.job_repo import JobRepo
 from app.domain.repos.notification_repo import NotificationRepo
 from app.domain.repos.outbox_repo import OutboxRepo
 from app.domain.repos.schedule_repo import ScheduleRepo
-from app.domain.repos.audit_repo import AuditRepo
-from app.domain.repos.deletion_repo import DeletionRepo
-from app.domain.repos.dead_letter_repo import DeadLetterRepo
 from app.domain.schemas.job import JobOut
 from app.domain.schemas.operations import (
     BeatScheduleItemOut,
@@ -37,7 +43,12 @@ from app.domain.services.job_dispatch_service import retry_job_task
 from app.domain.services.notification_service import NotificationService
 from app.domain.services.privacy_service import PrivacyService
 from app.jobs.celery_app import celery_app
-from app.jobs.tasks.admin import recompute_alerts, recompute_forecasts, recompute_monthly_aggregates, verify_report_objects
+from app.jobs.tasks.admin import (
+    recompute_alerts,
+    recompute_forecasts,
+    recompute_monthly_aggregates,
+    verify_report_objects,
+)
 from app.jobs.tasks.outbox import process_outbox
 from app.jobs.tasks.privacy import purge_deletion_requests
 from app.jobs.tasks.reports import generate_all_org_reports
@@ -180,9 +191,11 @@ async def system_status(
         )
 
     job_repo = JobRepo(db)
-    system_jobs, total = await job_repo.list_system_jobs(page=1, page_size=10)
+    server_admin = is_server_admin(user)
+    system_jobs, total = await job_repo.list_system_jobs(page=1, page_size=10) if server_admin else ([], 0)
     outbox_counts = await OutboxRepo(db).counts_by_status(org_id=ctx.org_id)
     return SystemStatusOut(
+        can_control_schedules=server_admin,
         scheduler=schedules,
         system_jobs=[JobOut.model_validate(item) for item in system_jobs],
         system_job_total=total,
@@ -201,7 +214,7 @@ async def runtime_metrics(
     job_repo = JobRepo(db)
     active_jobs = await job_repo.count_active(ctx.org_id)
     oldest_active = await job_repo.oldest_active_created_at(ctx.org_id)
-    lag_seconds = int((datetime.now(timezone.utc) - oldest_active).total_seconds()) if oldest_active else 0
+    lag_seconds = int((datetime.now(UTC) - oldest_active).total_seconds()) if oldest_active else 0
     dead_letter_open = await DeadLetterRepo(db).open_count(org_id=ctx.org_id)
     queue_lag_breach = lag_seconds > get_settings().runtime_queue_lag_threshold_seconds
     outbox_counts = await OutboxRepo(db).counts_by_status(org_id=ctx.org_id)
@@ -240,14 +253,21 @@ async def runtime_slos(
     return RuntimeSLOOut(org_id=ctx.org_id, **snapshot)
 
 
+def _known_schedule(name: str) -> None:
+    if name not in (celery_app.conf.beat_schedule or {}):
+        raise HTTPException(status_code=404, detail="Unknown schedule")
+
+
 @router.post("/schedules/{name}/pause")
 async def pause_schedule(
     name: str,
     org_id: uuid.UUID = Query(...),
     user: User = Depends(get_current_user),
     _: object = Depends(require_roles("OWNER")),
+    __: object = Depends(require_server_admin),
     db: AsyncSession = Depends(get_db),
 ):
+    _known_schedule(name)
     ctx = await get_org_context(org_id=org_id, user=user, db=db)
     control = await ScheduleRepo(db).set_paused(name, True)
     await _notify(
@@ -270,8 +290,10 @@ async def resume_schedule(
     org_id: uuid.UUID = Query(...),
     user: User = Depends(get_current_user),
     _: object = Depends(require_roles("OWNER")),
+    __: object = Depends(require_server_admin),
     db: AsyncSession = Depends(get_db),
 ):
+    _known_schedule(name)
     ctx = await get_org_context(org_id=org_id, user=user, db=db)
     control = await ScheduleRepo(db).set_paused(name, False)
     await _notify(
@@ -295,8 +317,10 @@ async def run_schedule_now(
     org_id: uuid.UUID = Query(...),
     user: User = Depends(get_current_user),
     _: object = Depends(require_roles("OWNER")),
+    __: object = Depends(require_server_admin),
     db: AsyncSession = Depends(get_db),
 ):
+    _known_schedule(name)
     ctx = await get_org_context(org_id=org_id, user=user, db=db)
     headers = {"x-request-id": getattr(request.state, "request_id", "")}
     if name == "weekly-reports":

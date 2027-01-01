@@ -1,5 +1,6 @@
-from types import SimpleNamespace
 import uuid
+from datetime import UTC
+from types import SimpleNamespace
 
 import pytest
 
@@ -85,9 +86,9 @@ async def test_login_succeeds_with_valid_mfa_code(monkeypatch):
     class _FakeDateTime:
         @staticmethod
         def now(_tz=None):
-            from datetime import datetime, timezone
+            from datetime import datetime
 
-            return datetime.fromtimestamp(fixed_now, tz=timezone.utc)
+            return datetime.fromtimestamp(fixed_now, tz=UTC)
 
     monkeypatch.setattr("app.core.mfa.datetime", _FakeDateTime)
     code = _totp_code(secret, fixed_now // 30)

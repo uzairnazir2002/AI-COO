@@ -7,13 +7,23 @@ import Link from "next/link";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useToastStore } from "@/components/common/use-toast";
+import { plainWords } from "@/lib/ux/labels";
 import { useMarkAllNotificationsRead, useMarkNotificationRead, useNotifications } from "@/features/notifications/inbox-hooks";
 
 function formatTime(ts: number) {
   return new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-export function NotificationCenter({ streamStatus = "idle" }: { streamStatus?: "idle" | "connecting" | "live" | "error" | "fallback_polling" }) {
+/** How new information reaches this page, in words. */
+const liveText = {
+  idle: "Live updates are off.",
+  connecting: "Connecting to live updates.",
+  live: "Updates arrive by themselves.",
+  error: "Live updates have stopped. Reload the page to see what is new.",
+  fallback_polling: "Live updates are not available. This page checks for news every few seconds.",
+};
+
+export function NotificationCenter({ streamStatus = "idle" }: { streamStatus?: keyof typeof liveText }) {
   const [open, setOpen] = useState(false);
   const history = useToastStore((s) => s.history);
   const active = useToastStore((s) => s.toasts);
@@ -25,25 +35,25 @@ export function NotificationCenter({ streamStatus = "idle" }: { streamStatus?: "
 
   const unreadCount = active.length + (inbox.data?.unread_count ?? 0);
   const items = useMemo(() => history.slice(0, 30), [history]);
-  const streamLabel = streamStatus === "fallback_polling" ? "fallback polling" : streamStatus;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" className="relative rounded-2xl" aria-label="Open notifications">
-          <Bell className="mr-2 h-4 w-4" />
-          Notifications
+        <Button variant="ghost" size="icon" className="relative" aria-label="Open notifications">
+          <Bell className="h-5 w-5" />
           {unreadCount > 0 ? (
-            <span className="ml-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground">
-              {unreadCount}
+            <span className="absolute right-0.5 top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground">
+              {unreadCount > 99 ? "99+" : unreadCount}
             </span>
           ) : null}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>Notification Center</DialogTitle>
-          <DialogDescription>Durable org notifications plus session toasts. Stream status: {streamLabel}.</DialogDescription>
+          <DialogTitle>Notifications</DialogTitle>
+          <DialogDescription data-testid="live-updates" data-status={streamStatus}>
+            {liveText[streamStatus]}
+          </DialogDescription>
         </DialogHeader>
         <div className="flex items-center justify-end gap-2">
           <Button
@@ -60,14 +70,13 @@ export function NotificationCenter({ streamStatus = "idle" }: { streamStatus?: "
             <Trash2 className="mr-2 h-4 w-4" /> Clear
           </Button>
         </div>
-        <div className="max-h-[420px] space-y-4 overflow-auto pr-1">
+        <div className="max-h-[60dvh] space-y-4 overflow-auto">
           <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Inbox</p>
-            {(inbox.data?.items.length ?? 0) === 0 ? (
-              <p className="rounded-xl border border-border/60 p-4 text-sm text-muted-foreground">No saved notifications yet.</p>
+                        {(inbox.data?.items.length ?? 0) === 0 ? (
+              <p className="rounded-xl border border-border/60 p-4 text-sm text-muted-foreground">No notifications yet.</p>
             ) : (
               inbox.data?.items.map((item) => (
-                <div key={item.id} className="rounded-xl border border-border/70 bg-card/70 p-3">
+                <div key={item.id} className="rounded-xl border border-border/70 bg-card p-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="text-sm font-medium">{item.title}</p>
@@ -76,7 +85,7 @@ export function NotificationCenter({ streamStatus = "idle" }: { streamStatus?: "
                     <span className="text-xs text-muted-foreground">{formatTime(new Date(item.created_at).getTime())}</span>
                   </div>
                   <div className="mt-3 flex items-center justify-between gap-2">
-                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{item.category}</p>
+                    <p className="text-xs text-muted-foreground">{plainWords(item.category)}</p>
                     <div className="flex items-center gap-2">
                       {item.link ? (
                         <Button asChild size="sm" variant="ghost">
@@ -94,22 +103,20 @@ export function NotificationCenter({ streamStatus = "idle" }: { streamStatus?: "
               ))
             )}
           </div>
-          <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Session toasts</p>
-            {items.length === 0 ? (
-            <p className="rounded-xl border border-border/60 p-4 text-sm text-muted-foreground">No notifications yet.</p>
-          ) : (
-            items.map((item) => (
-              <div key={item.id} className="rounded-xl border border-border/70 bg-card/70 p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-sm font-medium">{item.title}</p>
-                  <span className="text-xs text-muted-foreground">{formatTime(item.createdAt)}</span>
+          {items.length > 0 ? (
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-muted-foreground">Since you opened the app</p>
+              {items.map((item) => (
+                <div key={item.id} className="rounded-xl border border-border p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-medium">{item.title}</p>
+                    <span className="text-xs text-muted-foreground">{formatTime(item.createdAt)}</span>
+                  </div>
+                  {item.description ? <p className="mt-1 text-xs text-muted-foreground">{item.description}</p> : null}
                 </div>
-                {item.description ? <p className="mt-1 text-xs text-muted-foreground">{item.description}</p> : null}
-              </div>
-            ))
-            )}
-          </div>
+              ))}
+            </div>
+          ) : null}
         </div>
       </DialogContent>
     </Dialog>

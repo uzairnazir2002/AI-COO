@@ -7,10 +7,9 @@ Create Date: 2026-03-24 23:40:00
 
 from collections.abc import Sequence
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects import postgresql
-
 
 revision: str = "0017_idempotency_keys"
 down_revision: str | None = "0016_mfa_recovery_codes"

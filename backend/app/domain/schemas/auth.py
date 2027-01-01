@@ -37,7 +37,9 @@ class InviteAcceptIn(BaseModel):
 
 
 class ConfirmIn(BaseModel):
-    token: str
+    token: str | None = None
+    code: str | None = Field(default=None, min_length=6, max_length=6)
+    email: EmailStr | None = None
     password: str | None = Field(default=None, min_length=8, max_length=128)
 
 
@@ -47,8 +49,7 @@ class ResendConfirmationIn(BaseModel):
 
 class ResendConfirmationOut(BaseModel):
     ok: bool
-    sent: bool
-    already_active: bool = False
+    message: str
 
 
 class DevConfirmationTokenOut(BaseModel):
@@ -68,12 +69,15 @@ class MeOrg(BaseModel):
     org_id: uuid.UUID
     role: str
     name: str
+    currency: str
+    timezone: str
 
 
 class MeUser(BaseModel):
     id: uuid.UUID
     email: str
     created_at: datetime
+    demo_expires_at: datetime | None = None
 
 
 class MeOut(BaseModel):
@@ -155,3 +159,7 @@ class DeletionRequestOut(BaseModel):
     ok: bool
     request_id: uuid.UUID
     delete_after: datetime
+
+
+class DemoStartIn(BaseModel):
+    timezone: str | None = Field(default=None, max_length=64)

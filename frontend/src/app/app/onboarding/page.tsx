@@ -1,106 +1,62 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, FileText, Rocket, Wallet } from "lucide-react";
+import { Check } from "lucide-react";
 
 import { EmptyState } from "@/components/common/empty-state";
-import { SectionHeader } from "@/components/common/section-header";
-import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/layout/page-header";
+import { Panel } from "@/components/layout/panel";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useOnboardingProgress } from "@/features/onboarding/hooks";
-import { useAppStore } from "@/store/appStore";
+import { cn } from "@/lib/utils/cn";
 
 export default function OnboardingPage() {
   const progress = useOnboardingProgress({ includeAlerts: true });
-  const orgId = progress.orgId;
 
-  if (!orgId) {
+  if (!progress.orgId) {
     return (
       <EmptyState
-        eyebrow="No organization"
-        title="Create or select an organization to start onboarding."
-        description="The onboarding workspace is org-scoped and tracks data readiness, forecast signal, alerts, and reporting."
-        actions={[{ label: "Go to organizations", href: "/app/orgs" }]}
+        title="Add your business first"
+        description="Then we will show you the three steps to get going."
+        actions={[{ label: "Add a business", href: "/app/orgs" }]}
       />
     );
   }
 
-  const hasTransactions = progress.hasTransactions;
-  const hasReports = progress.hasReports;
-  const hasForecast = progress.hasForecast;
-  const hasAlerts = progress.hasAlerts;
-
-  const iconByStep = {
-    transactions: Wallet,
-    signal: Rocket,
-    reports: FileText,
-  } as const;
-
   return (
-    <div className="space-y-6">
-      <SectionHeader
-        title="Onboarding"
-        description={`Bring ${progress.orgName || "your organization"} from empty workspace to live financial cockpit.`}
+    <div className="max-w-3xl space-y-5">
+      <PageHeader
+        title="Get started"
+        description={`Three steps to set up ${progress.orgName || "your business"}. ${progress.completedCount} of ${progress.steps.length} done.`}
         actions={
           <Button asChild variant="outline">
-            <Link href="/app/dashboard">
-              Skip to dashboard <ArrowRight className="ml-2 h-4 w-4" />
-            </Link>
+            <Link href="/app/dashboard">Go to Today</Link>
           </Button>
         }
       />
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Readiness snapshot</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-4">
-          <StatusTile label="Transactions" value={hasTransactions ? "Ready" : "Pending"} done={hasTransactions} />
-          <StatusTile label="Forecast" value={hasForecast ? "Ready" : "Pending"} done={hasForecast} />
-          <StatusTile label="Alerts" value={hasAlerts ? "Live" : "Quiet"} done={hasAlerts} />
-          <StatusTile label="Reports" value={hasReports ? "Ready" : "Pending"} done={hasReports} />
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-4 xl:grid-cols-3">
-        {progress.steps.map((step) => {
-          const Icon = iconByStep[step.key];
-          return (
-          <Card key={step.key}>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <div className="rounded-2xl bg-primary/10 p-3 text-primary">
-                  <Icon className="h-5 w-5" />
-                </div>
-                <Badge variant={step.done ? "success" : "secondary"}>{step.done ? "Complete" : "Next step"}</Badge>
+      <Panel>
+        <ol className="divide-y divide-border">
+          {progress.steps.map((step, index) => (
+            <li key={step.key} className="flex flex-wrap items-start gap-4 p-5">
+              <span
+                className={cn(
+                  "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold",
+                  step.done ? "bg-success/15 text-success" : "bg-primary/10 text-primary",
+                )}
+              >
+                {step.done ? <Check className="h-4 w-4" aria-label="Done" /> : index + 1}
+              </span>
+              <div className="min-w-56 flex-1">
+                <h2 className="font-semibold">{step.title}</h2>
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">{step.description}</p>
               </div>
-              <CardTitle className="mt-4">{step.title}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-sm leading-6 text-muted-foreground">{step.description}</p>
-              <Button asChild className="w-full" variant={step.done ? "outline" : "default"}>
-                <Link href={step.href}>
-                  {step.cta} <ArrowRight className="ml-2 h-4 w-4" />
-                </Link>
+              <Button asChild variant={step.key === progress.nextStep?.key ? "default" : "outline"}>
+                <Link href={step.href}>{step.cta}</Link>
               </Button>
-            </CardContent>
-          </Card>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function StatusTile({ label, value, done }: { label: string; value: string; done: boolean }) {
-  return (
-    <div className="rounded-[22px] border border-border/70 bg-card/70 p-4">
-      <div className="flex items-center justify-between">
-        <p className="text-xs uppercase text-muted-foreground">{label}</p>
-        {done ? <CheckCircle2 className="h-4 w-4 text-success" /> : null}
-      </div>
-      <p className="mt-3 text-xl font-semibold">{value}</p>
+            </li>
+          ))}
+        </ol>
+      </Panel>
     </div>
   );
 }

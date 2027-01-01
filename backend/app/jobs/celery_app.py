@@ -16,6 +16,7 @@ TASK_MODULES = [
     "app.jobs.tasks.banks",
     "app.jobs.tasks.privacy",
     "app.jobs.tasks.reports",
+    "app.jobs.tasks.workforce",
 ]
 
 celery_app = Celery("ai_coo", broker=settings.redis_url, backend=settings.redis_url, include=TASK_MODULES)
@@ -33,13 +34,26 @@ celery_app.conf.update(
             "task": "app.jobs.tasks.outbox.process_outbox",
             "schedule": crontab(minute="*"),
         },
+        # Some alerts depend on the date (payroll due, contracts ending), not on a new transaction.
+        "alerts-refresh": {
+            "task": "app.jobs.tasks.alerts.recalc_all_alerts",
+            "schedule": crontab(minute=15, hour="*/6"),
+        },
         "deletion-purge": {
             "task": "app.jobs.tasks.privacy.purge_deletion_requests",
             "schedule": crontab(minute=30, hour=2),
         },
+        "expired-demos": {
+            "task": "app.jobs.tasks.privacy.delete_expired_demos",
+            "schedule": crontab(minute=45),
+        },
         "bank-sync-active-connections": {
             "task": "app.jobs.tasks.banks.sync_all_active_bank_connections",
             "schedule": crontab(minute="*/30"),
+        },
+        "workforce-announcements-scheduled-publish": {
+            "task": "app.jobs.tasks.workforce.publish_due_workforce_announcements",
+            "schedule": crontab(minute="*"),
         },
     },
 )

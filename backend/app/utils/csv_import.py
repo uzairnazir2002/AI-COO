@@ -1,7 +1,6 @@
 import csv
 import io
-from decimal import Decimal
-from decimal import InvalidOperation
+from decimal import Decimal, InvalidOperation
 
 from app.domain.models.enums import TransactionType
 

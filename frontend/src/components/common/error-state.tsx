@@ -14,22 +14,18 @@ export function ErrorState({
   onRetry?: () => void;
 }) {
   return (
-    <div className="glass-panel panel-edge rounded-[24px] p-6">
-      <div className="flex items-start gap-4 rounded-[18px] border border-danger/20 bg-danger/5 p-4">
-        <div className="rounded-full bg-danger/10 p-2 text-danger">
-          <AlertTriangle className="h-5 w-5" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-semibold">{title}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{description ?? "Refresh and try again."}</p>
-        </div>
-        {onRetry ? (
-          <Button variant="outline" onClick={onRetry}>
-            <RefreshCcw className="mr-2 h-4 w-4" />
-            Retry
-          </Button>
-        ) : null}
+    <div role="alert" className="flex flex-wrap items-start gap-4 rounded-2xl border border-danger/30 bg-danger/5 p-5">
+      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-danger" />
+      <div className="min-w-0 flex-1">
+        <h2 className="font-semibold">{title}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{description || "Please try again."}</p>
       </div>
+      {onRetry ? (
+        <Button variant="outline" onClick={onRetry}>
+          <RefreshCcw className="mr-2 h-4 w-4" />
+          Try again
+        </Button>
+      ) : null}
     </div>
   );
 }

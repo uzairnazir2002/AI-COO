@@ -7,7 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/components/common/use-toast";
 import { Button } from "@/components/ui/button";
 import { API_CLIENT_EVENT_NAME, type ApiClientEventDetail } from "@/lib/api/events";
-import { clearTokens } from "@/lib/auth/tokens";
+import { clearTokens, rememberDemo, wasDemo } from "@/lib/auth/tokens";
 import { useAppStore } from "@/store/appStore";
 
 function sanitizeReturnTo(value: string | null | undefined) {
@@ -26,7 +26,8 @@ export function GlobalApiFeedback() {
   const [returnTo, setReturnTo] = useState("/app/dashboard");
   const lastNetworkToastAt = useRef(0);
 
-  const isAuthRoute = useMemo(() => pathname.startsWith("/auth/"), [pathname]);
+  const [demoEnded, setDemoEnded] = useState(false);
+  const isPublicRoute = useMemo(() => ["/", "/demo"].includes(pathname) || pathname.startsWith("/auth/"), [pathname]);
 
   useEffect(() => {
     const onEvent = (event: Event) => {
@@ -38,8 +39,8 @@ export function GlobalApiFeedback() {
         if (now - lastNetworkToastAt.current > 5000) {
           lastNetworkToastAt.current = now;
           toast.toast({
-            title: "Network request failed",
-            description: "Check backend availability and CORS/API URL settings.",
+            title: "No connection to the app",
+            description: "Check your internet. We will keep trying.",
             variant: "warning",
           });
         }
@@ -47,33 +48,54 @@ export function GlobalApiFeedback() {
       }
 
       if (detail.kind === "auth_expired") {
-        if (isAuthRoute) return;
+        if (isPublicRoute) return;
+        const demo = wasDemo();
+        setDemoEnded(demo);
         const current = typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : pathname;
         setReturnTo(sanitizeReturnTo(current));
         clearTokens();
         clearSession();
         queryClient.clear();
-        toast.toast({
-          title: "Session expired",
-          description: "Please sign in again to continue.",
-          variant: "warning",
-        });
+        if (!demo) {
+          toast.toast({
+            title: "You were signed out",
+            description: "Please sign in again.",
+            variant: "warning",
+          });
+        }
         setOpen(true);
       }
     };
 
     window.addEventListener(API_CLIENT_EVENT_NAME, onEvent as EventListener);
     return () => window.removeEventListener(API_CLIENT_EVENT_NAME, onEvent as EventListener);
-  }, [clearSession, isAuthRoute, pathname, queryClient, toast]);
+  }, [clearSession, isPublicRoute, pathname, queryClient, toast]);
 
   if (!open) return null;
 
+  if (demoEnded) {
+    return (
+      <div className="fixed inset-0 z-[130] flex items-center justify-center bg-background p-4">
+        <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-2xl">
+          <h2 className="text-xl font-semibold">This demo has ended</h2>
+          <p className="mt-2 text-sm text-muted-foreground">Its made-up business was deleted. You can start again with a fresh one.</p>
+          <div className="mt-5 flex justify-end gap-2">
+            <Button variant="outline" onClick={() => { rememberDemo(false); setOpen(false); router.replace("/"); }}>
+              Home page
+            </Button>
+            <Button onClick={() => { setOpen(false); router.replace("/demo"); }}>Start a new demo</Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="fixed inset-0 z-[130] flex items-center justify-center bg-background/60 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-[24px] border border-border bg-card p-6 shadow-2xl">
-        <h2 className="text-xl font-semibold">Session expired</h2>
+    <div className="fixed inset-0 z-[130] flex items-center justify-center bg-background p-4 backdrop-blur-sm">
+      <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-2xl">
+        <h2 className="text-xl font-semibold">You were signed out</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Your authentication session ended. Re-login to resume from where you left off.
+          It was a while ago that you signed in. Sign in again and you come back to this page.
         </p>
         <div className="mt-5 flex justify-end">
           <Button
@@ -86,10 +108,10 @@ export function GlobalApiFeedback() {
               router.replace(`/auth/login?return_to=${encodeURIComponent(target)}`);
             }}
           >
-            Re-login
+            Sign in
           </Button>
           <Button variant="outline" className="ml-2" onClick={() => setOpen(false)}>
-            Dismiss
+            Not now
           </Button>
         </div>
       </div>

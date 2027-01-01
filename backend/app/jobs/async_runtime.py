@@ -2,10 +2,6 @@ import asyncio
 import os
 import threading
 from collections.abc import Awaitable
-from typing import TypeVar
-
-
-T = TypeVar("T")
 
 _loop_lock = threading.Lock()
 _loop: asyncio.AbstractEventLoop | None = None
@@ -46,7 +42,7 @@ def _get_loop() -> asyncio.AbstractEventLoop:
         return _start_loop_for_pid(pid)
 
 
-def run_async(awaitable: Awaitable[T]) -> T:
+def run_async[T](awaitable: Awaitable[T]) -> T:
     loop = _get_loop()
     future = asyncio.run_coroutine_threadsafe(awaitable, loop)
     return future.result()

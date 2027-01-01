@@ -1,6 +1,7 @@
 import uuid
+from datetime import datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.models.alert import Alert
@@ -36,6 +37,19 @@ class AlertRepo:
         await self.db.flush()
         return alert
 
-    async def clear_open(self, org_id: uuid.UUID) -> int:
-        result = await self.db.execute(delete(Alert).where(Alert.org_id == org_id, Alert.status == "OPEN"))
-        return int(result.rowcount or 0)
+    async def active_for(self, org_id: uuid.UUID, fingerprint: str) -> Alert | None:
+        return await self.db.scalar(
+            select(Alert).where(
+                Alert.org_id == org_id, Alert.fingerprint == fingerprint, Alert.resolved_at.is_(None)
+            )
+        )
+
+    async def resolve_missing(self, org_id: uuid.UUID, *, seen: set[str], now: datetime) -> None:
+        """Close alerts whose problem is gone, including those from before alerts had a fingerprint."""
+        gone = (
+            Alert.org_id == org_id,
+            Alert.resolved_at.is_(None),
+            func.coalesce(Alert.fingerprint, "").not_in(sorted(seen)),
+        )
+        await self.db.execute(update(Alert).where(*gone, Alert.status == "OPEN").values(status="RESOLVED", resolved_at=now))
+        await self.db.execute(update(Alert).where(*gone).values(resolved_at=now))

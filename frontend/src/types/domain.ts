@@ -1,4 +1,6 @@
-export type Role = "OWNER" | "EDITOR" | "VIEWER";
+import type { AiChatMessage } from "@/lib/api/schemas";
+
+export type Role = "OWNER" | "EDITOR" | "MANAGER" | "VIEWER";
 
 export type Org = { org_id: string; name: string; role?: Role };
 export type Member = { user_id: string; email: string; role: Role };
@@ -39,18 +41,6 @@ export type AiChatSession = {
   last_activity_at: string;
   created_at: string;
   updated_at: string;
-};
-
-export type AiChatMessage = {
-  id: string;
-  session_id: string;
-  org_id: string;
-  created_by_user_id: string | null;
-  role: string;
-  content: string;
-  fallback_used: boolean;
-  grounding_violations: string[];
-  created_at: string;
 };
 
 export type AiChatSessionDetail = {
@@ -98,40 +88,16 @@ export type Cashflow = {
   points: Array<{ date: string; revenue: string; expense: string; net: string }>;
 };
 
-export type Runway = {
-  runway_days: number;
-  monthly_burn: string;
-  cash_balance: string;
-  alert: boolean;
-};
-
-export type ForecastPoint = {
-  month: string;
-  revenue_pred: string;
-  expense_pred: string;
-  confidence_low: string;
-  confidence_high: string;
-};
-
-export type Forecast = {
-  scenarios: {
-    base: ForecastPoint[];
-    high: ForecastPoint[];
-    low: ForecastPoint[];
-  };
-  generated_at: string;
-};
-
 export type Alert = {
   id: string;
   org_id: string;
   location_id?: string | null;
-  kind: "ANOMALY" | "PROFIT_LEAK" | "RUNWAY";
+  kind: "ANOMALY" | "PROFIT_LEAK" | "RUNWAY" | "WORKFORCE" | "INVENTORY";
   severity: "LOW" | "MEDIUM" | "HIGH";
   title: string;
   description: string;
   meta: Record<string, unknown>;
-  status: "OPEN" | "DISMISSED";
+  status: "OPEN" | "DISMISSED" | "RESOLVED";
   assigned_to_user_id?: string | null;
   assigned_by_user_id?: string | null;
   assigned_at?: string | null;
@@ -235,8 +201,377 @@ export type Location = {
   updated_at: string;
 };
 
+export type WorkforceDepartment = {
+  id: string;
+  org_id: string;
+  created_by_user_id: string;
+  name: string;
+  code: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WorkforceTitle = {
+  id: string;
+  org_id: string;
+  created_by_user_id: string;
+  name: string;
+  level: number | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WorkforceEmployee = {
+  id: string;
+  org_id: string;
+  created_by_user_id: string;
+  employee_code: string | null;
+  first_name: string;
+  last_name: string;
+  email: string | null;
+  phone: string | null;
+  department_id: string | null;
+  title_id: string | null;
+  manager_employee_id: string | null;
+  location_id: string | null;
+  employment_type: string;
+  employment_status: string;
+  start_date: string | null;
+  end_date: string | null;
+  contract_start?: string | null;
+  contract_end?: string | null;
+  probation_end?: string | null;
+  salary_type: string;
+  base_salary: string | null;
+  hourly_rate: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WorkforcePolicy = {
+  id: string;
+  org_id: string;
+  created_by_user_id: string;
+  code: string;
+  title: string;
+  body: string;
+  version: number;
+  requires_ack: boolean;
+  is_active: boolean;
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WorkforcePolicyAck = {
+  id: string;
+  org_id: string;
+  policy_id: string;
+  employee_id: string;
+  acknowledged_at: string;
+  acknowledged_by_user_id: string;
+};
+
+export type WorkforceDocument = {
+  id: string;
+  org_id: string;
+  created_by_user_id: string;
+  employee_id: string | null;
+  policy_id: string | null;
+  name: string;
+  content_type: string;
+  size_bytes: number;
+  object_key: string;
+  url: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WorkforceChecklistItem = {
+  id: string;
+  org_id: string;
+  employee_id: string;
+  kind: string;
+  title: string;
+  details: string | null;
+  due_date: string | null;
+  is_done: boolean;
+  completed_at: string | null;
+  completed_by_user_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WorkforceShift = {
+  id: string;
+  org_id: string;
+  created_by_user_id: string;
+  name: string;
+  start_time: string;
+  end_time: string;
+  grace_minutes: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WorkforceShiftAssignment = {
+  id: string;
+  org_id: string;
+  created_by_user_id: string;
+  employee_id: string;
+  shift_id: string;
+  effective_from: string;
+  effective_to: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WorkforceAttendance = {
+  id: string;
+  org_id: string;
+  employee_id: string;
+  created_by_user_id: string;
+  work_date: string;
+  status: string;
+  source: string;
+  shift_id: string | null;
+  shift_assignment_id: string | null;
+  clock_in_at: string | null;
+  clock_out_at: string | null;
+  is_late: boolean;
+  minutes_late: number;
+  missing_checkout: boolean;
+  worked_minutes: number;
+  overtime_minutes: number;
+  payable_hours: string;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WorkforceAttendanceDaily = {
+  org_id: string;
+  date: string;
+  items: WorkforceAttendance[];
+};
+
+export type WorkforceAttendanceCalendarDay = {
+  date: string;
+  totals: Record<string, number>;
+  late_count: number;
+  missing_checkout_count: number;
+};
+
+export type WorkforceAttendanceCalendar = {
+  org_id: string;
+  month: string;
+  days: WorkforceAttendanceCalendarDay[];
+};
+
+export type WorkforceAttendanceCorrection = {
+  id: string;
+  org_id: string;
+  employee_id: string;
+  attendance_record_id: string;
+  requested_by_user_id: string;
+  reviewed_by_user_id: string | null;
+  status: string;
+  reason: string;
+  proposed_clock_in_at: string | null;
+  proposed_clock_out_at: string | null;
+  proposed_status: string | null;
+  reviewer_note: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WorkforceAnnouncementReceipt = {
+  read_at: string | null;
+  acknowledged_at: string | null;
+};
+
+export type WorkforceAnnouncementAttachment = {
+  name: string;
+  url: string;
+};
+
+export type WorkforceAnnouncement = {
+  id: string;
+  org_id: string;
+  created_by_user_id: string;
+  template_id?: string | null;
+  title: string;
+  body: string;
+  priority: string;
+  status: string;
+  published_at: string | null;
+  scheduled_publish_at: string | null;
+  expires_at: string | null;
+  pinned: boolean;
+  acknowledgement_required: boolean;
+  audience_kind: string;
+  audience_ids?: string[] | null;
+  attachments_json?: WorkforceAnnouncementAttachment[] | null;
+  send_email_on_publish: boolean;
+  automation_dedupe_key?: string | null;
+  created_at: string;
+  updated_at: string;
+  my_receipt?: WorkforceAnnouncementReceipt | null;
+};
+
+export type WorkforceAnnouncementTemplate = {
+  id: string;
+  org_id: string;
+  created_by_user_id: string;
+  name: string;
+  code: string | null;
+  description: string | null;
+  body_template: string;
+  automation_key: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WorkforceAnnouncementDelivery = {
+  id: string;
+  org_id: string;
+  announcement_id: string;
+  channel: string;
+  user_id: string | null;
+  recipient_email: string;
+  status: string;
+  error: string | null;
+  outbox_event_id: string | null;
+  sent_at: string | null;
+  created_at: string;
+  updated_at: string;
+  outbox_status?: string | null;
+  outbox_attempts?: number | null;
+  outbox_last_error?: string | null;
+};
+
+export type WorkforceAnnouncementDeliveryList = {
+  items: WorkforceAnnouncementDelivery[];
+  total: number;
+  page: number;
+  page_size: number;
+};
+
+export type WorkforceLeaveType = {
+  id: string;
+  org_id: string;
+  created_by_user_id: string;
+  name: string;
+  code: string | null;
+  is_paid: boolean;
+  requires_approval: boolean;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WorkforceLeaveBalance = {
+  id: string;
+  org_id: string;
+  created_by_user_id: string;
+  employee_id: string;
+  leave_type_id: string;
+  year: number;
+  allocated_days: string;
+  used_days: string;
+  pending_days: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WorkforceLeaveRequest = {
+  id: string;
+  org_id: string;
+  created_by_user_id: string;
+  employee_id: string;
+  leave_type_id: string;
+  start_date: string;
+  end_date: string;
+  days: string;
+  status: string;
+  reason: string | null;
+  reviewed_by_user_id: string | null;
+  reviewed_at: string | null;
+  reviewer_note: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WorkforcePayrollPeriod = {
+  id: string;
+  org_id: string;
+  created_by_user_id: string;
+  start_date: string;
+  end_date: string;
+  status: string;
+  approved_by_user_id: string | null;
+  approved_at: string | null;
+  paid_by_user_id: string | null;
+  paid_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WorkforcePayrollEntry = {
+  id: string;
+  org_id: string;
+  created_by_user_id: string;
+  payroll_period_id: string;
+  employee_id: string;
+  salary_type: string;
+  base_salary: string | null;
+  hourly_rate: string | null;
+  overtime_multiplier: string | null;
+  worked_minutes: number;
+  overtime_minutes: number;
+  payable_hours: string | null;
+  unpaid_leave_deduction: string | null;
+  gross_pay: string | null;
+  adjustments_total: string | null;
+  net_pay: string | null;
+  status: string;
+  is_locked: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WorkforcePayrollAdjustment = {
+  id: string;
+  org_id: string;
+  created_by_user_id: string;
+  payroll_period_id: string;
+  payroll_entry_id: string;
+  employee_id: string;
+  kind: string;
+  amount: string | null;
+  label: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WorkforcePayslipPreview = {
+  entry: WorkforcePayrollEntry;
+  adjustments: WorkforcePayrollAdjustment[];
+  period: WorkforcePayrollPeriod;
+};
+
 export type OrgSettings = {
   org_id: string;
+  currency: string;
+  timezone: string;
   starting_cash: string;
   runway_alert_threshold_days: number;
   vendor_concentration_threshold_pct: string;
@@ -246,6 +581,7 @@ export type OrgSettings = {
   owner_mfa_required: boolean;
   owner_session_max_minutes: number;
   sensitive_action_reauth_minutes: number;
+  workforce_org_context_canonical?: boolean;
 };
 
 export type OrgBilling = {

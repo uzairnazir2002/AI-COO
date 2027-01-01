@@ -11,7 +11,7 @@ on:
 
 jobs:
   perf-smoke:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -25,6 +25,8 @@ jobs:
         run: |
           cp .env.example .env
           sed -i "s/^SECRET_KEY=.*/SECRET_KEY=perf-local-secret-key-change-me/" .env
+          # The load test sends far more requests than one person is allowed to.
+          echo "RATE_LIMIT_PER_MINUTE=100000" >> .env
 
       - name: Start stack
         run: docker compose --env-file .env up --build -d postgres redis minio backend

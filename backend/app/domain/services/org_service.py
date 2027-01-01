@@ -8,8 +8,8 @@ from app.domain.models.organization_billing import OrganizationBilling
 from app.domain.repos.audit_repo import AuditRepo
 from app.domain.repos.auth_repo import AuthRepo
 from app.domain.repos.notification_repo import NotificationRepo
-from app.domain.repos.outbox_repo import OutboxRepo
 from app.domain.repos.org_repo import OrgRepo
+from app.domain.repos.outbox_repo import OutboxRepo
 from app.domain.schemas.organization import OrgSettingsUpdateIn
 from app.domain.services.errors import ConflictError, ForbiddenError, NotFoundError
 from app.domain.services.notification_service import NotificationService
@@ -46,8 +46,10 @@ class OrgService:
             metadata_json=metadata_json or {},
         )
 
-    async def create_org(self, user_id: uuid.UUID, name: str):
-        org = await self.org_repo.create_org(name)
+    async def create_org(
+        self, user_id: uuid.UUID, name: str, *, currency: str | None = None, timezone: str | None = None
+    ):
+        org = await self.org_repo.create_org(name, currency=currency, timezone=timezone)
         await self.org_repo.add_membership(user_id, org.id, "OWNER")
         await self.audit_repo.log(user_id, org.id, "org.create", "organization", str(org.id), {"name": name})
         return org
@@ -117,6 +119,8 @@ class OrgService:
         settings = await self.get_settings(org_id)
         changed = {}
         for field in (
+            "currency",
+            "timezone",
             "starting_cash",
             "runway_alert_threshold_days",
             "vendor_concentration_threshold_pct",
@@ -126,6 +130,7 @@ class OrgService:
             "owner_mfa_required",
             "owner_session_max_minutes",
             "sensitive_action_reauth_minutes",
+            "workforce_org_context_canonical",
         ):
             value = getattr(body, field)
             if value is not None:

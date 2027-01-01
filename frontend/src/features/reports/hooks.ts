@@ -2,12 +2,30 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { api } from "@/lib/api/client";
+import { ApiError, api } from "@/lib/api/client";
 import { apiPaths } from "@/lib/api/endpoints";
-import { reportGenerateSchema, type ReportGenerateResponse } from "@/lib/api/schemas";
+import {
+  reportGenerateSchema,
+  workforceReportsSummarySchema,
+  type ReportGenerateResponse,
+  type WorkforceReportsSummaryResponse,
+} from "@/lib/api/schemas";
 import { qk } from "@/lib/query/keys";
 import { useAppStore } from "@/store/appStore";
 import type { Report } from "@/types/domain";
+
+export function useWorkforceReportsSummary(from: string, to: string) {
+  const orgId = useAppStore((s) => s.selectedOrgId);
+  return useQuery({
+    queryKey: qk.workforceIntelligenceReportsSummary(orgId || "", from, to),
+    queryFn: () =>
+      api<WorkforceReportsSummaryResponse>(
+        `${apiPaths.workforceIntelligenceReportsSummary}?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+        { schema: workforceReportsSummarySchema },
+      ),
+    enabled: Boolean(orgId && from && to),
+  });
+}
 
 export function useReports() {
   const orgId = useAppStore((s) => s.selectedOrgId);
@@ -25,13 +43,18 @@ export function useGenerateReport() {
   const locationId = useAppStore((s) => s.selectedLocationId);
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (weekStart: string) =>
-      api<ReportGenerateResponse>(
+    mutationFn: (weekStart: string) => {
+      if (!orgId) {
+        throw new ApiError("Select an organization before generating reports.", 400);
+      }
+      return api<ReportGenerateResponse>(
         `${apiPaths.generateReport}?org_id=${orgId}&week_start=${weekStart}${locationId ? `&location_id=${locationId}` : ""}`,
         {
-        method: "POST",
-        schema: reportGenerateSchema,
-      }),
+          method: "POST",
+          schema: reportGenerateSchema,
+        },
+      );
+    },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["reports"] });
       await queryClient.invalidateQueries({ queryKey: ["jobs"] });

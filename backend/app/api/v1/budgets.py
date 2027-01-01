@@ -1,20 +1,18 @@
 import uuid
-from datetime import date
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, get_org_context
+from app.api.period_month import parse_period_month_query
 from app.db.session import get_db
 from app.domain.models.user import User
 from app.domain.repos.audit_repo import AuditRepo
 from app.domain.repos.budget_repo import BudgetRepo
 from app.domain.repos.job_repo import JobRepo
-from app.domain.repos.notification_repo import NotificationRepo
 from app.domain.schemas.budget import BudgetCreateIn, BudgetOut, BudgetUpdateIn
 from app.domain.services.alerts_refresh_service import AlertRefreshService
 from app.domain.services.budget_service import BudgetService
-from app.domain.services.notification_service import NotificationService
 
 router = APIRouter()
 
@@ -30,52 +28,25 @@ def _apply_alert_recalc_headers(response: Response, *, task_id: str, status: str
     response.headers["X-Alert-Recalc-Queued"] = "true" if enqueued else "false"
 
 
-async def _notify_alert_recalc(
-    *,
-    db: AsyncSession,
-    org_id: uuid.UUID,
-    source: str,
-    task_id: str,
-    status: str,
-    enqueued: bool,
-) -> None:
-    title = "Alert refresh queued" if enqueued else "Alert refresh already pending"
-    message = (
-        f"{source} enqueued alert refresh job {task_id} ({status})."
-        if enqueued
-        else f"{source} reused pending alert refresh job {task_id} ({status})."
-    )
-    await NotificationService(NotificationRepo(db)).create_org_notification(
-        org_id=org_id,
-        category="OPS",
-        title=title,
-        message=message,
-        link="/app/activity",
-        metadata_json={
-            "event": "alert.recalc.enqueue",
-            "source": source,
-            "task_id": task_id,
-            "status": status,
-            "enqueued": enqueued,
-        },
-    )
-
-
 @router.get("", response_model=list[BudgetOut])
 async def list_budgets(
     org_id: uuid.UUID = Query(...),
-    period: date | None = Query(default=None),
+    period: str | None = Query(
+        default=None,
+        description="Month as YYYY-MM or first day YYYY-MM-DD (normalized to month start).",
+    ),
     budget_type: str | None = Query(default=None),
     include_history: bool = Query(default=False),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     await get_org_context(org_id=org_id, user=user, db=db)
+    period_month = parse_period_month_query(period)
     svc = BudgetService(BudgetRepo(db))
     try:
         rows = await svc.list_budgets(
             org_id=org_id,
-            period_month=period,
+            period_month=period_month,
             budget_type=budget_type,
             include_history=include_history,
         )
@@ -133,14 +104,6 @@ async def create_budget(
         "job_state",
         refresh.task_id,
         {"source": "budget.create", "status": refresh.status, "enqueued": refresh.enqueued},
-    )
-    await _notify_alert_recalc(
-        db=db,
-        org_id=body.org_id,
-        source="budget.create",
-        task_id=refresh.task_id,
-        status=refresh.status,
-        enqueued=refresh.enqueued,
     )
     _apply_alert_recalc_headers(
         response,
@@ -204,14 +167,6 @@ async def update_budget(
         "job_state",
         refresh.task_id,
         {"source": "budget.update", "status": refresh.status, "enqueued": refresh.enqueued},
-    )
-    await _notify_alert_recalc(
-        db=db,
-        org_id=body.org_id,
-        source="budget.update",
-        task_id=refresh.task_id,
-        status=refresh.status,
-        enqueued=refresh.enqueued,
     )
     _apply_alert_recalc_headers(
         response,

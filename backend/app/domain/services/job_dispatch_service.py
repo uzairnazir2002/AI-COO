@@ -1,6 +1,11 @@
 from app.domain.models.job_state import JobState
-from app.jobs.tasks.admin import recompute_alerts, recompute_forecasts, recompute_monthly_aggregates, verify_report_objects
-from app.jobs.tasks.banks import sync_bank_connection, sync_all_active_bank_connections
+from app.jobs.tasks.admin import (
+    recompute_alerts,
+    recompute_forecasts,
+    recompute_monthly_aggregates,
+    verify_report_objects,
+)
+from app.jobs.tasks.banks import sync_all_active_bank_connections, sync_bank_connection
 from app.jobs.tasks.reports import generate_weekly_report
 
 

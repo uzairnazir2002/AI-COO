@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -43,7 +43,7 @@ async def test_login_blocks_owner_without_mfa_when_policy_requires_it():
         mfa_enabled=False,
         mfa_secret_encrypted=None,
         mfa_recovery_code_hashes=[],
-        created_at=datetime.now(tz=timezone.utc),
+        created_at=datetime.now(tz=UTC),
     )
     svc = AuthService(_FakeAuthRepo(user), _FakeOrgRepo(), _FakeAuditRepo())
     request = SimpleNamespace(headers={}, client=None)

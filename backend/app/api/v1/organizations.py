@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import stripe
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -16,12 +16,32 @@ from app.domain.repos.notification_repo import NotificationRepo
 from app.domain.repos.org_repo import OrgRepo
 from app.domain.repos.outbox_repo import OutboxRepo
 from app.domain.repos.plan_repo import PlanRepo
-from app.domain.schemas.billing import BillingCheckoutIn, BillingCheckoutOut, BillingPortalIn, BillingPortalOut
 from app.domain.schemas.auth import DeletionRequestOut
-from app.domain.schemas.organization import InviteIn, MemberOut, OrgBillingOut, OrgBillingUpdateIn, OrgDeletionRequestIn, OrganizationCreateIn, OrganizationOut, OrgSettingsOut, OrgSettingsUpdateIn, PlanUsageOut
+from app.domain.schemas.billing import (
+    BillingCheckoutIn,
+    BillingCheckoutOut,
+    BillingPortalIn,
+    BillingPortalOut,
+)
+from app.domain.schemas.organization import (
+    InviteIn,
+    MemberOut,
+    OrganizationCreateIn,
+    OrganizationOut,
+    OrgBillingOut,
+    OrgBillingUpdateIn,
+    OrgDeletionRequestIn,
+    OrgSettingsOut,
+    OrgSettingsUpdateIn,
+    PlanUsageOut,
+)
 from app.domain.services.billing_service import BillingService
 from app.domain.services.org_service import OrgService
 from app.domain.services.privacy_service import PrivacyService
+from app.domain.services.read_cache_service import (
+    analytics_summary_cache_prefix,
+    cache_delete_prefix,
+)
 from app.domain.services.usage_service import UsageService
 
 router = APIRouter()
@@ -47,7 +67,7 @@ def _billing_out(billing) -> OrgBillingOut:
 @router.post("", response_model=OrganizationOut)
 async def create_org(body: OrganizationCreateIn, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     svc = OrgService(OrgRepo(db), AuthRepo(db), AuditRepo(db), OutboxRepo(db))
-    org = await svc.create_org(user.id, body.name)
+    org = await svc.create_org(user.id, body.name, currency=body.currency, timezone=body.timezone)
     await db.commit()
     return OrganizationOut(org_id=org.id, name=org.name)
 
@@ -95,6 +115,8 @@ async def get_settings(
     settings = await OrgService(OrgRepo(db), AuthRepo(db), AuditRepo(db), OutboxRepo(db)).get_settings(org_id)
     return OrgSettingsOut(
         org_id=org_id,
+        currency=settings.currency,
+        timezone=settings.timezone,
         starting_cash=settings.starting_cash,
         runway_alert_threshold_days=settings.runway_alert_threshold_days,
         vendor_concentration_threshold_pct=settings.vendor_concentration_threshold_pct,
@@ -104,6 +126,7 @@ async def get_settings(
         owner_mfa_required=settings.owner_mfa_required,
         owner_session_max_minutes=settings.owner_session_max_minutes,
         sensitive_action_reauth_minutes=settings.sensitive_action_reauth_minutes,
+        workforce_org_context_canonical=getattr(settings, "workforce_org_context_canonical", True),
     )
 
 
@@ -122,13 +145,17 @@ async def update_settings(
             "owner_mfa_required",
             "owner_session_max_minutes",
             "sensitive_action_reauth_minutes",
+            "workforce_org_context_canonical",
         )
         if any(getattr(body, field) is not None for field in security_fields):
             raise HTTPException(status_code=403, detail="Only owners can update security policy settings")
     settings = await OrgService(OrgRepo(db), AuthRepo(db), AuditRepo(db), OutboxRepo(db)).update_settings(user.id, org_id, body)
     await db.commit()
+    await cache_delete_prefix(analytics_summary_cache_prefix(org_id))
     return OrgSettingsOut(
         org_id=org_id,
+        currency=settings.currency,
+        timezone=settings.timezone,
         starting_cash=settings.starting_cash,
         runway_alert_threshold_days=settings.runway_alert_threshold_days,
         vendor_concentration_threshold_pct=settings.vendor_concentration_threshold_pct,
@@ -138,6 +165,7 @@ async def update_settings(
         owner_mfa_required=settings.owner_mfa_required,
         owner_session_max_minutes=settings.owner_session_max_minutes,
         sensitive_action_reauth_minutes=settings.sensitive_action_reauth_minutes,
+        workforce_org_context_canonical=getattr(settings, "workforce_org_context_canonical", True),
     )
 
 
@@ -256,11 +284,10 @@ async def billing_webhook(request: Request, db: AsyncSession = Depends(get_db)):
     settings = get_app_settings()
     payload = await request.body()
     signature = request.headers.get("stripe-signature")
+    if not settings.stripe_webhook_secret:
+        raise HTTPException(status_code=400, detail="Stripe webhooks are not configured")
     try:
-        if settings.stripe_webhook_secret:
-            event = stripe.Webhook.construct_event(payload=payload, sig_header=signature, secret=settings.stripe_webhook_secret)
-        else:
-            event = stripe.Event.construct_from(await request.json(), settings.stripe_secret_key)
+        event = stripe.Webhook.construct_event(payload=payload, sig_header=signature, secret=settings.stripe_webhook_secret)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Invalid webhook: {exc}") from exc
 
@@ -283,7 +310,7 @@ async def billing_webhook(request: Request, db: AsyncSession = Depends(get_db)):
 
     current_period_end = None
     if data.get("current_period_end"):
-        current_period_end = datetime.fromtimestamp(data["current_period_end"], tz=timezone.utc)
+        current_period_end = datetime.fromtimestamp(data["current_period_end"], tz=UTC)
 
     await BillingService(
         settings=settings,

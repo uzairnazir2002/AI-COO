@@ -7,10 +7,9 @@ Create Date: 2026-03-26 19:10:00
 
 from collections.abc import Sequence
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects import postgresql
-
 
 revision: str = "0023_budgets_foundation"
 down_revision: str | None = "0022_payment_integrations_stripe_foundation"

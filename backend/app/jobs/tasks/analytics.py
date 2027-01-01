@@ -34,9 +34,8 @@ async def _recompute(org_id: str, correlation_id: str | None = None) -> dict:
     org_uuid = uuid.UUID(org_id)
     async with SessionLocal() as db:
         alerts_created = await AlertsService(db, AlertRepo(db), AuditRepo(db)).detect_and_create(org_uuid)
-        forecast_rows = await ForecastService(ForecastRepo(db), AnalyticsRepo(db)).ensure_forecasts(org_uuid, 6)
+        rows = await ForecastService(ForecastRepo(db), AnalyticsRepo(db)).recompute(org_uuid)
         await db.commit()
-    rows = len(forecast_rows)
     logger.info(
         "analytics_recompute_done",
         org_id=org_id,

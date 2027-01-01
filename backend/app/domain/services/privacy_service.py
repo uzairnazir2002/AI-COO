@@ -12,6 +12,8 @@ from app.core.pii_crypto import (
     pii_encrypt,
     pii_reencrypt,
 )
+from app.core.secret_crypto import reencrypt_secret
+from app.domain.models.bank_connection import BankConnection
 from app.domain.models.membership import Membership
 from app.domain.models.organization import Organization
 from app.domain.models.organization_billing import OrganizationBilling
@@ -161,6 +163,14 @@ class PrivacyService:
                 if new_ua != s.user_agent:
                     s.user_agent = new_ua
                     rotated += 1
+        connections = await self.db.scalars(
+            select(BankConnection).where(
+                BankConnection.org_id == org_id, BankConnection.access_token_ref != ""
+            )
+        )
+        for connection in connections:
+            connection.access_token_ref = reencrypt_secret(connection.access_token_ref)
+            rotated += 1
         await self.audit_repo.log(
             actor_user_id,
             org_id,

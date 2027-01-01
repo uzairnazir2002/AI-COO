@@ -1,7 +1,6 @@
 import { expect, test } from "./fixtures/auth";
 
 test("SSE fallback activates and recovers to live", async ({ page, authenticatedPage }) => {
-  test.skip(process.env.E2E_SSE !== "1", "SSE fallback spec runs only when E2E_SSE=1");
   await authenticatedPage;
 
   let forceFail = true;
@@ -20,8 +19,8 @@ test("SSE fallback activates and recovers to live", async ({ page, authenticated
   await page.goto("/app/dashboard");
 
   await page.getByRole("button", { name: "Open notifications" }).click();
-  await expect(page.getByText(/Stream status: fallback polling\./i)).toBeVisible({ timeout: 25000 });
+  await expect(page.getByTestId("live-updates")).toHaveAttribute("data-status", "fallback_polling", { timeout: 25000 });
 
   forceFail = false;
-  await expect(page.getByText(/Stream status: live\./i)).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId("live-updates")).toHaveAttribute("data-status", "live", { timeout: 30000 });
 });

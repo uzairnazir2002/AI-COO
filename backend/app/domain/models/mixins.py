@@ -1,5 +1,5 @@
 ﻿import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import DateTime
 from sqlalchemy.dialects.postgresql import UUID
@@ -12,5 +12,5 @@ class UUIDPrimaryKeyMixin:
 
 class TimestampMixin:
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(tz=timezone.utc), nullable=False
+        DateTime(timezone=True), default=lambda: datetime.now(tz=UTC), nullable=False
     )

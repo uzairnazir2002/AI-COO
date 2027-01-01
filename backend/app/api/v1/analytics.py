@@ -7,33 +7,44 @@ from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, get_org_context
+from app.api.period_month import parse_period_month_query
+from app.core.business_time import month_start, org_today
+from app.core.config import get_settings
 from app.db.session import get_db
-from app.domain.repos.audit_repo import AuditRepo
-from app.domain.repos.budget_repo import BudgetRepo
-from app.domain.repos.idempotency_repo import IdempotencyRepo
-from app.domain.repos.location_repo import LocationRepo
 from app.domain.models.transaction import Transaction
 from app.domain.models.user import User
 from app.domain.repos.analytics_repo import AnalyticsRepo
+from app.domain.repos.audit_repo import AuditRepo
+from app.domain.repos.budget_repo import BudgetRepo
+from app.domain.repos.idempotency_repo import IdempotencyRepo
 from app.domain.repos.job_repo import JobRepo
-from app.domain.schemas.budget import BudgetVarianceLineOut, BudgetVarianceOut, BudgetVarianceTotalsOut
+from app.domain.repos.location_repo import LocationRepo
 from app.domain.schemas.analytics import (
     AnalyticsRecomputeOut,
-    CashPoint,
     CashflowOut,
+    CashPoint,
     LocationBenchmarkItemOut,
     LocationBenchmarkOut,
     LocationBenchmarkTotalsOut,
     SummaryOut,
 )
-from app.domain.services.read_cache_service import analytics_summary_cache_key, cache_get_json, cache_set_json
-from app.jobs.tasks.analytics import recompute_org_analytics
+from app.domain.schemas.budget import (
+    BudgetVarianceLineOut,
+    BudgetVarianceOut,
+    BudgetVarianceTotalsOut,
+)
 from app.domain.services.analytics_service import AnalyticsService
 from app.domain.services.budget_service import BudgetService
 from app.domain.services.errors import NotFoundError
 from app.domain.services.idempotency_service import IdempotencyService
 from app.domain.services.location_service import LocationService
-from app.core.config import get_settings
+from app.domain.services.read_cache_service import (
+    analytics_summary_cache_key,
+    cache_get_json,
+    cache_set_json,
+)
+from app.jobs.dispatch import dispatch_after_commit
+from app.jobs.tasks.analytics import recompute_org_analytics
 from app.utils.idempotency_request import request_hash
 
 router = APIRouter()
@@ -59,6 +70,8 @@ async def summary(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except NotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    if from_date > to_date:
+        raise HTTPException(status_code=422, detail="'from' must be before or equal to 'to'")
     settings = get_settings()
     cache_key = analytics_summary_cache_key(org_id, from_date, to_date, location_id)
     cached = await cache_get_json(cache_key)
@@ -115,7 +128,10 @@ async def cashflow(
 async def budget_variance(
     org_id: uuid.UUID = Query(...),
     location_id: uuid.UUID | None = Query(default=None),
-    period: date | None = Query(default=None),
+    period: str | None = Query(
+        default=None,
+        description="Month as YYYY-MM or YYYY-MM-DD (normalized to month start). Defaults to current month.",
+    ),
     budget_type: str | None = Query(default=None),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -131,7 +147,7 @@ async def budget_variance(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except NotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    period_month = period or date.today().replace(day=1)
+    period_month = parse_period_month_query(period) or month_start(await org_today(db, org_id))
     svc = BudgetService(BudgetRepo(db))
     try:
         out = await svc.budget_variance(
@@ -232,8 +248,9 @@ async def recompute(
         return response_body
 
     headers = {"x-request-id": getattr(request.state, "request_id", "")}
-    task = recompute_org_analytics.apply_async(args=[str(org_id), correlation_id], headers=headers)
-    task_id = str(task.id)
+    task_id = dispatch_after_commit(
+        db, recompute_org_analytics, args=[str(org_id), correlation_id], headers=headers
+    )
     await job_repo.upsert_pending(
         task_id=task_id,
         task_name="recompute_org_analytics",
