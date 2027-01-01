@@ -12,6 +12,11 @@ async function applyTheme(page: Page, theme: (typeof themes)[number]) {
   }, theme);
 }
 
+async function pageReady(page: Page, title: string) {
+  await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+  await expect(page.locator(".animate-pulse")).toHaveCount(0);
+}
+
 test.describe("visual regression", () => {
   test.skip(process.env.E2E_VISUAL !== "1", "Visual snapshots run only when E2E_VISUAL=1");
 
@@ -34,7 +39,7 @@ test.describe("visual regression", () => {
       await applyTheme(page, theme);
       await authenticatedPage;
       await page.goto("/app/dashboard");
-      await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
+      await pageReady(page, "Today");
       await expect(page).toHaveScreenshot(`dashboard-${theme}.png`, {
         fullPage: true,
         animations: "disabled",
@@ -48,7 +53,7 @@ test.describe("visual regression", () => {
       await applyTheme(page, theme);
       await authenticatedPage;
       await page.goto("/app/transactions");
-      await expect(page.getByRole("heading", { name: "Money" })).toBeVisible();
+      await pageReady(page, "Money");
       await expect(page).toHaveScreenshot(`transactions-${theme}.png`, {
         fullPage: true,
         animations: "disabled",
@@ -62,13 +67,13 @@ test.describe("visual regression", () => {
       await applyTheme(page, theme);
       await authenticatedPage;
       await page.goto("/app/reports");
-      await expect(page.getByRole("heading", { name: "Reports" })).toBeVisible();
+      await pageReady(page, "Reports");
       await expect(page).toHaveScreenshot(`reports-${theme}.png`, {
         fullPage: true,
         animations: "disabled",
         caret: "hide",
         maxDiffPixelRatio: 0.03,
-        mask: [page.locator("p.text-xs.text-muted-foreground")],
+        mask: [page.getByText(/^\w{3} \d+, \d{4} – /)],
       });
     });
   }

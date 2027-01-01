@@ -94,16 +94,14 @@ class _Repo:
     async def create_purchase_order(self, row):
         return row
 
-    async def outbound_quantity(self, org_id, item_id, location_id, from_dt, to_dt):
-        _ = (org_id, from_dt, to_dt)
-        return self.outbound.get((item_id, location_id), Decimal("0"))
+    async def quantities_on_hand(self, org_id):
+        return self.stock_levels
 
-    async def open_purchase_quantity(self, org_id, item_id, location_id, horizon_date):
-        _ = (org_id, horizon_date)
-        return self.open_po.get((item_id, location_id), Decimal("0"))
+    async def quantities_used(self, org_id, from_dt, to_dt):
+        return self.outbound
 
-    async def upsert_sales_velocity(self, **kwargs):
-        return kwargs
+    async def quantities_on_order(self, org_id, horizon_date):
+        return self.open_po
 
 
 @pytest.mark.asyncio

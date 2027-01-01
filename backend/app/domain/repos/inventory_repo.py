@@ -9,7 +9,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.models.inventory_item import InventoryItem
 from app.domain.models.inventory_purchase_order import InventoryPurchaseOrder
-from app.domain.models.inventory_sales_velocity import InventorySalesVelocity
 from app.domain.models.inventory_stock_event import InventoryStockEvent
 from app.domain.models.inventory_stock_level import InventoryStockLevel
 
@@ -18,6 +17,14 @@ def _location_filter(column, location_id: uuid.UUID | None):
     if location_id is None:
         return column.is_(None)
     return column == location_id
+
+
+# One amount for each item in each place.
+Quantities = dict[tuple[uuid.UUID, uuid.UUID | None], Decimal]
+
+
+def _by_item_and_location(rows) -> Quantities:
+    return {(item_id, location_id): Decimal(amount) for item_id, location_id, amount in rows}
 
 
 class InventoryRepo:
@@ -116,88 +123,45 @@ class InventoryRepo:
         await self.db.flush()
         return event
 
-    async def outbound_quantity(
-        self,
-        *,
-        org_id: uuid.UUID,
-        item_id: uuid.UUID,
-        location_id: uuid.UUID | None,
-        from_dt: datetime,
-        to_dt: datetime,
-    ) -> Decimal:
-        query = await self.db.execute(
-            select(func.coalesce(func.sum(-InventoryStockEvent.delta_qty), 0))
-            .where(
-                InventoryStockEvent.org_id == org_id,
-                InventoryStockEvent.item_id == item_id,
-                _location_filter(InventoryStockEvent.location_id, location_id),
-                InventoryStockEvent.delta_qty < 0,
-                InventoryStockEvent.occurred_at >= from_dt,
-                InventoryStockEvent.occurred_at <= to_dt,
-            )
+    async def quantities_on_hand(self, *, org_id: uuid.UUID) -> Quantities:
+        level = InventoryStockLevel
+        rows = await self.db.execute(
+            select(level.item_id, level.location_id, level.on_hand_qty)
+            .distinct(level.item_id, level.location_id)
+            .where(level.org_id == org_id)
+            .order_by(level.item_id, level.location_id, level.updated_at.desc(), level.id.desc())
         )
-        return Decimal(query.scalar_one())
+        return _by_item_and_location(rows)
+
+    async def quantities_used(self, *, org_id: uuid.UUID, from_dt: datetime, to_dt: datetime) -> Quantities:
+        event = InventoryStockEvent
+        rows = await self.db.execute(
+            select(event.item_id, event.location_id, func.sum(-event.delta_qty))
+            .where(
+                event.org_id == org_id,
+                event.delta_qty < 0,
+                event.occurred_at >= from_dt,
+                event.occurred_at <= to_dt,
+            )
+            .group_by(event.item_id, event.location_id)
+        )
+        return _by_item_and_location(rows)
 
     async def create_purchase_order(self, row: InventoryPurchaseOrder) -> InventoryPurchaseOrder:
         self.db.add(row)
         await self.db.flush()
         return row
 
-    async def open_purchase_quantity(
-        self,
-        *,
-        org_id: uuid.UUID,
-        item_id: uuid.UUID,
-        location_id: uuid.UUID | None,
-        horizon_date: date,
-    ) -> Decimal:
-        q = await self.db.execute(
-            select(func.coalesce(func.sum(InventoryPurchaseOrder.quantity - InventoryPurchaseOrder.received_qty), 0)).where(
-                InventoryPurchaseOrder.org_id == org_id,
-                InventoryPurchaseOrder.item_id == item_id,
-                _location_filter(InventoryPurchaseOrder.location_id, location_id),
-                InventoryPurchaseOrder.status.in_(["OPEN", "PARTIAL"]),
-                InventoryPurchaseOrder.expected_date <= horizon_date,
-                InventoryPurchaseOrder.quantity > InventoryPurchaseOrder.received_qty,
+    async def quantities_on_order(self, *, org_id: uuid.UUID, horizon_date: date) -> Quantities:
+        order = InventoryPurchaseOrder
+        rows = await self.db.execute(
+            select(order.item_id, order.location_id, func.sum(order.quantity - order.received_qty))
+            .where(
+                order.org_id == org_id,
+                order.status.in_(["OPEN", "PARTIAL"]),
+                order.expected_date <= horizon_date,
+                order.quantity > order.received_qty,
             )
+            .group_by(order.item_id, order.location_id)
         )
-        return Decimal(q.scalar_one())
-
-    async def upsert_sales_velocity(
-        self,
-        *,
-        org_id: uuid.UUID,
-        item_id: uuid.UUID,
-        location_id: uuid.UUID | None,
-        window_days: int,
-        units_per_day: Decimal,
-        basis_start: date,
-        basis_end: date,
-    ) -> InventorySalesVelocity:
-        query = await self.db.execute(
-            select(InventorySalesVelocity).where(
-                InventorySalesVelocity.org_id == org_id,
-                InventorySalesVelocity.item_id == item_id,
-                _location_filter(InventorySalesVelocity.location_id, location_id),
-                InventorySalesVelocity.window_days == window_days,
-            )
-        )
-        matches = list(query.scalars().all())
-        row = matches[0] if matches else None
-        if row is None:
-            row = InventorySalesVelocity(
-                org_id=org_id,
-                item_id=item_id,
-                location_id=location_id,
-                window_days=window_days,
-                units_per_day=units_per_day,
-                basis_start=basis_start,
-                basis_end=basis_end,
-            )
-        else:
-            row.units_per_day = units_per_day
-            row.basis_start = basis_start
-            row.basis_end = basis_end
-        self.db.add(row)
-        await self.db.flush()
-        return row
+        return _by_item_and_location(rows)

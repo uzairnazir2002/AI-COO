@@ -219,46 +219,24 @@ class InventoryService:
         now = datetime.now(tz=UTC)
         today = await org_today(self.repo.db, org_id)
         basis_start_dt = now - timedelta(days=lookback_days)
-        basis_start_date = today - timedelta(days=lookback_days)
-        basis_end_date = today
         horizon_date = today + timedelta(days=horizon_days)
 
         rows = await self.repo.list_items(org_id=org_id, include_inactive=False, location_id=location_id)
+        # One question to the database for all items, so a long stock list stays fast.
+        on_hand = await self.repo.quantities_on_hand(org_id=org_id)
+        used = await self.repo.quantities_used(org_id=org_id, from_dt=basis_start_dt, to_dt=now)
+        on_order = await self.repo.quantities_on_order(org_id=org_id, horizon_date=horizon_date)
+        zero = Decimal("0")
         lines: list[ForecastLine] = []
         high_risk_items = 0
         for item in rows:
             scoped_location = item.location_id if item.location_id is not None else location_id
-            stock_level = await self.repo.get_stock_level(
-                org_id=org_id,
-                item_id=item.id,
-                location_id=scoped_location,
+            key = (item.id, scoped_location)
+            on_hand_qty = on_hand.get(key, zero).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
+            units_per_day = (used.get(key, zero) / Decimal(lookback_days)).quantize(
+                Decimal("0.0001"), rounding=ROUND_HALF_UP
             )
-            on_hand_qty = Decimal(stock_level.on_hand_qty if stock_level is not None else Decimal("0")).quantize(
-                Decimal("0.001"), rounding=ROUND_HALF_UP
-            )
-            outbound_qty = await self.repo.outbound_quantity(
-                org_id=org_id,
-                item_id=item.id,
-                location_id=scoped_location,
-                from_dt=basis_start_dt,
-                to_dt=now,
-            )
-            units_per_day = (outbound_qty / Decimal(lookback_days)).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
-            await self.repo.upsert_sales_velocity(
-                org_id=org_id,
-                item_id=item.id,
-                location_id=scoped_location,
-                window_days=lookback_days,
-                units_per_day=units_per_day,
-                basis_start=basis_start_date,
-                basis_end=basis_end_date,
-            )
-            inbound_open_qty = await self.repo.open_purchase_quantity(
-                org_id=org_id,
-                item_id=item.id,
-                location_id=scoped_location,
-                horizon_date=horizon_date,
-            )
+            inbound_open_qty = on_order.get(key, zero)
             effective_qty = on_hand_qty + inbound_open_qty
             days_of_cover: Decimal | None
             projected_stockout_date: date | None

@@ -7149,10 +7149,8 @@ Module wiring, constants or registration imports; inspect source.
   - `get_stock_level(self, *, org_id: uuid.UUID, item_id: uuid.UUID, location_id: uuid.UUID | None, for_update: bool=False -> InventoryStockLevel | None)`
   - `upsert_stock_level(self, *, org_id: uuid.UUID, item_id: uuid.UUID, location_id: uuid.UUID | None, delta_qty: Decimal -> InventoryStockLevel)`
   - `create_stock_event(self, event: InventoryStockEvent -> InventoryStockEvent)`
-  - `outbound_quantity(self, *, org_id: uuid.UUID, item_id: uuid.UUID, location_id: uuid.UUID | None, from_dt: datetime, to_dt: datetime -> Decimal)`
+  - `quantities_on_hand`, `quantities_used`, `quantities_on_order`: amounts for all items in one query each
   - `create_purchase_order(self, row: InventoryPurchaseOrder -> InventoryPurchaseOrder)`
-  - `open_purchase_quantity(self, *, org_id: uuid.UUID, item_id: uuid.UUID, location_id: uuid.UUID | None, horizon_date: date -> Decimal)`
-  - `upsert_sales_velocity(self, *, org_id: uuid.UUID, item_id: uuid.UUID, location_id: uuid.UUID | None, window_days: int, units_per_day: Decimal, basis_start: date, basis_end: date -> InventorySalesVelocity)`
 
 #### [backend/app/domain/repos/job_repo.py](../backend/app/domain/repos/job_repo.py)
 
@@ -8377,7 +8375,7 @@ Declared names are inventory, not fresh test passes. Parametrization adds cases 
 
 - [backend/app/tests/test_inventory_endpoint.py](../backend/app/tests/test_inventory_endpoint.py) — `test_inventory_list_and_forecast`, `test_inventory_mutations_forbidden_for_viewer`, `test_inventory_create_item_sets_alert_refresh_headers`
 
-- [backend/app/tests/test_inventory_repo_duplicate_tolerance.py](../backend/app/tests/test_inventory_repo_duplicate_tolerance.py) — `test_get_stock_level_tolerates_duplicate_rows`, `test_upsert_sales_velocity_tolerates_duplicate_rows`
+- [backend/app/tests/test_inventory_repo_duplicate_tolerance.py](../backend/app/tests/test_inventory_repo_duplicate_tolerance.py) — `test_get_stock_level_tolerates_duplicate_rows`
 
 - [backend/app/tests/test_inventory_service.py](../backend/app/tests/test_inventory_service.py) — `test_create_item_normalizes_and_rejects_duplicates`, `test_record_stock_event_updates_stock_level`, `test_forecast_marks_high_risk_when_cover_is_short`
 
