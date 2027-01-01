@@ -1,231 +1,177 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useMemo, useState } from "react";
 
+import { EmptyState } from "@/components/common/empty-state";
+import { ErrorState } from "@/components/common/error-state";
 import { SectionHeader } from "@/components/common/section-header";
 import { useToast } from "@/components/common/use-toast";
-import { StatusStrip } from "@/components/layout/status-strip";
-import { InlineErrorBanner } from "@/components/states/inline-error-banner";
-import { RetryCard } from "@/components/states/retry-card";
+import { CalculationDetails } from "@/components/drawers/calculation-drawer";
+import { Panel, PanelBody, PanelHeader } from "@/components/layout/panel";
+import { TabNav } from "@/components/layout/tab-nav";
 import { SkeletonPanel } from "@/components/states/skeleton-panel";
-import { SuccessStateCard } from "@/components/states/success-state-card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ForecastWorkspaceContainer } from "@/features/forecast/containers/forecast-workspace-container";
-import { useForecast, useForecastOverride } from "@/features/forecast/hooks";
-import { type ForecastAssumptions } from "@/features/forecast/panels/assumptions-panel";
-import { computeChartDomain, toNumber } from "@/lib/utils/chart";
-import { formatMoney } from "@/lib/utils/format";
+import { useClearForecastOverride, useForecast, useForecastOverride } from "@/features/forecast/hooks";
+import { OutlookPanel } from "@/features/forecast/panels/outlook-panel";
+import { OwnFiguresPanel, type DraftRow } from "@/features/forecast/panels/own-figures-panel";
+import { WhatIfPanel } from "@/features/forecast/panels/what-if-panel";
+import type { ForecastPoint } from "@/features/forecast/types";
+import { canEdit } from "@/lib/auth/rbac";
+import { toNumber } from "@/lib/utils/chart";
+import { formatMonth } from "@/lib/utils/format";
+import { isTierAtLeast } from "@/lib/ux/experience";
 import { useAppStore } from "@/store/appStore";
 
-type DraftRow = { revenue: string; expense: string };
+type Scenario = "base" | "high" | "low";
+
+function badAmount(value: string) {
+  const amount = Number(value);
+  return value !== "" && (!Number.isFinite(amount) || amount < 0);
+}
 
 export default function ForecastPage() {
   const [months, setMonths] = useState<3 | 6 | 12>(6);
-  const [scenario, setScenario] = useState<"base" | "high" | "low">("base");
-  const [activeTab, setActiveTab] = useState("baseline");
+  const [scenario, setScenario] = useState<Scenario>("base");
+  const [tab, setTab] = useState("outlook");
   const [drafts, setDrafts] = useState<Record<string, DraftRow>>({});
-  const [savedOverrideMonths, setSavedOverrideMonths] = useState<string[]>([]);
-  const [assumptions, setAssumptions] = useState<ForecastAssumptions>({
-    plannedHireCost: "",
-    plannedPurchaseCost: "",
-    revenueLiftPct: "",
-    expenseDeltaPct: "",
-  });
-  const [lastSuccess, setLastSuccess] = useState("");
 
   const toast = useToast();
-  const experienceTier = useAppStore((s) => s.experienceTier);
+  const showWhatIf = isTierAtLeast(useAppStore((s) => s.experienceTier), "standard");
+  const role = useAppStore((s) => s.orgs.find((o) => o.org_id === s.selectedOrgId)?.role);
   const forecast = useForecast(months);
   const override = useForecastOverride();
+  const clearOverride = useClearForecastOverride();
+  const apiScenario = scenario.toUpperCase() as "BASE" | "HIGH" | "LOW";
 
-  // Clear draft/saved indicators when scenario or horizon changes to avoid stale UI markers.
-  // (Backend overrides are scenario-specific; horizon changes can hide months.)
+  // Figures being typed belong to one scenario, and a shorter time can hide their month.
   useEffect(() => {
     setDrafts({});
-    setSavedOverrideMonths([]);
   }, [months, scenario]);
 
-  const points = useMemo(() => {
-    const arr = forecast.data?.scenarios[scenario] ?? [];
-    return arr.map((item) => {
+  const cashToday = toNumber(forecast.data?.cash_today);
+  const points = useMemo<ForecastPoint[]>(() => {
+    let cash = cashToday;
+    return (forecast.data?.scenarios[scenario] ?? []).map((item) => {
       const revenue = toNumber(item.revenue_pred);
       const expense = toNumber(item.expense_pred);
-      const low = toNumber(item.confidence_low);
-      const high = toNumber(item.confidence_high);
-      return {
-        ...item,
-        revenue_pred: revenue,
-        expense_pred: expense,
-        confidence_low: low,
-        confidence_high: high,
-        confidence_band: Math.max(0, high - low),
-        net: revenue - expense,
-      };
+      cash += revenue - expense;
+      return { ...item, revenue, expense, cash, range: [toNumber(item.confidence_low), toNumber(item.confidence_high)] };
     });
-  }, [forecast.data, scenario]);
+  }, [cashToday, forecast.data, scenario]);
+  const hasFigures = points.some((point) => point.revenue > 0 || point.expense > 0);
 
-  const runwayProjection = useMemo(() => {
-    let runningCash = 0;
-    return points.map((point) => {
-      runningCash += point.net;
-      return { month: point.month, projected_cash_delta: runningCash };
-    });
-  }, [points]);
+  function discard(month: string) {
+    setDrafts(({ [month]: _removed, ...rest }) => rest);
+  }
 
-  const risk = points.length > 0 && points[points.length - 1].expense_pred > points[points.length - 1].revenue_pred;
-  const hasVariance = points.some((point) => Math.abs(point.revenue_pred) > 0 || Math.abs(point.expense_pred) > 0 || Math.abs(point.confidence_high - point.confidence_low) > 0);
-  const forecastDomain = useMemo(
-    () => computeChartDomain(points.flatMap((point) => [point.revenue_pred, point.expense_pred, point.confidence_low, point.confidence_high]), 100),
-    [points],
-  );
-  const runwayDomain = useMemo(() => computeChartDomain(runwayProjection.map((p) => p.projected_cash_delta), 100), [runwayProjection]);
-  const lastPoint = points[points.length - 1];
-  const expenseOverRevenue = lastPoint ? lastPoint.expense_pred - lastPoint.revenue_pred : 0;
-  const assumptionsNetImpact = useMemo(() => {
-    if (!lastPoint) return 0;
-    const plannedHire = Number(assumptions.plannedHireCost || 0);
-    const plannedPurchase = Number(assumptions.plannedPurchaseCost || 0);
-    const revenueLift = Number(assumptions.revenueLiftPct || 0) / 100;
-    const expenseDelta = Number(assumptions.expenseDeltaPct || 0) / 100;
-    const liftedRevenue = lastPoint.revenue_pred * revenueLift;
-    const raisedExpense = lastPoint.expense_pred * expenseDelta;
-    return liftedRevenue - raisedExpense - plannedHire - plannedPurchase;
-  }, [assumptions.expenseDeltaPct, assumptions.plannedHireCost, assumptions.plannedPurchaseCost, assumptions.revenueLiftPct, lastPoint]);
-
-  async function saveDraft(month: string) {
-    const row = drafts[month];
-    if (!row) return;
-    const revenue = row.revenue.trim();
-    const expense = row.expense.trim();
-    if (revenue) {
-      const n = Number(revenue);
-      if (!Number.isFinite(n)) {
-        toast.toast({ title: "Revenue override must be a valid number", variant: "danger" });
-        return;
-      }
+  async function save(month: string) {
+    const revenue = drafts[month]?.revenue.trim() ?? "";
+    const expense = drafts[month]?.expense.trim() ?? "";
+    if (badAmount(revenue) || badAmount(expense)) {
+      toast.toast({ title: "Enter a number, zero or more", variant: "danger" });
+      return;
     }
-    if (expense) {
-      const n = Number(expense);
-      if (!Number.isFinite(n)) {
-        toast.toast({ title: "Expense override must be a valid number", variant: "danger" });
-        return;
-      }
+    try {
+      await override.mutateAsync({
+        month,
+        scenario: apiScenario,
+        revenue_override: revenue ? Number(revenue) : undefined,
+        expense_override: expense ? Number(expense) : undefined,
+      });
+      discard(month);
+      toast.toast({ title: `Your figures for ${formatMonth(month)} are saved` });
+    } catch (error) {
+      toast.toast({ title: "Your figures could not be saved", description: error instanceof Error ? error.message : undefined, variant: "danger" });
     }
-    await override.mutateAsync({
-      month,
-      scenario: scenario.toUpperCase() as "BASE" | "HIGH" | "LOW",
-      revenue_override: revenue ? Number(revenue) : undefined,
-      expense_override: expense ? Number(expense) : undefined,
-    });
-    setSavedOverrideMonths((prev) => (prev.includes(month) ? prev : [...prev, month]));
-    setDrafts((prev) => {
-      const next = { ...prev };
-      delete next[month];
-      return next;
-    });
+  }
+
+  async function backToCalculated(month: string) {
+    try {
+      await clearOverride.mutateAsync({ month, scenario: apiScenario });
+      toast.toast({ title: `${formatMonth(month)} uses the calculated figures again` });
+    } catch (error) {
+      toast.toast({ title: "Your figures could not be removed", description: error instanceof Error ? error.message : undefined, variant: "danger" });
+    }
   }
 
   return (
     <div className="space-y-6">
       <SectionHeader
         title="Forecast"
-        description="Planning workspace with baseline runway, risk view, and optional advanced controls."
+        description="What the coming months may look like, based on your last full months."
         actions={
           <>
-            <div className="w-24">
-              <Select value={String(months)} onValueChange={(value) => setMonths(Number(value) as 3 | 6 | 12)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="3">3 mo</SelectItem>
-                  <SelectItem value="6">6 mo</SelectItem>
-                  <SelectItem value="12">12 mo</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="w-32">
-              <Select value={scenario} onValueChange={(value) => setScenario(value as "base" | "high" | "low")}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="base">Base</SelectItem>
-                  <SelectItem value="high">High</SelectItem>
-                  <SelectItem value="low">Low</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            <Select value={String(months)} onValueChange={(value) => setMonths(Number(value) as 3 | 6 | 12)}>
+              <SelectTrigger aria-label="How far ahead" className="w-36"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="3">3 months</SelectItem>
+                <SelectItem value="6">6 months</SelectItem>
+                <SelectItem value="12">12 months</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={scenario} onValueChange={(value) => setScenario(value as Scenario)}>
+              <SelectTrigger aria-label="How business goes" className="w-44"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="base">As usual</SelectItem>
+                <SelectItem value="high">Better than usual</SelectItem>
+                <SelectItem value="low">Worse than usual</SelectItem>
+              </SelectContent>
+            </Select>
           </>
         }
       />
 
-      <StatusStrip
+      <TabNav
+        active={tab}
+        onChange={setTab}
         items={[
-          { label: "Scenario", value: scenario.toUpperCase(), tone: "neutral" },
-          { label: "Horizon", value: `${months} months`, tone: "neutral" },
-          { label: "Risk", value: risk ? "Elevated" : "Stable", tone: risk ? "warning" : "live" },
+          { id: "outlook", label: "Outlook" },
+          ...(showWhatIf ? [{ id: "what-if", label: "What if" }] : []),
+          { id: "own", label: "Your figures" },
         ]}
       />
 
-      {forecast.isLoading ? <SkeletonPanel rows={5} /> : null}
-
       {forecast.error ? (
-        <div className="space-y-3">
-          <InlineErrorBanner message={String((forecast.error as Error).message || "Unable to load forecast data.")} />
-          <RetryCard message="Retry loading forecast scenarios." onRetry={() => void forecast.refetch()} />
-        </div>
-      ) : null}
-
-      {lastSuccess ? (
-        <SuccessStateCard
-          title="Forecast overrides synced"
-          description={lastSuccess.startsWith("Override saved for") ? "A forecast override was saved successfully." : lastSuccess}
-        />
-      ) : null}
-
-      <ForecastWorkspaceContainer
-        experienceTier={experienceTier}
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-        points={points}
-        runwayProjection={runwayProjection}
-        risk={risk}
-        hasVariance={hasVariance}
-        forecastLoading={forecast.isLoading}
-        months={months}
-        scenario={scenario}
-        savedOverrideMonths={savedOverrideMonths}
-        forecastDomain={forecastDomain}
-        runwayDomain={runwayDomain}
-        drafts={drafts}
-        overridePending={override.isPending}
-        onDraftRevenueChange={(month, value) =>
-          setDrafts((prev) => ({ ...prev, [month]: { ...(prev[month] ?? { revenue: "", expense: "" }), revenue: value } }))
-        }
-        onDraftExpenseChange={(month, value) =>
-          setDrafts((prev) => ({ ...prev, [month]: { ...(prev[month] ?? { revenue: "", expense: "" }), expense: value } }))
-        }
-        onSaveDraft={async (month) => {
-          await saveDraft(month);
-          setLastSuccess(`Override saved for ${month}.`);
-          toast.toast({ title: `Override saved for ${month}` });
-        }}
-        onResetDraft={(month) => {
-          setDrafts((prev) => {
-            const next = { ...prev };
-            delete next[month];
-            return next;
-          });
-        }}
-        onSaveAll={async () => {
-          for (const month of Object.keys(drafts)) await saveDraft(month);
-          setLastSuccess("All visible forecast overrides were saved.");
-          toast.toast({ title: "All overrides saved" });
-        }}
-        onResetAll={() => setDrafts({})}
-        assumptions={assumptions}
-        onAssumptionsChange={setAssumptions}
-        assumptionsNetImpact={assumptionsNetImpact}
-        expenseOverRevenue={expenseOverRevenue}
-      />
+        <ErrorState title="The forecast could not be loaded" description={(forecast.error as Error).message} onRetry={() => void forecast.refetch()} />
+      ) : forecast.isLoading ? (
+        <SkeletonPanel rows={6} />
+      ) : (
+        <>
+          {forecast.data && !forecast.data.enough_data ? (
+            <EmptyState
+              title="The forecast needs one full month of income and costs"
+              description="Until then it shows zero. You can also enter your own figures."
+              actions={[{ label: "Open Money", href: "/app/transactions" }]}
+            />
+          ) : forecast.data && !hasFigures ? (
+            <EmptyState
+              title="No income or costs in your last full months"
+              description="The forecast is an average of those months, so it shows zero. Add newer transactions, or enter your own figures."
+              actions={[{ label: "Open Money", href: "/app/transactions" }]}
+            />
+          ) : null}
+          {tab === "outlook" && hasFigures ? <OutlookPanel points={points} cashToday={cashToday} /> : null}
+          {tab === "outlook" && forecast.data?.explain ? (
+            <Panel data-testid="forecast-explanation">
+              <PanelHeader><h2 className="text-base font-semibold">Where these figures come from</h2></PanelHeader>
+              <PanelBody><CalculationDetails explanation={forecast.data.explain} /></PanelBody>
+            </Panel>
+          ) : null}
+          {tab === "what-if" && showWhatIf ? <WhatIfPanel points={points} cashToday={cashToday} /> : null}
+          {tab === "own" ? (
+            <OwnFiguresPanel
+              points={points}
+              drafts={drafts}
+              editable={canEdit(role)}
+              pending={override.isPending || clearOverride.isPending}
+              onChange={(month, row) => setDrafts((current) => ({ ...current, [month]: row }))}
+              onDiscard={discard}
+              onSave={save}
+              onUseCalculated={backToCalculated}
+            />
+          ) : null}
+        </>
+      )}
     </div>
   );
 }
-

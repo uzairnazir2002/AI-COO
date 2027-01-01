@@ -9,10 +9,10 @@ function delay(ms: number) {
 test.describe("auth confirm page (UI)", () => {
   test("shows activation form and surfaces error for bogus token", async ({ page }) => {
     await page.goto("/auth/confirm");
-    await expect(page.getByRole("heading", { name: /Activate your access/i })).toBeVisible();
-    await expect(page.getByPlaceholder("Confirmation token")).toBeVisible();
-    await page.getByPlaceholder("Confirmation token").fill("e2e-invalid-token-not-real");
-    await page.getByRole("button", { name: /Confirm account/i }).click();
+    await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+    await page.getByText("I have a long code from a link").click();
+    await page.getByLabel("Code from the link").fill("e2e-invalid-token-not-real");
+    await page.getByRole("button", { name: "Confirm", exact: true }).click();
     await expect(page.locator(".text-danger").first()).toBeVisible({ timeout: 30_000 });
   });
 
@@ -43,10 +43,11 @@ test.describe("auth confirm page (UI)", () => {
     expect(token, "confirmation token not found in dev outbox after register").toBeTruthy();
 
     await page.goto("/auth/confirm", { waitUntil: "domcontentloaded" });
-    await page.getByPlaceholder("Confirmation token").fill(token!);
+    await page.getByText("I have a long code from a link").click();
+    await page.getByLabel("Code from the link").fill(token!);
     await Promise.all([
       page.waitForURL(/\/auth\/login/, { timeout: 60_000, waitUntil: "domcontentloaded" }),
-      page.getByRole("button", { name: /Confirm account/i }).click(),
+      page.getByRole("button", { name: "Confirm", exact: true }).click(),
     ]);
 
     await page.getByLabel("Email").fill(email);

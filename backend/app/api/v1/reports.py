@@ -20,6 +20,7 @@ from app.domain.services.errors import NotFoundError
 from app.domain.services.location_service import LocationService
 from app.domain.services.report_service import ReportService
 from app.domain.services.usage_service import METRIC_REPORTS, UsageService
+from app.jobs.dispatch import dispatch_after_commit
 from app.jobs.tasks.reports import generate_weekly_report
 from app.utils.idempotency_request import request_hash
 
@@ -134,10 +135,11 @@ async def generate(
         return response_body
 
     await UsageService(PlanRepo(db)).consume(org_id, METRIC_REPORTS, delta=1)
-    task = generate_weekly_report.apply_async(
+    task_id = dispatch_after_commit(
+        db,
+        generate_weekly_report,
         args=[str(org_id), week_start.isoformat(), str(user.id), str(user.id), str(location_id) if location_id else None],
     )
-    task_id = str(task.id)
     await job_repo.upsert_pending(
         task_id=task_id,
         task_name="generate_weekly_report",

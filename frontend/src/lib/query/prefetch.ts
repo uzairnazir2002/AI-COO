@@ -24,8 +24,8 @@ export async function prefetchDashboard(queryClient: QueryClient, orgId: string,
       queryFn: async () => serverApiGet(`/api/v1/analytics/cashflow?org_id=${orgId}&from=${from}&to=${to}&granularity=week`),
     }),
     queryClient.prefetchQuery({
-      queryKey: qk.runway(orgId, 6, true),
-      queryFn: async () => serverApiGet(`/api/v1/runway?org_id=${orgId}&lookback_months=6&conservative=true`),
+      queryKey: qk.runway(orgId),
+      queryFn: async () => serverApiGet(`/api/v1/runway?org_id=${orgId}`),
     }),
     queryClient.prefetchQuery({
       queryKey: qk.alerts(orgId, "open"),

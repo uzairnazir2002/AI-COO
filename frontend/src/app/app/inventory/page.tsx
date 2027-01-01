@@ -1,274 +1,110 @@
-﻿"use client";
+"use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { ChevronRight, Plus } from "lucide-react";
+import { useState } from "react";
 
+import { EmptyState } from "@/components/common/empty-state";
+import { ErrorState } from "@/components/common/error-state";
 import { SectionHeader } from "@/components/common/section-header";
-import { useToast } from "@/components/common/use-toast";
-import { StatusStrip } from "@/components/layout/status-strip";
-import { InlineErrorBanner } from "@/components/states/inline-error-banner";
-import { RetryCard } from "@/components/states/retry-card";
+import { Panel } from "@/components/layout/panel";
 import { SkeletonPanel } from "@/components/states/skeleton-panel";
-import { SuccessStateCard } from "@/components/states/success-state-card";
-import { InventoryWorkspaceContainer } from "@/features/inventory/containers/inventory-workspace-container";
-import {
-  useCreateInventoryItem,
-  useCreateInventoryPurchaseOrder,
-  useCreateInventoryStockEvent,
-  useInventoryForecast,
-  useInventoryItems,
-} from "@/features/inventory/hooks";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { useInventoryForecast, useInventoryItems } from "@/features/inventory/hooks";
+import { ItemDrawer } from "@/features/inventory/panels/item-drawer";
+import { AddItemDialog, ChangeStockDialog, OrderDialog } from "@/features/inventory/panels/stock-dialogs";
+import { daysLeft, toStockRow } from "@/features/inventory/types";
 import { canEdit } from "@/lib/auth/rbac";
 import { useAppStore } from "@/store/appStore";
-import type { AlertRecalcMetadata } from "@/features/transactions/hooks";
-import type { InventoryPurchaseOrder } from "@/types/domain";
 
-function describeAlertRefresh(meta?: AlertRecalcMetadata | null) {
-  if (!meta) return "Alert refresh queued.";
-  return meta.queued
-    ? `Alert refresh queued (job ${meta.taskId}).`
-    : `Alert refresh already pending (job ${meta.taskId}).`;
-}
+const order = { danger: 0, warning: 1, ok: 2 };
+const badge = { danger: "destructive", warning: "warning", ok: "secondary" } as const;
 
 export default function InventoryPage() {
-  const selectedOrg = useAppStore((s) => s.orgs.find((org) => org.org_id === s.selectedOrgId));
-  const role = selectedOrg?.role;
-  const editable = canEdit(role);
-  const toast = useToast();
+  const editable = canEdit(useAppStore((s) => s.orgs.find((org) => org.org_id === s.selectedOrgId)?.role));
+  const items = useInventoryItems(false);
+  const forecast = useInventoryForecast(30, 30);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<"add" | "change" | "order" | null>(null);
 
-  const itemsQuery = useInventoryItems(false);
-  const forecastQuery = useInventoryForecast(30, 30);
-  const createItem = useCreateInventoryItem();
-  const createStockEvent = useCreateInventoryStockEvent();
-  const createPurchaseOrder = useCreateInventoryPurchaseOrder();
-
-  const [activeTab, setActiveTab] = useState("items");
-  const [itemSku, setItemSku] = useState("");
-  const [itemName, setItemName] = useState("");
-  const [itemUnitCost, setItemUnitCost] = useState("0");
-  const [itemReorderPoint, setItemReorderPoint] = useState("0");
-
-  const [eventItemId, setEventItemId] = useState("");
-  const [eventType, setEventType] = useState<"INBOUND" | "OUTBOUND" | "ADJUSTMENT">("OUTBOUND");
-  const [eventQty, setEventQty] = useState("");
-  const [eventUnitCost, setEventUnitCost] = useState("");
-  const [eventRef, setEventRef] = useState("");
-
-  const [poItemId, setPoItemId] = useState("");
-  const [poQty, setPoQty] = useState("");
-  const [poUnitCost, setPoUnitCost] = useState("");
-  const [recentPurchaseOrders, setRecentPurchaseOrders] = useState<InventoryPurchaseOrder[]>([]);
-  const [poExpectedDate, setPoExpectedDate] = useState(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 14);
-    return d.toISOString().slice(0, 10);
-  });
-  const [poRef, setPoRef] = useState("");
-  const [lastSuccess, setLastSuccess] = useState("");
-
-  const items = useMemo(() => itemsQuery.data ?? [], [itemsQuery.data]);
-  const forecastItems = forecastQuery.data?.items ?? [];
-  const highRiskItems = forecastQuery.data?.high_risk_items ?? 0;
-
-  const itemOptions = useMemo(
-    () => items.map((item) => ({ id: item.id, label: `${item.sku} - ${item.name}` })),
-    [items],
-  );
-
-  async function onCreateItem(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!itemSku.trim() || !itemName.trim()) {
-      toast.toast({ title: "SKU and item name are required", variant: "danger" });
-      return;
-    }
-    const unitCost = Number(itemUnitCost || "0");
-    const reorderPoint = Number(itemReorderPoint || "0");
-    if (!Number.isFinite(unitCost) || unitCost < 0) {
-      toast.toast({ title: "Unit cost must be a valid non-negative number", variant: "danger" });
-      return;
-    }
-    if (!Number.isFinite(reorderPoint) || reorderPoint < 0) {
-      toast.toast({ title: "Reorder point must be a valid non-negative number", variant: "danger" });
-      return;
-    }
-    try {
-      const result = await createItem.mutateAsync({
-        sku: itemSku.trim(),
-        name: itemName.trim(),
-        unit_cost: String(unitCost),
-        reorder_point: String(reorderPoint),
-      });
-      setItemSku("");
-      setItemName("");
-      setItemUnitCost("0");
-      setItemReorderPoint("0");
-      setEventItemId((prev) => prev || result.item.id);
-      setPoItemId((prev) => prev || result.item.id);
-      setLastSuccess("Item setup completed.");
-      toast.toast({ title: "Inventory item created", description: describeAlertRefresh(result.alertRecalc), variant: "success" });
-    } catch (err) {
-      toast.toast({ title: err instanceof Error ? err.message : "Failed to create item", variant: "danger" });
-    }
-  }
-
-  async function onCreateStockEvent(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!eventItemId || !eventQty.trim()) {
-      toast.toast({ title: "Item and quantity are required", variant: "danger" });
-      return;
-    }
-    const qty = Number(eventQty);
-    if (!Number.isFinite(qty) || qty <= 0) {
-      toast.toast({ title: "Quantity must be a positive number", variant: "danger" });
-      return;
-    }
-    const unitCost = eventUnitCost.trim() ? Number(eventUnitCost) : null;
-    if (unitCost !== null && (!Number.isFinite(unitCost) || unitCost < 0)) {
-      toast.toast({ title: "Unit cost must be a valid non-negative number", variant: "danger" });
-      return;
-    }
-    try {
-      const result = await createStockEvent.mutateAsync({
-        item_id: eventItemId,
-        event_type: eventType,
-        quantity: String(qty),
-        unit_cost: unitCost === null ? undefined : String(unitCost),
-        reference: eventRef.trim() || undefined,
-      });
-      setEventQty("");
-      setEventUnitCost("");
-      setEventRef("");
-      setLastSuccess("Inventory movement logged.");
-      toast.toast({ title: "Stock event recorded", description: describeAlertRefresh(result.alertRecalc), variant: "success" });
-    } catch (err) {
-      toast.toast({ title: err instanceof Error ? err.message : "Failed to record stock event", variant: "danger" });
-    }
-  }
-
-  async function onCreatePurchaseOrder(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!poItemId || !poQty.trim() || !poExpectedDate) {
-      toast.toast({ title: "Item, quantity, and expected date are required", variant: "danger" });
-      return;
-    }
-    const qty = Number(poQty);
-    if (!Number.isFinite(qty) || qty <= 0) {
-      toast.toast({ title: "Quantity must be a positive number", variant: "danger" });
-      return;
-    }
-    const unitCost = poUnitCost.trim() ? Number(poUnitCost) : null;
-    if (unitCost !== null && (!Number.isFinite(unitCost) || unitCost < 0)) {
-      toast.toast({ title: "Unit cost must be a valid non-negative number", variant: "danger" });
-      return;
-    }
-    try {
-      const result = await createPurchaseOrder.mutateAsync({
-        item_id: poItemId,
-        quantity: String(qty),
-        expected_date: poExpectedDate,
-        unit_cost: unitCost === null ? undefined : String(unitCost),
-        external_ref: poRef.trim() || undefined,
-      });
-      setRecentPurchaseOrders((prev) => [result.purchaseOrder, ...prev].slice(0, 20));
-      setPoQty("");
-      setPoUnitCost("");
-      setPoRef("");
-      setLastSuccess("Purchase order submitted.");
-      toast.toast({
-        title: "Purchase order created",
-        description: describeAlertRefresh(result.alertRecalc),
-        variant: "success",
-      });
-    } catch (err) {
-      toast.toast({ title: err instanceof Error ? err.message : "Failed to create purchase order", variant: "danger" });
-    }
-  }
+  const rows = (items.data ?? [])
+    .map((item) => toStockRow(item, forecast.data?.items.find((entry) => entry.item_id === item.id)))
+    .sort((a, b) => order[a.status.tone] - order[b.status.tone] || a.item.name.localeCompare(b.item.name));
+  const open = rows.find((row) => row.item.id === openId) ?? null;
+  const error = (items.error ?? forecast.error) as Error | null;
 
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Inventory"
-        description="Track stock movement, inbound supply, and projected stockout risk."
+        title="Stock"
+        description="What you have, and how long it lasts at the pace of the last 30 days."
+        actions={
+          editable ? (
+            <Button onClick={() => setDialog("add")}>
+              <Plus className="mr-2 h-4 w-4" />
+              Add an item
+            </Button>
+          ) : null
+        }
       />
 
-      <StatusStrip
-        items={[
-          { label: "Items", value: String(items.length), tone: "neutral" },
-          { label: "High risk", value: String(highRiskItems), tone: highRiskItems > 0 ? "warning" : "live" },
-          { label: "Horizon", value: `${forecastQuery.data?.horizon_days ?? 30}d`, tone: "neutral" },
-        ]}
-      />
+      {error ? (
+        <ErrorState
+          title="The stock could not be loaded"
+          description={error.message}
+          onRetry={() => {
+            void items.refetch();
+            void forecast.refetch();
+          }}
+        />
+      ) : items.isLoading || forecast.isLoading ? (
+        <SkeletonPanel rows={5} />
+      ) : rows.length === 0 ? (
+        <EmptyState
+          title="No items yet"
+          description="Add the things you use or sell. You get an alert before one runs out."
+          actions={editable ? [{ label: "Add an item", onClick: () => setDialog("add") }] : []}
+        />
+      ) : (
+        <Panel className="overflow-hidden">
+          <ul className="divide-y divide-border">
+            {rows.map((row) => {
+              const days = daysLeft(row);
+              return (
+                <li key={row.item.id}>
+                  <button
+                    type="button"
+                    data-testid="stock-row"
+                    onClick={() => setOpenId(row.item.id)}
+                    className="flex w-full items-center gap-4 px-5 py-4 text-left text-sm hover:bg-muted/40"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{row.item.name}</span>
+                      <span className="block truncate text-muted-foreground">{days ? `Lasts ${days}` : row.item.sku}</span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="block font-semibold tabular-nums">{row.left.toLocaleString()} left</span>
+                      <Badge className="mt-1" variant={badge[row.status.tone]}>{row.status.text}</Badge>
+                    </span>
+                    <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </Panel>
+      )}
 
-      {itemsQuery.isLoading || forecastQuery.isLoading ? <SkeletonPanel rows={5} /> : null}
-
-      {itemsQuery.error || forecastQuery.error ? (
-        <div className="space-y-3">
-          <InlineErrorBanner
-            message={
-              String(
-                (itemsQuery.error as Error | undefined)?.message
-                || (forecastQuery.error as Error | undefined)?.message
-                || "Unable to load inventory data.",
-              )
-            }
-          />
-          <RetryCard
-            message="Retry loading inventory list and risk forecast."
-            onRetry={() => {
-              void itemsQuery.refetch();
-              void forecastQuery.refetch();
-            }}
-          />
-        </div>
-      ) : null}
-
-      {lastSuccess ? (
-        <SuccessStateCard title="Inventory workspace updated" description={lastSuccess} />
-      ) : null}
-
-      <InventoryWorkspaceContainer
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
+      <ItemDrawer
+        row={dialog ? null : open}
         editable={editable}
-        itemSku={itemSku}
-        onItemSkuChange={setItemSku}
-        itemName={itemName}
-        onItemNameChange={setItemName}
-        itemUnitCost={itemUnitCost}
-        onItemUnitCostChange={setItemUnitCost}
-        itemReorderPoint={itemReorderPoint}
-        onItemReorderPointChange={setItemReorderPoint}
-        onCreateItem={onCreateItem}
-        createItemPending={createItem.isPending}
-        items={items}
-        eventItemId={eventItemId}
-        onEventItemIdChange={setEventItemId}
-        eventType={eventType}
-        onEventTypeChange={setEventType}
-        eventQty={eventQty}
-        onEventQtyChange={setEventQty}
-        eventUnitCost={eventUnitCost}
-        onEventUnitCostChange={setEventUnitCost}
-        eventRef={eventRef}
-        onEventRefChange={setEventRef}
-        onCreateStockEvent={onCreateStockEvent}
-        createStockEventPending={createStockEvent.isPending}
-        poItemId={poItemId}
-        onPoItemIdChange={setPoItemId}
-        poQty={poQty}
-        onPoQtyChange={setPoQty}
-        poExpectedDate={poExpectedDate}
-        onPoExpectedDateChange={setPoExpectedDate}
-        poUnitCost={poUnitCost}
-        onPoUnitCostChange={setPoUnitCost}
-        poRef={poRef}
-        onPoRefChange={setPoRef}
-        onCreatePurchaseOrder={onCreatePurchaseOrder}
-        createPurchaseOrderPending={createPurchaseOrder.isPending}
-        itemOptions={itemOptions}
-        forecastItems={forecastItems}
-        recentPurchaseOrders={recentPurchaseOrders}
+        onClose={() => setOpenId(null)}
+        onChangeStock={() => setDialog("change")}
+        onOrder={() => setDialog("order")}
       />
+      {dialog === "add" ? <AddItemDialog onClose={() => setDialog(null)} /> : null}
+      {dialog === "change" && open ? <ChangeStockDialog row={open} onClose={() => setDialog(null)} /> : null}
+      {dialog === "order" && open ? <OrderDialog row={open} onClose={() => setDialog(null)} /> : null}
     </div>
   );
 }
-

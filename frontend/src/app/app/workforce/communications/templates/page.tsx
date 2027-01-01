@@ -21,11 +21,12 @@ import {
   useWorkforceAnnouncementTemplates,
 } from "@/features/workforce/hooks";
 import { canEdit } from "@/lib/auth/rbac";
+import { plainWords } from "@/lib/ux/labels";
 import { useAppStore } from "@/store/appStore";
 
-const PLACEHOLDER_HELP = `Placeholders for title and body (use {name} syntax):
-Payroll: {period_start}, {period_end}, {period_label}
-Leave: {employee_name}, {start_date}, {end_date}, {days}, {leave_type_name}, {reviewer_note}`;
+const PLACEHOLDER_HELP = `Words in { } are filled in for you:
+When pay is ready: {period_start}, {period_end}, {period_label}
+For leave: {employee_name}, {start_date}, {end_date}, {days}, {leave_type_name}, {reviewer_note}`;
 
 export default function WorkforceAnnouncementTemplatesPage() {
   const { toast } = useToast();
@@ -52,9 +53,8 @@ export default function WorkforceAnnouncementTemplatesPage() {
   if (!orgId) {
     return (
       <EmptyState
-        eyebrow="Templates"
-        title="Select an organization"
-        description="Templates are org-scoped."
+        title="Add your business first"
+        description="Then you can save texts you use often."
         actions={[{ label: "Back", href: "/app/workforce/communications" }]}
       />
     );
@@ -63,10 +63,10 @@ export default function WorkforceAnnouncementTemplatesPage() {
   if (!canMutate) {
     return (
       <div className="space-y-4">
-        <SectionHeader eyebrow="Workforce" title="Announcement templates" description="" />
-        <PermissionState message="Only owners and editors manage templates." />
+        <SectionHeader title="Announcement templates" description="Texts you use often." />
+        <PermissionState message="Only an owner or editor can change templates." />
         <Button asChild variant="outline" size="sm">
-          <Link href="/app/workforce/communications">Back to communications</Link>
+          <Link href="/app/workforce/communications">Back to announcements</Link>
         </Button>
       </div>
     );
@@ -75,7 +75,7 @@ export default function WorkforceAnnouncementTemplatesPage() {
   if (list.error) {
     return (
       <ErrorState
-        title="Failed to load templates"
+        title="The templates could not be loaded"
         description={list.error instanceof Error ? list.error.message : String(list.error)}
         onRetry={() => void list.refetch()}
       />
@@ -85,19 +85,18 @@ export default function WorkforceAnnouncementTemplatesPage() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        eyebrow="Workforce"
         title="Announcement templates"
-        description="Manual apply from here, or attach an automation key so payroll / leave events publish automatically when a matching template exists."
+        description="Texts you use often. Some can go out by themselves, such as when pay is ready."
         actions={
           <Button asChild variant="outline" size="sm">
-            <Link href="/app/workforce/communications">Back to communications</Link>
+            <Link href="/app/workforce/communications">Back to announcements</Link>
           </Button>
         }
       />
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Create template</CardTitle>
+          <CardTitle className="text-base">Add a template</CardTitle>
           <p className="text-sm text-muted-foreground whitespace-pre-line">{PLACEHOLDER_HELP}</p>
         </CardHeader>
         <CardContent>
@@ -120,28 +119,28 @@ export default function WorkforceAnnouncementTemplatesPage() {
                 setAutomationKey("");
                 toast({ title: "Template created", variant: "success" });
               } catch (err) {
-                toast({ title: err instanceof Error ? err.message : "Failed", variant: "danger" });
+                toast({ title: err instanceof Error ? err.message : "It could not be saved", variant: "danger" });
               }
             }}
           >
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Title template (also used as announcement title)" required />
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Title" required />
             <textarea
-              className="min-h-[140px] w-full rounded-xl border border-input bg-card/80 px-3 py-2 text-sm"
+              className="min-h-[140px] w-full rounded-xl border border-input bg-card px-3 py-2 text-sm"
               value={body}
               onChange={(e) => setBody(e.target.value)}
-              placeholder="Body template"
+              placeholder="Message"
               required
             />
-            <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Optional short code (unique per org)" />
-            <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Optional description" />
+            <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Short code (optional)" />
+            <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What is it for? (optional)" />
             <div className="grid gap-2">
-              <span className="text-sm font-medium">Automation key (optional)</span>
+              <span className="text-sm font-medium">Send by itself when (optional)</span>
               <Select value={automationKey || "__none__"} onValueChange={(v) => setAutomationKey(v === "__none__" ? "" : v)}>
                 <SelectTrigger>
-                  <SelectValue placeholder="None — manual only" />
+                  <SelectValue placeholder="Never" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="__none__">None (manual only)</SelectItem>
+                  <SelectItem value="__none__">Never</SelectItem>
                   {(keys.data?.keys ?? []).map((k) => (
                     <SelectItem key={k} value={k}>
                       {k}
@@ -173,18 +172,18 @@ export default function WorkforceAnnouncementTemplatesPage() {
                   <div className="grid gap-2">
                     <Input value={editName} onChange={(e) => setEditName(e.target.value)} />
                     <textarea
-                      className="min-h-[100px] w-full rounded-xl border border-input bg-card/80 px-3 py-2 text-sm"
+                      className="min-h-[100px] w-full rounded-xl border border-input bg-card px-3 py-2 text-sm"
                       value={editBody}
                       onChange={(e) => setEditBody(e.target.value)}
                     />
                     <div className="grid gap-2">
-                      <span className="text-xs font-medium">Automation key</span>
+                      <span className="text-xs font-medium">Send by itself when</span>
                       <Select value={editAutomation || "__none__"} onValueChange={(v) => setEditAutomation(v === "__none__" ? "" : v)}>
                         <SelectTrigger>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="__none__">None</SelectItem>
+                          <SelectItem value="__none__">Never</SelectItem>
                           {(keys.data?.keys ?? []).map((k) => (
                             <SelectItem key={k} value={k}>
                               {k}
@@ -209,7 +208,7 @@ export default function WorkforceAnnouncementTemplatesPage() {
                             setEditingId(null);
                             toast({ title: "Updated", variant: "success" });
                           } catch (err) {
-                            toast({ title: err instanceof Error ? err.message : "Failed", variant: "danger" });
+                            toast({ title: err instanceof Error ? err.message : "It could not be saved", variant: "danger" });
                           }
                         }}
                       >
@@ -228,15 +227,15 @@ export default function WorkforceAnnouncementTemplatesPage() {
                         {t.code ? <p className="text-xs text-muted-foreground">Code: {t.code}</p> : null}
                         {t.automation_key ? (
                           <Badge variant="outline" className="mt-1">
-                            {t.automation_key}
+                            {plainWords(t.automation_key)}
                           </Badge>
                         ) : null}
-                        {!t.is_active ? <Badge variant="warning">Inactive</Badge> : null}
+                        {!t.is_active ? <Badge variant="warning">Off</Badge> : null}
                       </div>
                       <div className="flex flex-wrap gap-2">
                         <Button type="button" size="sm" variant="secondary" asChild>
                           <Link href={`/app/workforce/communications?applyTemplate=${encodeURIComponent(t.id)}`}>
-                            Use in announcement
+                            Use this
                           </Link>
                         </Button>
                         <Button
@@ -260,13 +259,13 @@ export default function WorkforceAnnouncementTemplatesPage() {
                           onClick={async () => {
                             try {
                               await updateTpl.mutateAsync({ id: t.id, is_active: !t.is_active });
-                              toast({ title: t.is_active ? "Deactivated" : "Activated", variant: "success" });
+                              toast({ title: t.is_active ? "Switched off" : "Switched on", variant: "success" });
                             } catch (err) {
-                              toast({ title: err instanceof Error ? err.message : "Failed", variant: "danger" });
+                              toast({ title: err instanceof Error ? err.message : "It could not be saved", variant: "danger" });
                             }
                           }}
                         >
-                          {t.is_active ? "Deactivate" : "Activate"}
+                          {t.is_active ? "Switch off" : "Switch on"}
                         </Button>
                       </div>
                     </div>

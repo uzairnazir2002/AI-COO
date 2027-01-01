@@ -45,14 +45,11 @@ class AIChatRepo:
         return message
 
     async def list_messages(self, *, org_id: uuid.UUID, session_id: uuid.UUID, limit: int = 100) -> list[AIChatMessage]:
-        stmt = (
+        """The latest messages, oldest of them first."""
+        rows = await self.db.scalars(
             select(AIChatMessage)
-            .where(
-                AIChatMessage.org_id == org_id,
-                AIChatMessage.session_id == session_id,
-            )
-            .order_by(AIChatMessage.created_at.asc())
+            .where(AIChatMessage.org_id == org_id, AIChatMessage.session_id == session_id)
+            .order_by(AIChatMessage.created_at.desc())
             .limit(limit)
         )
-        rows = await self.db.execute(stmt)
-        return list(rows.scalars().all())
+        return list(rows)[::-1]

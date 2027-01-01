@@ -22,6 +22,7 @@ class WorkforcePayrollPeriodOut(BaseModel):
     approved_at: datetime | None
     paid_by_user_id: uuid.UUID | None
     paid_at: datetime | None
+    expense_transaction_id: uuid.UUID | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -35,6 +36,11 @@ class WorkforcePayrollGenerateDraftIn(BaseModel):
 
 class WorkforcePayrollPeriodActionIn(BaseModel):
     org_id: uuid.UUID | None = None
+
+
+class WorkforcePayrollMarkPaidIn(WorkforcePayrollPeriodActionIn):
+    # Turn off when the payment already arrives through a bank connection or import, or it is counted twice.
+    record_expense: bool = True
 
 
 class WorkforcePayrollEntryOut(BaseModel):

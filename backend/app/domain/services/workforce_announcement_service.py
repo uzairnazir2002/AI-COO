@@ -4,6 +4,7 @@ import uuid
 from datetime import date, datetime, timezone
 from typing import Any
 
+from app.core.business_time import org_today
 from app.domain.models.workforce_announcement import WorkforceAnnouncement
 from app.domain.models.workforce_announcement_delivery import WorkforceAnnouncementDelivery
 from app.domain.models.workforce_announcement_template import WorkforceAnnouncementTemplate
@@ -185,7 +186,7 @@ class WorkforceAnnouncementService:
         if self._can_edit(role):
             return await self.repo.list_editor_view(org_id=org_id, include_archived=include_archived, limit=limit)
         emp = await self.employee_repo.get_by_email_ci(org_id=org_id, email=user_email)
-        published = await self.repo.list_published_visible(org_id=org_id, as_of=date.today(), limit=limit)
+        published = await self.repo.list_published_visible(org_id=org_id, as_of=await org_today(self.repo.db, org_id), limit=limit)
         return [r for r in published if self._visible_to_member(r, user_email=user_email, emp=emp)]
 
     async def create(
@@ -364,7 +365,7 @@ class WorkforceAnnouncementService:
         if not self._can_edit(role):
             if row.status != "PUBLISHED":
                 raise NotFoundError("Announcement not found")
-            if row.expires_at is not None and row.expires_at < date.today():
+            if row.expires_at is not None and row.expires_at < await org_today(self.repo.db, org_id):
                 raise NotFoundError("Announcement not found")
             emp = await self.employee_repo.get_by_email_ci(org_id=org_id, email=user_email)
             if not self._visible_to_member(row, user_email=user_email, emp=emp):

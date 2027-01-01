@@ -11,12 +11,13 @@ export function FinancialTooltip({
   active,
   payload,
   label,
+  labelFormatter,
   valueFormatters = {},
 }: TooltipProps<ValueType, NameType> & { valueFormatters?: FormatterMap }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="min-w-48 rounded-2xl border border-border bg-popover/95 p-3 text-xs shadow-xl backdrop-blur">
-      <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{String(label)}</p>
+    <div className="min-w-48 rounded-xl border border-border bg-popover p-3 text-xs shadow-lg">
+      <p className="mb-2 font-medium text-muted-foreground">{labelFormatter ? labelFormatter(label, payload) : String(label)}</p>
       <div className="space-y-1.5">
         {payload.map((entry) => {
           const key = String(entry.dataKey || entry.name || "value");

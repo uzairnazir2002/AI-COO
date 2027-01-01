@@ -69,25 +69,25 @@ export function DeadLetterTabPanel({
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-3 md:grid-cols-5">
-            <div className="rounded-[18px] border border-border/60 bg-background/65 p-3">
+            <div className="rounded-xl border border-border/60 bg-background p-3">
               <p className="text-xs uppercase text-muted-foreground">Worker health</p>
               <p className={`mt-2 text-sm font-semibold ${runtimeMetrics?.worker_health === "degraded" ? "text-danger" : "text-emerald-600"}`}>
                 {runtimeMetrics?.worker_health ?? "-"}
               </p>
             </div>
-            <div className="rounded-[18px] border border-border/60 bg-background/65 p-3">
+            <div className="rounded-xl border border-border/60 bg-background p-3">
               <p className="text-xs uppercase text-muted-foreground">Queue lag</p>
               <p className="mt-2 text-sm font-semibold">{runtimeMetrics?.queue_lag_seconds ?? 0}s</p>
             </div>
-            <div className="rounded-[18px] border border-border/60 bg-background/65 p-3">
+            <div className="rounded-xl border border-border/60 bg-background p-3">
               <p className="text-xs uppercase text-muted-foreground">Dead-letter open</p>
               <p className="mt-2 text-sm font-semibold">{runtimeMetrics?.dead_letter_open ?? 0}</p>
             </div>
-            <div className="rounded-[18px] border border-border/60 bg-background/65 p-3">
+            <div className="rounded-xl border border-border/60 bg-background p-3">
               <p className="text-xs uppercase text-muted-foreground">DB active</p>
               <p className="mt-2 text-sm font-semibold">{runtimeMetrics?.db_active_connections ?? 0}</p>
             </div>
-            <div className="rounded-[18px] border border-border/60 bg-background/65 p-3">
+            <div className="rounded-xl border border-border/60 bg-background p-3">
               <p className="text-xs uppercase text-muted-foreground">Lockout escalations</p>
               <p className="mt-2 text-sm font-semibold">{runtimeMetrics?.auth_lockout_escalations_total ?? 0}</p>
             </div>
@@ -118,7 +118,7 @@ export function DeadLetterTabPanel({
             <p className="text-sm text-muted-foreground">No dead-letter entries for this filter.</p>
           ) : (
             deadLetterItems.map((item) => (
-              <div key={item.id} className="rounded-[22px] border border-border/70 bg-card/70 p-4">
+              <div key={item.id} className="rounded-xl border border-border/70 bg-card p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <p className="font-medium">{item.source_type}: {item.source_name}</p>
@@ -131,7 +131,7 @@ export function DeadLetterTabPanel({
                   </Badge>
                 </div>
                 {item.last_error ? <p className="mt-3 text-xs text-danger">{item.last_error}</p> : null}
-                <pre className="mt-3 overflow-auto rounded-[18px] border border-border/60 bg-background/65 p-3 text-xs">
+                <pre className="mt-3 overflow-auto rounded-xl border border-border/60 bg-background p-3 text-xs">
                   {JSON.stringify(item.payload ?? {}, null, 2)}
                 </pre>
                 {item.status === "OPEN" ? (

@@ -1,3 +1,5 @@
+import type { AiChatMessage } from "@/lib/api/schemas";
+
 export type Role = "OWNER" | "EDITOR" | "MANAGER" | "VIEWER";
 
 export type Org = { org_id: string; name: string; role?: Role };
@@ -39,18 +41,6 @@ export type AiChatSession = {
   last_activity_at: string;
   created_at: string;
   updated_at: string;
-};
-
-export type AiChatMessage = {
-  id: string;
-  session_id: string;
-  org_id: string;
-  created_by_user_id: string | null;
-  role: string;
-  content: string;
-  fallback_used: boolean;
-  grounding_violations: string[];
-  created_at: string;
 };
 
 export type AiChatSessionDetail = {
@@ -98,40 +88,16 @@ export type Cashflow = {
   points: Array<{ date: string; revenue: string; expense: string; net: string }>;
 };
 
-export type Runway = {
-  runway_days: number;
-  monthly_burn: string;
-  cash_balance: string;
-  alert: boolean;
-};
-
-export type ForecastPoint = {
-  month: string;
-  revenue_pred: string;
-  expense_pred: string;
-  confidence_low: string;
-  confidence_high: string;
-};
-
-export type Forecast = {
-  scenarios: {
-    base: ForecastPoint[];
-    high: ForecastPoint[];
-    low: ForecastPoint[];
-  };
-  generated_at: string;
-};
-
 export type Alert = {
   id: string;
   org_id: string;
   location_id?: string | null;
-  kind: "ANOMALY" | "PROFIT_LEAK" | "RUNWAY";
+  kind: "ANOMALY" | "PROFIT_LEAK" | "RUNWAY" | "WORKFORCE" | "INVENTORY";
   severity: "LOW" | "MEDIUM" | "HIGH";
   title: string;
   description: string;
   meta: Record<string, unknown>;
-  status: "OPEN" | "DISMISSED";
+  status: "OPEN" | "DISMISSED" | "RESOLVED";
   assigned_to_user_id?: string | null;
   assigned_by_user_id?: string | null;
   assigned_at?: string | null;
@@ -604,6 +570,8 @@ export type WorkforcePayslipPreview = {
 
 export type OrgSettings = {
   org_id: string;
+  currency: string;
+  timezone: string;
   starting_cash: string;
   runway_alert_threshold_days: number;
   vendor_concentration_threshold_pct: string;

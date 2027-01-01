@@ -1,26 +1,22 @@
-﻿from decimal import Decimal
+from decimal import Decimal
 
 import pytest
 
 from app.domain.services.analytics_service import AnalyticsService
-
-
-class M:
-    def __init__(self, rev, exp):
-        self.revenue_total = Decimal(rev)
-        self.expense_total = Decimal(exp)
-
-
-class Repo:
-    async def monthly_lookback(self, org_id, months, **_kwargs):
-        return [M("1000", "1600"), M("1000", "2000"), M("1200", "1500")]
-
-    async def cash_balance(self, org_id, **_kwargs):
-        return Decimal("6000")
+from app.tests.fakes import FakeLedger
 
 
 @pytest.mark.asyncio
-async def test_runway_conservative():
-    out = await AnalyticsService(Repo()).runway("org", 3, True)
-    assert out["monthly_burn"] == Decimal("800")
-    assert out["runway_days"] == 225
+async def test_runway_uses_the_average_loss_of_complete_months():
+    ledger = FakeLedger({4: (1000, 1600), 5: (1000, 2000), 6: (1200, 1700)}, starting=8100)
+    out = await AnalyticsService(ledger).runway("org")
+    assert out["monthly_burn"] == Decimal("700.00")
+    assert out["runway_days"] == 257  # 6000 / 700 x 30
+    assert out["alert"] is False
+
+
+@pytest.mark.asyncio
+async def test_runway_is_not_cut_short_by_rounding():
+    """A loss of 2000 over 3 months is 666.67 a month, and 8000 of cash lasts 360 days, not 359."""
+    ledger = FakeLedger({4: (0, 1000), 5: (0, 1000), 6: (0, 0)}, starting=10000)
+    assert (await AnalyticsService(ledger).runway("org"))["runway_days"] == 360

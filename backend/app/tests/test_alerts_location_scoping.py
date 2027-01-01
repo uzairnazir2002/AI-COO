@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
 from uuid import uuid4
@@ -23,6 +24,8 @@ async def test_detect_and_create_runs_global_and_location_contexts(monkeypatch):
 
     async def fake_scalar(_query):
         nonlocal first_scalar
+        if "advisory" in str(_query):
+            return None
         if first_scalar:
             first_scalar = False
             return settings_obj
@@ -44,6 +47,16 @@ async def test_detect_and_create_runs_global_and_location_contexts(monkeypatch):
 
         return _detector
 
+    async def fake_today(_db, _org_id):
+        return date(2026, 7, 15)
+
+    resolved: list = []
+
+    async def fake_resolve(_org_id, *, seen, now):
+        resolved.append(seen)
+
+    monkeypatch.setattr("app.domain.services.alerts_service.org_today", fake_today)
+    service.repo.resolve_missing = fake_resolve  # type: ignore[attr-defined]
     monkeypatch.setattr(service, "_detection_contexts", fake_contexts)
     monkeypatch.setattr(service, "_detect_anomaly", make_detector("anomaly"))
     monkeypatch.setattr(service, "_detect_vendor_concentration", make_detector("vendor"))
@@ -56,6 +69,7 @@ async def test_detect_and_create_runs_global_and_location_contexts(monkeypatch):
     async def _wf_noop(*_args, **_kwargs):
         return 0
 
+    monkeypatch.setattr(service, "_detect_runway", _wf_noop)
     monkeypatch.setattr(service, "_detect_workforce_missing_checkout", _wf_noop)
     monkeypatch.setattr(service, "_detect_workforce_repeated_lateness", _wf_noop)
     monkeypatch.setattr(service, "_detect_workforce_pending_leave", _wf_noop)
@@ -69,5 +83,6 @@ async def test_detect_and_create_runs_global_and_location_contexts(monkeypatch):
     created = await service.detect_and_create(org_id)
 
     assert created == 14
+    assert resolved == [set()]
     assert ("anomaly", None) in calls
     assert ("anomaly", str(location.id)) in calls

@@ -9,6 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, get_org_context
 from app.core.auth_lockout import clear_login_failures, is_locked, record_login_failure
+from app.core.business_time import DEFAULT_TIMEZONE
+from app.core.money import DEFAULT_CURRENCY
 from app.core.config import get_settings
 from app.core.rate_limit import enforce_auth_rate_limit
 from app.core.security import access_ttl, create_token, refresh_ttl
@@ -328,10 +330,17 @@ async def logout(
 
 @router.get("/me", response_model=MeOut)
 async def me(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    orgs = await OrgRepo(db).list_orgs_for_user(user.id)
+    repo = OrgRepo(db)
+    orgs = await repo.list_orgs_for_user(user.id)
+    business = await repo.business_settings_for_user(user.id)
+    defaults = (DEFAULT_CURRENCY, DEFAULT_TIMEZONE)
     return MeOut(
         user=MeUser(id=user.id, email=user.email, created_at=user.created_at),
-        orgs=[MeOrg(org_id=o.id, role=str(m.role), name=o.name) for o, m in orgs],
+        orgs=[
+            MeOrg(org_id=o.id, role=str(m.role), name=o.name, currency=currency, timezone=timezone_name)
+            for o, m in orgs
+            for currency, timezone_name in [business.get(o.id, defaults)]
+        ],
     )
 
 

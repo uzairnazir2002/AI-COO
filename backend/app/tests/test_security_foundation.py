@@ -204,12 +204,12 @@ async def test_colleagues_chat_is_hidden_from_people_who_cannot_see_pay():
         async def list_messages(self, **_k):
             return []
 
-    service = AIChatService(_Repo(), None, None)
+    service = AIChatService(_Repo())
     ids = {"org_id": uuid.uuid4(), "session_id": uuid.uuid4()}
     with pytest.raises(NotFoundError):
         await service.get_session_with_messages(**ids, only_created_by=viewer)
     with pytest.raises(NotFoundError):
-        await service.chat(**ids, actor_user_id=viewer, message="hi", from_date=None, to_date=None)
+        await service.chat(**ids, actor_user_id=viewer, role="VIEWER", message="hi", from_date=None, to_date=None)
     assert await service.get_session_with_messages(**ids, only_created_by=owner)
 
 

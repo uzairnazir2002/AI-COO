@@ -1,6 +1,7 @@
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Labeled } from "@/components/ui/labeled";
 import type { Transaction } from "@/types/domain";
 
 export function EditTransactionDialog({
@@ -17,7 +18,6 @@ export function EditTransactionDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Edit transaction</DialogTitle>
-          <DialogDescription>Update a single row without leaving the ledger.</DialogDescription>
         </DialogHeader>
         {transaction ? (
           <form
@@ -34,11 +34,21 @@ export function EditTransactionDialog({
               });
             }}
           >
-            <Input name="date" type="date" defaultValue={transaction.date} required />
-            <Input name="amount" defaultValue={transaction.amount} inputMode="decimal" required />
-            <Input name="category" defaultValue={transaction.category} required />
-            <Input name="vendor" defaultValue={transaction.vendor || ""} />
-            <Input name="notes" defaultValue={transaction.notes || ""} className="md:col-span-2" />
+            <Labeled label="Date">
+              <Input name="date" type="date" defaultValue={transaction.date} required />
+            </Labeled>
+            <Labeled label="Amount">
+              <Input name="amount" defaultValue={transaction.amount} inputMode="decimal" required />
+            </Labeled>
+            <Labeled label="Category">
+              <Input name="category" defaultValue={transaction.category} required />
+            </Labeled>
+            <Labeled label="Who paid or was paid">
+              <Input name="vendor" defaultValue={transaction.vendor || ""} />
+            </Labeled>
+            <Labeled label="Notes" className="md:col-span-2">
+              <Input name="notes" defaultValue={transaction.notes || ""} />
+            </Labeled>
             <div className="flex justify-end gap-2 md:col-span-2">
               <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
               <Button type="submit">Save</Button>

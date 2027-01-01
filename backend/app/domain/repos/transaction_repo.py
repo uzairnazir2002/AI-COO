@@ -39,6 +39,8 @@ class TransactionRepo:
         q: str | None,
         page: int,
         page_size: int,
+        *,
+        largest_first: bool = False,
     ) -> tuple[list[Transaction], int]:
         filters = [Transaction.org_id == org_id]
         if location_id:
@@ -60,7 +62,8 @@ class TransactionRepo:
                 )
             )
 
-        query = select(Transaction).where(and_(*filters)).order_by(Transaction.date.desc())
+        query = select(Transaction).where(and_(*filters))
+        query = query.order_by(*([Transaction.amount.desc()] if largest_first else []), Transaction.date.desc())
         total_q = select(func.count()).select_from(Transaction).where(and_(*filters))
         res = await self.db.execute(query.offset((page - 1) * page_size).limit(page_size))
         total = await self.db.scalar(total_q)

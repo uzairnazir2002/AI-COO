@@ -1,26 +1,40 @@
 import json
 import re
+from decimal import Decimal
 
 import httpx
 import structlog
 
 from app.core.config import get_settings
+from app.core.money import DEFAULT_CURRENCY, format_money
 from app.domain.schemas.ai import AISummaryResponse
+from app.infra.ai_providers import Provider, available_providers, check_live, is_paused, is_ready, listed_providers
 
 logger = structlog.get_logger(__name__)
 
 
 def generate_summary_stub(metrics: dict) -> AISummaryResponse:
     kpis = metrics.get("kpis", {})
-    risks = metrics.get("alerts", [])
+    currency = str(metrics.get("currency") or DEFAULT_CURRENCY)
+    urgent_first = sorted(metrics.get("alerts", []), key=lambda alert: alert.get("severity") != "HIGH")
+    problems = [str(alert.get("title", "")) for alert in urgent_first[:3]]
+
+    def amount(name: str) -> Decimal:
+        return Decimal(str(kpis.get(name) or 0))
+
+    def money(name: str) -> str:
+        return format_money(abs(amount(name)), currency)
+
+    result = "loss" if amount("net_profit") < 0 else "profit"
+    month_result = "loss" if amount("net_profit_mtd") < 0 else "profit"
     return AISummaryResponse(
-        headline="Weekly COO Summary",
+        headline=f"{money('revenue')} came in and {money('expenses')} went out: a {result} of {money('net_profit')}.",
         highlights=[
-            f"Revenue MTD is {kpis.get('revenue_mtd', 0)}",
-            f"Expenses MTD is {kpis.get('expenses_mtd', 0)}",
+            f"The month so far shows a {month_result} of {money('net_profit_mtd')}.",
+            f"{len(urgent_first)} alert{' is' if len(urgent_first) == 1 else 's are'} open.",
         ],
-        risks=[str(r.get("title", "")) for r in risks[:3]],
-        actions=["Review top expense categories", "Address open runway and anomaly alerts"],
+        risks=problems,
+        actions=[f"Look at: {title}" for title in problems[:2]] or ["Keep your income and expenses up to date"],
         confidence="high",
     )
 
@@ -32,7 +46,16 @@ def generate_summary(metrics: dict) -> AISummaryResponse:
         return _generate_summary_openai(metrics)
     if provider in {"ollama_server", "ollama"}:
         return _generate_summary_ollama_server(metrics)
-    return generate_summary_stub(metrics)
+    if provider == "stub":
+        return generate_summary_stub(metrics)
+    for candidate in available_providers():
+        if is_paused(candidate):
+            continue
+        try:
+            return _generate_summary_with(candidate, metrics)
+        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
+            logger.warning("ai_summary_provider_failed", provider=candidate.name, reason=type(exc).__name__)
+    raise ValueError("No AI provider could write the summary")
 
 
 def get_ai_provider_health(*, live_check: bool = False) -> dict[str, object]:
@@ -40,6 +63,8 @@ def get_ai_provider_health(*, live_check: bool = False) -> dict[str, object]:
     provider = (settings.ai_provider or "stub").strip().lower()
 
     if provider not in {"openai", "ollama_server", "ollama"}:
+        if provider != "stub":
+            return _listed_providers_health(provider, live_check=live_check)
         return {
             "provider": provider,
             "model": None,
@@ -103,21 +128,59 @@ def get_ai_provider_health(*, live_check: bool = False) -> dict[str, object]:
     return response
 
 
+def _listed_providers_health(names: str, *, live_check: bool) -> dict[str, object]:
+    listed = listed_providers()
+    ready = [p for p in listed if is_ready(p)]
+    problems = [f"{p.label} has no key or model" for p in listed if p not in ready]
+    if len(listed) < len([n for n in names.split(",") if n.strip()]):
+        problems.append("AI_PROVIDER has an unknown name: use gemini, groq, openai or local")
+    working = len(ready)
+    if live_check:
+        for provider in ready:
+            try:
+                check_live(provider, float(get_settings().ai_timeout_seconds))
+            except httpx.HTTPError as exc:
+                working -= 1
+                problems.append(f"{provider.label} did not answer ({type(exc).__name__})")
+    return {
+        "provider": names,
+        "model": ", ".join(p.model for p in listed) or None,
+        "configured": bool(listed) and len(ready) == len(listed),
+        "healthy": working > 0,
+        "live_check_performed": live_check and bool(ready),
+        "reason": "; ".join(problems) or None,
+    }
+
+
 def _generate_summary_openai(metrics: dict) -> AISummaryResponse:
     settings = get_settings()
     if not settings.ai_openai_api_key:
         raise ValueError("AI provider openai configured without AI_OPENAI_API_KEY")
-    url = f"{settings.ai_openai_base_url.rstrip('/')}/chat/completions"
+    return _generate_summary_with(
+        Provider(
+            "openai", "OpenAI", settings.ai_openai_base_url, settings.ai_openai_model, settings.ai_openai_api_key
+        ),
+        metrics,
+    )
+
+
+def _generate_summary_with(provider: Provider, metrics: dict) -> AISummaryResponse:
+    settings = get_settings()
+    url = f"{provider.base_url.rstrip('/')}/chat/completions"
     payload = {
-        "model": settings.ai_openai_model,
-        "temperature": 0.1,
+        "model": provider.model,
+        **provider.extra,
         "response_format": {"type": "json_object"},
         "messages": [
             {
                 "role": "system",
                 "content": (
-                    "Return JSON only with keys: headline, highlights, risks, actions, confidence. "
-                    "Use only the provided metrics and alert titles. No fabricated data."
+                    "Write a short status of a small business for its owner. Return one JSON object with exactly these "
+                    'keys: "headline" (string, at most 10 words), "highlights", "risks" and "actions" (each a list of '
+                    'up to 3 strings, one short sentence each), "confidence" ("low", "medium" or "high"). '
+                    "Use simple words. Use only the given figures and alert titles, written like USD 12,345.60 with the given currency, "
+                    "and do no sums yourself. State facts without causes: do not write because, due to, driven by. "
+                    "Do not mention dates, quarters or years."
                 ),
             },
             {"role": "user", "content": json.dumps(metrics)},
@@ -126,10 +189,7 @@ def _generate_summary_openai(metrics: dict) -> AISummaryResponse:
     with httpx.Client(timeout=float(settings.ai_timeout_seconds)) as client:
         resp = client.post(
             url,
-            headers={
-                "Authorization": f"Bearer {settings.ai_openai_api_key}",
-                "Content-Type": "application/json",
-            },
+            headers={**provider.headers, "Content-Type": "application/json"},
             json=payload,
         )
     resp.raise_for_status()
@@ -355,7 +415,7 @@ def _split_relaxed_list(raw: str) -> list[str]:
 
 
 def _normalize_summary_payload(raw: dict) -> dict:
-    headline = _normalize_string(raw.get("headline"), fallback="Weekly COO Summary")
+    headline = _normalize_string(raw.get("headline"), fallback="Your business in short")
     highlights = _normalize_string_list(raw.get("highlights"), fallback=["Revenue and expense metrics reviewed."])
     risks = _normalize_string_list(raw.get("risks"), fallback=[])
     actions = _normalize_string_list(raw.get("actions"), fallback=["Review top expense categories."])

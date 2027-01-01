@@ -1,17 +1,38 @@
 from datetime import date
 from decimal import Decimal
+from typing import Literal
 import uuid
 
 from pydantic import BaseModel
 
 
+class ExplainInput(BaseModel):
+    label: str
+    value: str
+    kind: Literal["money", "text"]
+
+
+class Explanation(BaseModel):
+    formula: str
+    inputs: list[ExplainInput]
+
+
 class SummaryOut(BaseModel):
+    as_of: date
     cash_balance: Decimal
+    # The selected dates.
+    revenue: Decimal
+    expenses: Decimal
+    net_profit: Decimal
+    net_margin_pct: Decimal | None
+    # From the 1st of the last selected month.
     revenue_mtd: Decimal
     expenses_mtd: Decimal
     net_profit_mtd: Decimal
-    burn_rate_monthly: Decimal
+    # None until there is one complete month of transactions.
+    burn_rate_monthly: Decimal | None
     alerts_count_open: int
+    explain: dict[str, Explanation]
 
 
 class CashPoint(BaseModel):
@@ -26,10 +47,14 @@ class CashflowOut(BaseModel):
 
 
 class RunwayOut(BaseModel):
-    runway_days: int
-    monthly_burn: Decimal
+    status: Literal["BURNING", "NOT_BURNING", "OUT_OF_CASH", "NOT_ENOUGH_DATA", "WHOLE_BUSINESS_ONLY"]
+    runway_days: int | None
+    monthly_burn: Decimal | None
     cash_balance: Decimal
+    months_used: int
+    threshold_days: int
     alert: bool
+    explain: Explanation
 
 
 class AnalyticsRecomputeOut(BaseModel):

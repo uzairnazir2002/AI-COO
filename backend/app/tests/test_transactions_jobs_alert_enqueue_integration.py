@@ -130,14 +130,6 @@ class _FakeTxService:
         )
 
 
-class _FakeNotificationService:
-    def __init__(self, _repo):
-        pass
-
-    async def create_org_notification(self, **_kwargs):
-        return None
-
-
 @pytest.fixture
 def modules(monkeypatch):
     monkeypatch.setenv("SECRET_KEY", "test")
@@ -172,8 +164,6 @@ def test_transaction_create_enqueues_alert_job_visible_in_jobs_endpoint(monkeypa
     monkeypatch.setattr(transactions_module, "ImportRepo", lambda _db: object())
     monkeypatch.setattr(transactions_module, "PlanRepo", lambda _db: object())
     monkeypatch.setattr(transactions_module, "UsageService", lambda _repo: object())
-    monkeypatch.setattr(transactions_module, "NotificationRepo", lambda _db: object())
-    monkeypatch.setattr(transactions_module, "NotificationService", _FakeNotificationService)
 
     async def _noop_cache_delete(_prefix):
         return None

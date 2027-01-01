@@ -41,9 +41,9 @@ test("viewer bearer session cannot create transactions (403)", async ({ page, au
 
   const invitePage = await page.context().newPage();
   await invitePage.goto(`/auth/register?invite_token=${inviteJson.invite_token}`);
-  await expect(invitePage.getByRole("heading", { name: "Join your organization" })).toBeVisible();
-  await invitePage.getByPlaceholder("Password (min 8 chars)").fill(invitePassword);
-  await invitePage.getByRole("button", { name: /Accept invite/i }).click();
+  await expect(invitePage.getByRole("heading", { name: "Join your team" })).toBeVisible();
+  await invitePage.getByPlaceholder("At least 8 characters").fill(invitePassword);
+  await invitePage.getByRole("button", { name: "Accept invitation" }).click();
   await invitePage.waitForURL(/\/auth\/login/);
   await invitePage.close();
 

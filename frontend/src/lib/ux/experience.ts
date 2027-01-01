@@ -1,4 +1,4 @@
-import type { ExperienceTier, OrgRole } from "@/store/appStore";
+import { useAppStore, type ExperienceTier } from "@/store/appStore";
 
 const tierWeight: Record<ExperienceTier, number> = {
   simple: 0,
@@ -10,16 +10,12 @@ export function isTierAtLeast(current: ExperienceTier, target: ExperienceTier) {
   return tierWeight[current] >= tierWeight[target];
 }
 
-export function canAccessAdvancedNav(role: OrgRole | undefined, tier: ExperienceTier) {
-  return tier === "advanced" || role === "OWNER" || role === "EDITOR";
+/** Jobs, health checks and recovery tools: for whoever runs the system, not for daily work. */
+export function canSeeSystem(tier: ExperienceTier) {
+  return isTierAtLeast(tier, "advanced");
 }
 
-export function defaultTierForRole(role: OrgRole | undefined): ExperienceTier {
-  if (role === "OWNER") return "standard";
-  return "simple";
+/** The same question for a component. */
+export function useCanSeeSystem() {
+  return canSeeSystem(useAppStore((s) => s.experienceTier));
 }
-
-export function isSimpleTier(tier: ExperienceTier) {
-  return tier === "simple";
-}
-

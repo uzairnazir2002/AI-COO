@@ -1,12 +1,12 @@
 import { expect, test } from "./fixtures/auth";
 
 const routes = [
-  { path: "/app/workforce/employees", errorTitle: /Employees failed to load/i, emptyHint: /No employees/i },
-  { path: "/app/workforce/attendance", errorTitle: /Attendance failed to load/i, emptyHint: /No attendance records/i },
-  { path: "/app/workforce/leave", errorTitle: /Leave failed to load/i, emptyHint: /No pending leave requests|No calendar data|No leave history/i },
-  { path: "/app/workforce/payroll", errorTitle: /Payroll failed to load/i, emptyHint: /No payroll periods|Select a payroll period/i },
-  { path: "/app/workforce/communications", errorTitle: /Communications failed to load/i, emptyHint: /No announcements/i },
-  { path: "/app/workforce/hr", errorTitle: /HR admin failed to load|HR failed to load/i, emptyHint: /No policies|No checklist items|No documents/i },
+  { path: "/app/workforce/employees", errorTitle: /Employees could not be loaded/i, emptyHint: /No employees/i },
+  { path: "/app/workforce/attendance", errorTitle: /Attendance could not be loaded/i, emptyHint: /Nothing for this day/i },
+  { path: "/app/workforce/leave", errorTitle: /Leave could not be loaded/i, emptyHint: /Nothing to approve|Nothing for this month/i },
+  { path: "/app/workforce/payroll", errorTitle: /Payroll could not be loaded/i, emptyHint: /Choose a period/i },
+  { path: "/app/workforce/communications", errorTitle: /Announcements could not be loaded/i, emptyHint: /No announcements/i },
+  { path: "/app/workforce/hr", errorTitle: /This page could not be loaded/i, emptyHint: /No rules|Nothing on the list|No documents/i },
 ];
 
 test.describe("workforce state matrix", () => {
@@ -27,7 +27,7 @@ test.describe("workforce state matrix", () => {
     for (const routeCase of routes) {
       await page.goto(routeCase.path);
       await expect(page.getByRole("heading", { name: routeCase.errorTitle })).toBeVisible();
-      await expect(page.getByRole("button", { name: /retry/i })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
     }
   });
 
@@ -50,11 +50,11 @@ test.describe("workforce state matrix", () => {
     });
 
     const mutateRoutes: Array<{ path: string; marker: RegExp }> = [
-      { path: "/app/workforce/attendance", marker: /read-only access/i },
-      { path: "/app/workforce/leave", marker: /read-only access/i },
-      { path: "/app/workforce/payroll", marker: /read-only access/i },
-      { path: "/app/workforce/communications", marker: /read-only access/i },
-      { path: "/app/workforce/hr", marker: /read-only access/i },
+      { path: "/app/workforce/attendance", marker: /only an owner or editor can/i },
+      { path: "/app/workforce/leave", marker: /only an owner or editor can/i },
+      { path: "/app/workforce/payroll", marker: /only an owner or editor can/i },
+      { path: "/app/workforce/communications", marker: /Only an owner or editor can/i },
+      { path: "/app/workforce/hr", marker: /only an owner or editor can/i },
     ];
     for (const routeCase of mutateRoutes) {
       await page.goto(routeCase.path);

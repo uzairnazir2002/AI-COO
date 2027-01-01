@@ -37,7 +37,7 @@ test.describe("workforce responsive gate", () => {
       await expect(page.getByRole("heading", { name: "Attendance", exact: true })).toBeVisible();
 
       await page.goto("/app/workforce/communications");
-      await expect(page.getByRole("heading", { name: "Communications", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Announcements", exact: true })).toBeVisible();
     });
   }
 });

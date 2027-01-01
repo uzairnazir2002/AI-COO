@@ -16,7 +16,7 @@ export function BulkSelectionBar({
     <BulkActionBar
       testId="transactions-bulk-action-bar"
       visible={selectedCount > 0}
-      summary={`${selectedCount} row(s) selected`}
+      summary={`${selectedCount} chosen`}
       actions={
         <>
           <Button variant="outline" size="sm" disabled={deleting} onClick={() => void onDelete()}>

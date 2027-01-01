@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Popover } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type SavedViewOption = {
@@ -33,38 +34,65 @@ export function SavedViewSelector({
 
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="saved-view-selector">
-      <Select value={selectedId || "__none__"} onValueChange={(value) => onSelect(value === "__none__" ? "" : value)}>
-        <SelectTrigger className="h-8 w-[170px]">
-          <SelectValue placeholder="Saved views" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="__none__">No saved view</SelectItem>
-          {views.map((view) => (
-            <SelectItem key={view.id} value={view.id}>
-              {view.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Input
-        className="h-8 w-[180px]"
-        placeholder="View name"
-        value={draftName}
-        onChange={(event) => setDraftName(event.target.value)}
-      />
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={draftName.trim().length === 0}
-        onClick={() => onSave(draftName.trim(), selectedId || undefined)}
-      >
-        {selectedId ? "Update view" : "Save view"}
-      </Button>
-      {selectedId ? (
-        <Button size="sm" variant="ghost" onClick={() => onDelete(selectedId)}>
-          Delete view
-        </Button>
+      {views.length > 0 ? (
+        <Select value={selectedId || "__none__"} onValueChange={(value) => onSelect(value === "__none__" ? "" : value)}>
+          <SelectTrigger aria-label="Saved filters" className="h-9 w-44">
+            <SelectValue placeholder="Saved filters" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__none__">Saved filters</SelectItem>
+            {views.map((view) => (
+              <SelectItem key={view.id} value={view.id}>
+                {view.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       ) : null}
+      <Popover
+        align="left"
+        panelClassName="p-4"
+        trigger={(props) => (
+          <Button {...props} size="sm" variant="ghost">
+            {selectedId ? "Change saved filter" : "Save this filter"}
+          </Button>
+        )}
+      >
+        {(close) => (
+          <div className="space-y-3">
+            <Input
+              aria-label="Name of the saved filter"
+              placeholder="Name, for example Rent"
+              value={draftName}
+              onChange={(event) => setDraftName(event.target.value)}
+            />
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                disabled={draftName.trim().length === 0}
+                onClick={() => {
+                  onSave(draftName.trim(), selectedId || undefined);
+                  close();
+                }}
+              >
+                Save
+              </Button>
+              {selectedId ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    onDelete(selectedId);
+                    close();
+                  }}
+                >
+                  Delete
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        )}
+      </Popover>
     </div>
   );
 }

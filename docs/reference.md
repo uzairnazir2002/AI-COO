@@ -366,7 +366,7 @@ Durable notifications support read and read-all actions. SSE emits summary/count
 
 ## AI summaries and chat
 
-AI_PROVIDER selects stub/openai/ollama_server (ollama alias). Stub needs no external AI. OpenAI HTTPX adapter uses configured key/base/model, default model string `gpt-4o-mini`. Ollama mode expects a custom gateway receiving prompt/optional model and x-api-key, returning aiText/response/text/output. A standard Ollama endpoint is not automatically this contract.
+AI_PROVIDER lists gemini/groq/openai/local in order of preference (see [the AI assistant](operations/ai_live_mode.md)), or is stub, or ollama_server (ollama alias, dashboard summary only). Stub needs no external AI. OpenAI HTTPX adapter uses configured key/base/model, default model string `gpt-4o-mini`. Ollama mode expects a custom gateway receiving prompt/optional model and x-api-key, returning aiText/response/text/output. A standard Ollama endpoint is not automatically this contract.
 
 Summary structure: headline/highlights/risks/actions/confidence. Grounding checks KPI/alert/workforce numbers, metric/time and causal claims; workforce terminology and recursively collected report values are included in the allowed context. Disallowed examples include EBITDA/ARR/churn/YoY/unsupported because or due-to. Numeric tolerance=max(0.5,1% supplied). Provider/parse/grounding failures produce deterministic fallback metadata; Ollama can repair/normalize malformed output.
 
@@ -439,7 +439,7 @@ Cookie clients preserve cookie jar/send CSRF cookie value in matching header for
 | /auth/register | Registration/invite acceptance |
 | /auth/confirm | Confirmation/resend |
 | /app | Protected entry |
-| /app/dashboard | KPI/chart/variance/benchmark/alerts/summary |
+| /app/dashboard | "Today": cash, how long it lasts, what needs attention, money in and out, ask box, short summary |
 | /app/transactions | CRUD/filter/table/CSV/profiles/history |
 | /app/budgets | Budget versions/variance |
 | /app/inventory | Items/stock/PO/risk |
@@ -464,7 +464,7 @@ Cookie clients preserve cookie jar/send CSRF cookie value in matching header for
 
 Compatibility routes /login,/register,/confirm through (auth), plus /dashboard,/transactions,/forecast,/reports,/settings,/activity,/budgets,/onboarding. Parenthesized group names do not appear in URLs.
 
-Primary navigation is Home, Money, Workforce, Forecast, Reports and AI COO; secondary navigation is Alerts, Operations and Settings. Admin Console visibility also depends on role and the simple/standard/advanced experience tier. A mobile drawer and collapsible desktop navigation share organization selection and preferences. Providers compose query/theme/global feedback/toasts; protected guard/layout bootstraps session. Shell adds navigation/org-location selectors/date range/breadcrumbs/command palette/notification/logout. CSS light/dark tokens, IBM Plex Sans/Space Grotesk and custom Recharts wrappers define UI.
+The menu is Today, Ask AI, Alerts; Finance: Money, Budgets, Forecast, Reports; Business: Team, Stock, Settings. "System" and the admin console show only when the user chooses "Advanced" in the profile menu, and the admin console also depends on role. Phones have a bottom bar with Today, Money, Ask AI, Alerts and Menu. Providers compose query/theme/global feedback/toasts; protected guard/layout bootstraps session. The header holds the business and location selectors, dates (only on pages that use them), search, quick add, notifications and the profile menu. CSS light/dark tokens, IBM Plex Sans/Space Grotesk and custom Recharts wrappers define UI.
 
 API client manages transport/request IDs/refresh/errors/auth expiry/network feedback. Feature hooks mutate/invalidate/optimistically update queries; query keys/prefetch manage server state; Zustand selections; Zod/TypeScript contracts. Transactions virtualize/paginate. Feature workspaces now split containers, panels, hooks and service adapters across transactions, budgets, forecast, inventory, onboarding, organization, reports, assistant, alerts and Workforce. Settings is divided into financial/security/integration/billing/compliance/team/danger/Workforce panels, although its orchestration remains substantial. Shared layout/data-surface/state primitives provide responsive tables/cards, loading, empty, error/retry and permission states; dialogs constrain height and scroll.
 
@@ -2210,6 +2210,16 @@ Code defaults come from Settings; exported variables and the example template ca
 | `AUTH_CONFIRMATION_CODE_TTL_MINUTES` | `int` | `15` | `auth_confirmation_code_ttl_minutes` |
 | `AUTH_CONFIRMATION_MAX_ATTEMPTS` | `int` | `5` | `auth_confirmation_max_attempts` |
 | `AI_PROVIDER` | `str` | `'stub'` | `ai_provider` |
+| `AI_GEMINI_API_KEY` | `str` | `''` | `ai_gemini_api_key` |
+| `AI_GEMINI_MODEL` | `str` | `'gemini-3.5-flash-lite'` | `ai_gemini_model` |
+| `AI_GEMINI_PAID` | `bool` | `False` | `ai_gemini_paid` |
+| `AI_GROQ_API_KEY` | `str` | `''` | `ai_groq_api_key` |
+| `AI_GROQ_MODEL` | `str` | `'openai/gpt-oss-120b'` | `ai_groq_model` |
+| `AI_LOCAL_BASE_URL` | `str` | `'http://localhost:11434/v1'` | `ai_local_base_url` |
+| `AI_LOCAL_MODEL` | `str` | `'qwen3.5:4b'` | `ai_local_model` |
+| `AI_COUNTRY_HEADER` | `str` | `''` | `ai_country_header` |
+| `AI_DAILY_QUESTIONS_PER_USER` | `int` | `20` | `ai_daily_questions_per_user` |
+| `AI_DAILY_QUESTIONS_TOTAL` | `int` | `150` | `ai_daily_questions_total` |
 | `AI_OPENAI_API_KEY` | `str` | `''` | `ai_openai_api_key` |
 | `AI_OPENAI_MODEL` | `str` | `'gpt-4o-mini'` | `ai_openai_model` |
 | `AI_OPENAI_BASE_URL` | `str` | `'https://api.openai.com/v1'` | `ai_openai_base_url` |

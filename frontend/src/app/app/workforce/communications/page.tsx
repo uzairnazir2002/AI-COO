@@ -33,14 +33,16 @@ import {
   useWorkforceTitles,
 } from "@/features/workforce/hooks";
 import { canEdit } from "@/lib/auth/rbac";
+import { plainWords } from "@/lib/ux/labels";
+import { formatDate } from "@/lib/utils/format";
 import { useAppStore } from "@/store/appStore";
 
 const AUDIENCE_OPTIONS = [
-  { value: "ORG_ALL", label: "Entire organization" },
+  { value: "ORG_ALL", label: "Everybody" },
   { value: "DEPARTMENT", label: "Departments" },
   { value: "LOCATION", label: "Locations" },
   { value: "TITLE", label: "Job titles" },
-  { value: "MANAGER_TEAM", label: "Manager teams (direct reports)" },
+  { value: "MANAGER_TEAM", label: "The team of a manager" },
 ] as const;
 
 function toggleId(id: string, cur: string[]): string[] {
@@ -209,10 +211,9 @@ export default function WorkforceCommunicationsPage() {
   if (!orgId) {
     return (
       <EmptyState
-        eyebrow="Communications"
-        title="Select an organization to view announcements."
-        description="Announcements are org-scoped. Choose an organization from the header."
-        actions={[{ label: "Back to workforce", href: "/app/workforce" }]}
+        title="Add your business first"
+        description="Then you can tell your team something here."
+        actions={[{ label: "Back to Team", href: "/app/workforce" }]}
       />
     );
   }
@@ -220,7 +221,7 @@ export default function WorkforceCommunicationsPage() {
   if (list.error) {
     return (
       <ErrorState
-        title="Communications failed to load"
+        title="Announcements could not be loaded"
         description={list.error instanceof Error ? list.error.message : String(list.error)}
         onRetry={() => void list.refetch()}
       />
@@ -230,14 +231,13 @@ export default function WorkforceCommunicationsPage() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        eyebrow="Workforce"
-        title="Communications"
-        description="Targeted audiences, optional email via the outbox, scheduled publishing (Celery), reusable templates, attachment links, and delivery logs for editors."
+        title="Announcements"
+        description="Tell everybody, or some people, and see who has read it."
         actions={
           canMutate ? (
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="sm" asChild>
-                <Link href="/app/workforce/communications/templates">Template library</Link>
+                <Link href="/app/workforce/communications/templates">Templates</Link>
               </Button>
               <Button
                 onClick={() => {
@@ -249,7 +249,7 @@ export default function WorkforceCommunicationsPage() {
               </Button>
             </div>
           ) : (
-            <PermissionState message="Read-only access. Owners and editors can publish announcements." />
+            <PermissionState message="Only an owner or editor can write one." />
           )
         }
       />
@@ -264,12 +264,11 @@ export default function WorkforceCommunicationsPage() {
       ) : null}
 
       {list.isLoading ? (
-        <Skeleton className="h-64 w-full rounded-[28px]" />
+        <Skeleton className="h-64 w-full rounded-xl" />
       ) : (list.data ?? []).length === 0 ? (
         <EmptyState
-          eyebrow="Announcements"
           title="No announcements yet"
-          description={canMutate ? "Create a draft and publish when ready." : "Your organization has not published any announcements you can see."}
+          description={canMutate ? "Write one and publish it when it is ready." : "Nothing has been announced to you yet."}
         />
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
@@ -281,22 +280,22 @@ export default function WorkforceCommunicationsPage() {
                   <div className="flex flex-wrap gap-1">
                     {a.pinned ? <Badge variant="secondary">Pinned</Badge> : null}
                     <Badge variant={a.status === "PUBLISHED" ? "success" : a.status === "DRAFT" ? "outline" : "warning"}>
-                      {a.status}
+                      {plainWords(a.status)}
                     </Badge>
-                    {a.priority === "HIGH" ? <Badge variant="destructive">High</Badge> : null}
-                    {a.audience_kind && a.audience_kind !== "ORG_ALL" ? <Badge variant="outline">Targeted</Badge> : null}
-                    {a.send_email_on_publish ? <Badge variant="outline">Email</Badge> : null}
+                    {a.priority === "HIGH" ? <Badge variant="destructive">Important</Badge> : null}
+                    {a.audience_kind && a.audience_kind !== "ORG_ALL" ? <Badge variant="outline">Some people</Badge> : null}
+                    {a.send_email_on_publish ? <Badge variant="outline">Also by email</Badge> : null}
                   </div>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {a.published_at ? `Published ${a.published_at.slice(0, 10)}` : "Draft"}
-                  {a.scheduled_publish_at ? ` · Scheduled ${a.scheduled_publish_at.slice(0, 16).replace("T", " ")}` : ""}
-                  {a.expires_at ? ` · Expires ${a.expires_at}` : ""}
+                  {a.published_at ? `Published on ${formatDate(a.published_at)}` : "Draft"}
+                  {a.scheduled_publish_at ? `. Goes out on ${new Date(a.scheduled_publish_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}` : ""}
+                  {a.expires_at ? `. Until ${formatDate(a.expires_at)}` : ""}
                 </p>
               </CardHeader>
               <CardContent className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                 <Button variant="outline" size="sm" onClick={() => setReadId(a.id)}>
-                  {a.status === "DRAFT" && canMutate ? "Open / edit" : "Open"}
+                  {a.status === "DRAFT" && canMutate ? "Open and change" : "Open"}
                 </Button>
                 {canMutate && a.status === "DRAFT" ? (
                   <div className="flex flex-wrap gap-2">
@@ -308,7 +307,7 @@ export default function WorkforceCommunicationsPage() {
                           await publish.mutateAsync(a.id);
                           toast({ title: "Published", variant: "success" });
                         } catch (err) {
-                          toast({ title: err instanceof Error ? err.message : "Publish failed", variant: "danger" });
+                          toast({ title: err instanceof Error ? err.message : "It could not be published", variant: "danger" });
                         }
                       }}
                     >
@@ -323,7 +322,7 @@ export default function WorkforceCommunicationsPage() {
                           await archive.mutateAsync(a.id);
                           toast({ title: "Archived", variant: "success" });
                         } catch (err) {
-                          toast({ title: err instanceof Error ? err.message : "Archive failed", variant: "danger" });
+                          toast({ title: err instanceof Error ? err.message : "It could not be archived", variant: "danger" });
                         }
                       }}
                     >
@@ -341,7 +340,7 @@ export default function WorkforceCommunicationsPage() {
                         await archive.mutateAsync(a.id);
                         toast({ title: "Archived", variant: "success" });
                       } catch (err) {
-                        toast({ title: err instanceof Error ? err.message : "Archive failed", variant: "danger" });
+                        toast({ title: err instanceof Error ? err.message : "It could not be archived", variant: "danger" });
                       }
                     }}
                   >
@@ -375,14 +374,14 @@ export default function WorkforceCommunicationsPage() {
                   parsedExtra = parseAttachmentsJson(attachmentsRaw) ?? [];
                 }
               } catch (err) {
-                toast({ title: err instanceof Error ? err.message : "Invalid attachments", variant: "danger" });
+                toast({ title: err instanceof Error ? err.message : "The files are not right", variant: "danger" });
                 return;
               }
               const merged = [...uploadedAttachments, ...parsedExtra];
               const attachments = merged.length ? merged : undefined;
               const ids = audienceIdsForKind(audienceKind, selDept, selLoc, selTitle, selManagers);
               if (audienceKind !== "ORG_ALL" && (!ids || ids.length === 0)) {
-                toast({ title: "Select at least one target for this audience type.", variant: "danger" });
+                toast({ title: "Choose who should get it.", variant: "danger" });
                 return;
               }
               try {
@@ -419,20 +418,20 @@ export default function WorkforceCommunicationsPage() {
                 setComposeOpen(false);
                 toast({ title: "Draft saved", variant: "success" });
               } catch (err) {
-                toast({ title: err instanceof Error ? err.message : "Create failed", variant: "danger" });
+                toast({ title: err instanceof Error ? err.message : "It could not be saved", variant: "danger" });
               }
             }}
           >
             <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" required />
             <textarea
-              className="min-h-[120px] w-full rounded-xl border border-input bg-card/80 px-3 py-2 text-sm"
+              className="min-h-[120px] w-full rounded-xl border border-input bg-card px-3 py-2 text-sm"
               value={body}
               onChange={(e) => setBody(e.target.value)}
               placeholder="Message"
               required
             />
             <div className="grid gap-2">
-              <span className="text-sm font-medium">Audience</span>
+              <span className="text-sm font-medium">Who gets it?</span>
               <Select value={audienceKind} onValueChange={setAudienceKind}>
                 <SelectTrigger>
                   <SelectValue />
@@ -490,7 +489,7 @@ export default function WorkforceCommunicationsPage() {
             ) : null}
             {audienceKind === "MANAGER_TEAM" ? (
               <div className="max-h-36 space-y-1 overflow-y-auto rounded-xl border border-border/60 p-2 text-sm">
-                <p className="mb-1 text-xs text-muted-foreground">Select managers; their direct reports receive the announcement.</p>
+                <p className="mb-1 text-xs text-muted-foreground">Choose managers. The people who report to them get it.</p>
                 {(employees.data ?? []).map((emp) => (
                   <label key={emp.id} className="flex cursor-pointer items-center gap-2">
                     <input
@@ -504,7 +503,7 @@ export default function WorkforceCommunicationsPage() {
               </div>
             ) : null}
             <div className="grid gap-2">
-              <span className="text-sm font-medium">Priority</span>
+              <span className="text-sm font-medium">How important is it?</span>
               <Select value={priority} onValueChange={setPriority}>
                 <SelectTrigger>
                   <SelectValue />
@@ -512,39 +511,34 @@ export default function WorkforceCommunicationsPage() {
                 <SelectContent>
                   <SelectItem value="LOW">Low</SelectItem>
                   <SelectItem value="NORMAL">Normal</SelectItem>
-                  <SelectItem value="HIGH">High</SelectItem>
+                  <SelectItem value="HIGH">Important</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} />
-              Pin to top
+              Keep at the top
             </label>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={ackRequired} onChange={(e) => setAckRequired(e.target.checked)} />
-              Require acknowledgement
+              Ask everybody to confirm they read it
             </label>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={sendEmail} onChange={(e) => setSendEmail(e.target.checked)} />
-              Send email on publish (outbox)
+              Also send it by email
             </label>
             <div className="grid gap-2">
-              <span className="text-sm font-medium">Schedule publish (optional)</span>
-              <p className="text-xs text-muted-foreground">
-                Uses your browser&apos;s local timezone; the server stores an instant in UTC. Celery publishes due drafts
-                every minute.
-              </p>
+              <span className="text-sm font-medium">Publish later (optional)</span>
               <Input type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} />
             </div>
             <div className="grid gap-2">
-              <span className="text-sm font-medium">Expiry (optional)</span>
+              <span className="text-sm font-medium">Show until (optional)</span>
               <Input type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
             </div>
             <div className="grid gap-2">
-              <span className="text-sm font-medium">Attachments</span>
+              <span className="text-sm font-medium">Files</span>
               <p className="text-xs text-muted-foreground">
-                Upload PDF, PNG, JPEG, or plain text (max 10 MB). Files are stored in MinIO; links are time-limited signed
-                URLs (about 7 days)—open or paste into JSON for longer-lived public links.
+                PDF, picture or plain text, up to 10 MB. The link to the file works for about 7 days.
               </p>
               <input
                 type="file"
@@ -559,7 +553,7 @@ export default function WorkforceCommunicationsPage() {
                     setUploadedAttachments((prev) => [...prev, { name: up.name, url: up.url }]);
                     toast({ title: "Uploaded", variant: "success" });
                   } catch (err) {
-                    toast({ title: err instanceof Error ? err.message : "Upload failed", variant: "danger" });
+                    toast({ title: err instanceof Error ? err.message : "The file could not be added", variant: "danger" });
                   }
                 }}
               />
@@ -577,13 +571,16 @@ export default function WorkforceCommunicationsPage() {
                   ))}
                 </ul>
               ) : null}
-              <span className="text-xs font-medium text-muted-foreground">Or paste JSON (optional)</span>
-              <textarea
-                className="min-h-[72px] w-full rounded-xl border border-input bg-card/80 px-3 py-2 font-mono text-xs"
-                value={attachmentsRaw}
-                onChange={(e) => setAttachmentsRaw(e.target.value)}
-                placeholder='[{"name":"Handbook","url":"https://..."}]'
-              />
+              <details className="text-xs">
+                <summary className="cursor-pointer text-muted-foreground">For experts: links as JSON</summary>
+                <textarea
+                  aria-label="Links as JSON"
+                  className="mt-2 min-h-[72px] w-full rounded-xl border border-input bg-card px-3 py-2 font-mono text-xs"
+                  value={attachmentsRaw}
+                  onChange={(e) => setAttachmentsRaw(e.target.value)}
+                  placeholder='[{"name":"Handbook","url":"https://..."}]'
+                />
+              </details>
             </div>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => setComposeOpen(false)}>
@@ -600,7 +597,7 @@ export default function WorkforceCommunicationsPage() {
       <Dialog open={Boolean(readId)} onOpenChange={(o) => !o && setReadId(null)}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           {detail.isLoading ? (
-            <Skeleton className="h-40 w-full rounded-[22px]" />
+            <Skeleton className="h-40 w-full rounded-xl" />
           ) : detail.data ? (
             <>
               <DialogHeader>
@@ -609,12 +606,12 @@ export default function WorkforceCommunicationsPage() {
               <div className="space-y-3 text-sm">
                 <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
                   <span>{audienceSummary}</span>
-                  {detail.data.send_email_on_publish ? <span>· Email on publish</span> : null}
+                  {detail.data.send_email_on_publish ? <span>Also by email</span> : null}
                 </div>
                 <p className="whitespace-pre-wrap text-muted-foreground">{detail.data.body}</p>
                 {detail.data.attachments_json?.length ? (
                   <div className="space-y-1">
-                    <p className="text-xs font-medium text-foreground">Attachments</p>
+                    <p className="text-xs font-medium text-foreground">Files</p>
                     <ul className="list-inside list-disc text-xs">
                       {detail.data.attachments_json.map((x) => (
                         <li key={x.url}>
@@ -631,21 +628,20 @@ export default function WorkforceCommunicationsPage() {
                     <p className="text-xs font-medium">Edit draft</p>
                     <Input value={draftTitle} onChange={(e) => setDraftTitle(e.target.value)} />
                     <textarea
-                      className="min-h-[100px] w-full rounded-xl border border-input bg-card/80 px-3 py-2 text-sm"
+                      className="min-h-[100px] w-full rounded-xl border border-input bg-card px-3 py-2 text-sm"
                       value={draftBody}
                       onChange={(e) => setDraftBody(e.target.value)}
                     />
                     <label className="flex items-center gap-2 text-xs">
                       <input type="checkbox" checked={draftSendEmail} onChange={(e) => setDraftSendEmail(e.target.checked)} />
-                      Send email on publish
+                      Also send it by email
                     </label>
                     <div className="grid gap-1">
-                      <span className="text-xs font-medium">Schedule</span>
-                      <p className="text-[11px] text-muted-foreground">Local time → stored as UTC instant.</p>
+                      <span className="text-xs font-medium">Publish later</span>
                       <Input type="datetime-local" value={draftScheduled} onChange={(e) => setDraftScheduled(e.target.value)} />
                     </div>
                     <div className="grid gap-1">
-                      <span className="text-xs font-medium">Audience</span>
+                      <span className="text-xs font-medium">Who gets it?</span>
                       <Select value={draftAudience} onValueChange={setDraftAudience}>
                         <SelectTrigger>
                           <SelectValue />
@@ -721,7 +717,7 @@ export default function WorkforceCommunicationsPage() {
                       onClick={async () => {
                         const ids = audienceIdsForKind(draftAudience, draftSelDept, draftSelLoc, draftSelTitle, draftSelManagers);
                         if (draftAudience !== "ORG_ALL" && (!ids || ids.length === 0)) {
-                          toast({ title: "Select audience targets.", variant: "danger" });
+                          toast({ title: "Choose who should get it.", variant: "danger" });
                           return;
                         }
                         try {
@@ -736,9 +732,9 @@ export default function WorkforceCommunicationsPage() {
                             audience_ids: draftAudience === "ORG_ALL" ? [] : ids ?? [],
                             audience_ids_clear: draftAudience === "ORG_ALL",
                           });
-                          toast({ title: "Draft updated", variant: "success" });
+                          toast({ title: "Saved", variant: "success" });
                         } catch (err) {
-                          toast({ title: err instanceof Error ? err.message : "Update failed", variant: "danger" });
+                          toast({ title: err instanceof Error ? err.message : "It could not be saved", variant: "danger" });
                         }
                       }}
                     >
@@ -748,7 +744,7 @@ export default function WorkforceCommunicationsPage() {
                 ) : null}
                 {detail.data.acknowledgement_required ? (
                   detail.data.my_receipt?.acknowledged_at ? (
-                    <p className="text-xs text-success">Acknowledged</p>
+                    <p className="text-xs text-success">You confirmed that you read this</p>
                   ) : (
                     <Button
                       size="sm"
@@ -756,20 +752,20 @@ export default function WorkforceCommunicationsPage() {
                       onClick={async () => {
                         try {
                           await acknowledge.mutateAsync(detail.data!.id);
-                          toast({ title: "Acknowledged", variant: "success" });
+                          toast({ title: "Thank you", variant: "success" });
                         } catch (err) {
                           toast({ title: err instanceof Error ? err.message : "Failed", variant: "danger" });
                         }
                       }}
                     >
-                      Acknowledge
+                      I have read this
                     </Button>
                   )
                 ) : null}
                 {canMutate && detail.data.status === "PUBLISHED" ? (
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-xs font-medium">Email delivery log</p>
+                      <p className="text-xs font-medium">Emails sent</p>
                       <div className="flex flex-wrap items-center gap-2">
                         <Select value={deliveryStatus} onValueChange={(v) => { setDeliveryStatus(v); setDeliveryPage(1); }}>
                           <SelectTrigger className="h-8 w-full sm:w-[140px] text-xs">
@@ -777,10 +773,10 @@ export default function WorkforceCommunicationsPage() {
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="ALL">All statuses</SelectItem>
-                            <SelectItem value="PENDING">PENDING</SelectItem>
-                            <SelectItem value="RETRYING">RETRYING</SelectItem>
-                            <SelectItem value="SENT">SENT</SelectItem>
-                            <SelectItem value="FAILED">FAILED</SelectItem>
+                            <SelectItem value="PENDING">Waiting</SelectItem>
+                            <SelectItem value="RETRYING">Trying again</SelectItem>
+                            <SelectItem value="SENT">Sent</SelectItem>
+                            <SelectItem value="FAILED">Failed</SelectItem>
                           </SelectContent>
                         </Select>
                         <Button
@@ -807,17 +803,17 @@ export default function WorkforceCommunicationsPage() {
                               ),
                             ];
                             void navigator.clipboard.writeText(lines.join("\n"));
-                            toast({ title: "Copied CSV to clipboard", variant: "success" });
+                            toast({ title: "Copied. Paste it into a spreadsheet.", variant: "success" });
                           }}
                         >
-                          Copy CSV
+                          Copy the list
                         </Button>
                       </div>
                     </div>
                     {deliveries.isLoading ? (
                       <Skeleton className="h-16 w-full" />
                     ) : !deliveries.data?.items.length ? (
-                      <p className="text-xs text-muted-foreground">No rows match this filter (or no email was sent).</p>
+                      <p className="text-xs text-muted-foreground">No emails here.</p>
                     ) : (
                       <>
                         <div className="max-h-52 overflow-auto rounded-xl border border-border/60 text-xs">
@@ -825,9 +821,9 @@ export default function WorkforceCommunicationsPage() {
                             <thead>
                               <tr className="border-b border-border/60 text-left">
                                 <th className="p-2">To</th>
-                                <th className="p-2">Delivery</th>
-                                <th className="p-2">Outbox</th>
-                                <th className="p-2">Att</th>
+                                <th className="p-2">State</th>
+                                <th className="p-2">Queue</th>
+                                <th className="p-2">Tries</th>
                                 <th className="p-2">Sent</th>
                               </tr>
                             </thead>
@@ -835,17 +831,17 @@ export default function WorkforceCommunicationsPage() {
                               {deliveries.data.items.map((d) => (
                                 <tr key={d.id} className="border-b border-border/40 align-top">
                                   <td className="p-2">{d.recipient_email}</td>
-                                  <td className="p-2">{d.status}</td>
+                                  <td className="p-2">{plainWords(d.status)}</td>
                                   <td className="p-2">{d.outbox_status ?? "—"}</td>
                                   <td className="p-2">{d.outbox_attempts ?? "—"}</td>
-                                  <td className="p-2">{d.sent_at ? d.sent_at.slice(0, 19).replace("T", " ") : "—"}</td>
+                                  <td className="p-2">{d.sent_at ? new Date(d.sent_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "—"}</td>
                                 </tr>
                               ))}
                             </tbody>
                           </table>
                         </div>
                         {deliveries.data.items.some((x) => x.error || x.outbox_last_error) ? (
-                          <p className="text-[11px] text-muted-foreground">Use Copy CSV for full error text from outbox or delivery rows.</p>
+                          <p className="text-[11px] text-muted-foreground">The copied list also holds the full reason for each failed email.</p>
                         ) : null}
                         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                           <span>
@@ -881,14 +877,14 @@ export default function WorkforceCommunicationsPage() {
               </div>
             </>
           ) : (
-            <p className="text-sm text-muted-foreground">Could not load announcement.</p>
+            <p className="text-sm text-muted-foreground">The announcement could not be loaded.</p>
           )}
         </DialogContent>
       </Dialog>
 
       <div className="flex justify-start">
         <Button asChild variant="outline" size="sm">
-          <Link href="/app/workforce">Back to workforce</Link>
+          <Link href="/app/workforce">Back to Team</Link>
         </Button>
       </div>
     </div>

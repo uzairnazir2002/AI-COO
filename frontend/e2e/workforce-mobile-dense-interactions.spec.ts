@@ -7,16 +7,16 @@ test.describe("workforce mobile dense interaction coverage", () => {
 
     await page.goto("/app/workforce/attendance");
     await expect(page.getByRole("heading", { name: "Attendance", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Add record" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add", exact: true })).toBeVisible();
 
     const attendanceMainOverflow = await page.locator("main").evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(attendanceMainOverflow).toBeLessThanOrEqual(24);
 
     await page.getByRole("tab", { name: "Shifts" }).click();
-    await expect(page.getByText("Shifts and assignments power lateness detection.")).toBeVisible();
+    await expect(page.getByText(/A shift says when people should start/)).toBeVisible();
     await page.getByRole("button", { name: "New shift" }).click();
     const shiftDialog = page.getByRole("dialog");
-    await expect(page.getByRole("heading", { name: "Create shift" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Add a shift" })).toBeVisible();
     await expect(shiftDialog.getByPlaceholder("e.g. General")).toBeVisible();
     await expect(shiftDialog.locator("input[type='time']").first()).toBeVisible();
     await expect(shiftDialog.locator("input[type='time']").nth(1)).toBeVisible();
@@ -25,7 +25,7 @@ test.describe("workforce mobile dense interaction coverage", () => {
     await page.goto("/app/workforce/payroll");
     await expect(page.getByRole("heading", { name: "Payroll", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "New period" }).click();
-    await expect(page.getByRole("heading", { name: "Create payroll period" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Add a period" })).toBeVisible();
     await expect(page.getByLabel("Start date")).toBeVisible();
     await expect(page.getByLabel("End date")).toBeVisible();
 

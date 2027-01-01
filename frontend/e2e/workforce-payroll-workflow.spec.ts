@@ -30,7 +30,7 @@ test.describe("workforce payroll full workflow", () => {
     await page.goto("/app/workforce/payroll");
     // Periods + employees load in parallel; a 422 on employees can appear shortly after first paint.
     await expect(async () => {
-      await expect(page.getByRole("heading", { name: "Payroll failed to load" })).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "Payroll could not be loaded" })).toHaveCount(0);
       await expect(page.locator("main").getByRole("button", { name: "New period" })).toBeVisible();
     }).toPass({ timeout: 120_000 });
 
@@ -47,7 +47,7 @@ test.describe("workforce payroll full workflow", () => {
     await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 60_000 });
 
     // Mutation sets activePeriodId before periods refetch finishes; toolbar can be empty briefly.
-    const generateBtn = page.getByRole("button", { name: "Generate draft" });
+    const generateBtn = page.getByRole("button", { name: "Work out pay" });
     await expect(async () => {
       await expect(generateBtn).toBeVisible();
       await expect(generateBtn).toBeEnabled();
@@ -108,11 +108,11 @@ test.describe("workforce payroll full workflow", () => {
     );
     await page.locator("main").getByRole("button", { name: "Add" }).click();
     await adjustmentDone;
-    await expect(page.getByText("BONUS").first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("Bonus").first()).toBeVisible({ timeout: 30_000 });
 
     // UI click may trigger a browser download where Playwright's Response body is empty.
     // Validate exported CSV bytes via an authenticated API request.
-    await page.getByRole("button", { name: "Export CSV" }).click();
+    await page.getByRole("button", { name: "Download the list" }).click();
     const csvRes = await e2eAuthenticatedGet(
       page,
       `${apiBase}/workforce/payroll/periods/${encodeURIComponent(periodIdFromGenerate!)}/export`,
@@ -124,9 +124,9 @@ test.describe("workforce payroll full workflow", () => {
     expect(csvText).toContain(employee.id);
 
     await page.getByRole("button", { name: "Approve" }).click({ force: true });
-    await expect(page.getByText(/· APPROVED/)).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText(/\(Approved\)/)).toBeVisible({ timeout: 60_000 });
 
-    await page.getByRole("button", { name: "Download PDF" }).click({ force: true });
+    await page.getByRole("button", { name: "Download payslip" }).click({ force: true });
 
     // Attachment PDF fetch often yields an empty body on the page Response; assert bytes via API request.
     const pdfRes = await e2eAuthenticatedGet(
@@ -147,11 +147,14 @@ test.describe("workforce payroll full workflow", () => {
           r.ok(),
         { timeout: 60_000 },
       );
-      await page.getByRole("button", { name: "Mark paid" }).click({ force: true });
+      await expect(page.getByLabel(/Also add the total to expenses/)).toBeChecked();
+      await page.getByRole("button", { name: "Mark as paid" }).click({ force: true });
       await markPaidDone;
-      await expect(page.getByText(/· PAID/)).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByText(/\(Paid\)/)).toBeVisible({ timeout: 60_000 });
+      await page.goto("/app/transactions");
+      await expect(page.getByText("Payroll", { exact: true }).filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
     } else if (orgRole === "EDITOR") {
-      await expect(page.getByRole("button", { name: "Mark paid" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Mark as paid" })).toHaveCount(0);
       await expect(page.getByText("Only an owner can mark this period as paid.")).toBeVisible();
     }
   });

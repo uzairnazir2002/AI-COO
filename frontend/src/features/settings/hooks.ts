@@ -7,6 +7,7 @@ import { getRefreshToken } from "@/lib/auth/tokens";
 import { apiPaths } from "@/lib/api/endpoints";
 import { billingUrlSchema, deletionRequestListSchema, paymentReconciliationSchema } from "@/lib/api/schemas";
 import { qk } from "@/lib/query/keys";
+import { shiftDaysISO, todayISO } from "@/lib/utils/format";
 import { useAppStore } from "@/store/appStore";
 import type {
   AuthSession,
@@ -101,6 +102,8 @@ export function useUpdateOrgSettings() {
       api<OrgSettings>(apiPaths.settings(requireEditor(orgId, role, "Viewer role cannot update organization settings.")), {
         method: "PUT",
         body: JSON.stringify({
+          currency: payload.currency,
+          timezone: payload.timezone,
           starting_cash: payload.starting_cash,
           runway_alert_threshold_days: payload.runway_alert_threshold_days,
           vendor_concentration_threshold_pct: payload.vendor_concentration_threshold_pct,
@@ -113,7 +116,12 @@ export function useUpdateOrgSettings() {
         }),
         headers: payload.reauthToken ? { "X-Reauth-Token": payload.reauthToken } : undefined,
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.settings(orgId || "") }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: qk.settings(orgId || "") });
+      // Currency and time zone come with the session; the other settings change these numbers.
+      await qc.invalidateQueries({ queryKey: qk.me });
+      for (const key of ["summary", "runway", "forecast", "alerts"]) await qc.invalidateQueries({ queryKey: [key] });
+    },
   });
 }
 
@@ -232,11 +240,8 @@ type ReconciliationRange = {
 
 export function usePaymentReconciliation(range?: ReconciliationRange) {
   const orgId = useAppStore((s) => s.selectedOrgId);
-  const today = new Date();
-  const defaultTo = today.toISOString().slice(0, 10);
-  const defaultFrom = new Date(today.getTime() - 29 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const dateFrom = range?.dateFrom || defaultFrom;
-  const dateTo = range?.dateTo || defaultTo;
+  const dateTo = range?.dateTo || todayISO();
+  const dateFrom = range?.dateFrom || shiftDaysISO(dateTo, -29);
   return useQuery({
     queryKey: qk.paymentReconciliation(orgId || "", "STRIPE", dateFrom, dateTo),
     queryFn: () =>

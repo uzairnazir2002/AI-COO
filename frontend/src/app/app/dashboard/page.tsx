@@ -5,13 +5,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { DashboardPageClient } from "@/features/dashboard/dashboard-page-client";
 import { resolveServerOrgId } from "@/lib/api/server";
 import { createServerQueryClient, prefetchDashboard } from "@/lib/query/prefetch";
-import { startOfMonthISO, todayISO } from "@/lib/utils/format";
+import { defaultDateRange } from "@/lib/utils/date-range";
 
 export default async function DashboardPage() {
   const queryClient = createServerQueryClient();
   const orgId = await resolveServerOrgId();
-  const from = startOfMonthISO();
-  const to = todayISO();
+  const { from, to } = defaultDateRange();
 
   if (orgId) {
     await prefetchDashboard(queryClient, orgId, from, to);

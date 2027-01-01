@@ -93,6 +93,11 @@ jobs:
       - name: Migration safety gate (upgrade/downgrade/re-upgrade)
         run: |
           python scripts/migration_safety_check.py
+      - name: Key numbers on a real database
+        env:
+          TEST_DATABASE_URL: postgresql+asyncpg://ai_coo:ai_coo@localhost:5432/ai_coo
+        run: |
+          pytest -q app/tests/test_business_numbers.py app/tests/test_job_tracking.py
 
   backend:
     runs-on: ubuntu-latest

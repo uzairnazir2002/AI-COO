@@ -16,7 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { apiFetchRaw } from "@/lib/api/client";
 import { apiPaths } from "@/lib/api/endpoints";
 import { canEdit, isOwner } from "@/lib/auth/rbac";
-import { formatMoney, todayISO } from "@/lib/utils/format";
+import { formatDate, formatMoney, todayISO } from "@/lib/utils/format";
 import {
   useApproveWorkforcePayrollPeriod,
   useCreateWorkforcePayrollAdjustment,
@@ -30,6 +30,7 @@ import {
   useWorkforcePayslipPreview,
 } from "@/features/workforce/hooks";
 import type { WorkforcePayrollAdjustment, WorkforcePayrollEntry } from "@/types/domain";
+import { plainWords } from "@/lib/ux/labels";
 import { useAppStore } from "@/store/appStore";
 
 export default function WorkforcePayrollPage() {
@@ -50,6 +51,7 @@ export default function WorkforcePayrollPage() {
   const generate = useGenerateWorkforcePayrollDraft();
   const approve = useApproveWorkforcePayrollPeriod();
   const markPaid = useMarkPaidWorkforcePayrollPeriod();
+  const [recordExpense, setRecordExpense] = useState(true);
 
   const employeeIndex = useMemo(
     () => new Map((employees.data ?? []).map((e) => [e.id, `${e.first_name} ${e.last_name}`])),
@@ -59,10 +61,9 @@ export default function WorkforcePayrollPage() {
   if (!orgId) {
     return (
       <EmptyState
-        eyebrow="Payroll"
-        title="Select an organization to manage payroll."
-        description="Payroll is org-scoped. Choose an organization from the header to continue."
-        actions={[{ label: "Back to workforce", href: "/app/workforce" }]}
+        title="Add your business first"
+        description="Then you can work out pay here."
+        actions={[{ label: "Back to Team", href: "/app/workforce" }]}
       />
     );
   }
@@ -74,7 +75,7 @@ export default function WorkforcePayrollPage() {
   if (topError) {
     return (
       <ErrorState
-        title="Payroll failed to load"
+        title="Payroll could not be loaded"
         description={topError}
         onRetry={() => {
           void periods.refetch();
@@ -90,10 +91,9 @@ export default function WorkforcePayrollPage() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        eyebrow="Workforce"
         title="Payroll"
-        description="Create payroll periods, generate drafts from attendance, apply adjustments, and approve. Owners mark periods as paid once funds are disbursed."
-        actions={!canMutate ? <PermissionState message="Read-only access. Owners and editors can manage payroll." /> : undefined}
+        description="The app works out the pay from the hours worked. You check it, approve it and pay it from your bank."
+        actions={!canMutate ? <PermissionState message="You can look, but only an owner or editor can change this." /> : undefined}
       />
 
       <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
@@ -102,11 +102,11 @@ export default function WorkforcePayrollPage() {
           <div className="flex flex-wrap gap-2">
             <div className="w-full sm:w-[280px]">
               <Select value={activePeriodId} onValueChange={setActivePeriodId}>
-                <SelectTrigger><SelectValue placeholder="Select a period" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="Choose a period" /></SelectTrigger>
                 <SelectContent>
                   {(periods.data ?? []).map((p) => (
                     <SelectItem key={p.id} value={p.id}>
-                      {p.start_date} → {p.end_date} · {p.status}
+                      {formatDate(p.start_date)} to {formatDate(p.end_date)} ({plainWords(p.status)})
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -136,13 +136,13 @@ export default function WorkforcePayrollPage() {
                       await generate.mutateAsync({ payroll_period_id: selectedPeriod.id, overtime_multiplier: "1.5" });
                     } catch (err) {
                       toast({
-                        title: err instanceof Error ? err.message : "Generate draft failed",
+                        title: err instanceof Error ? err.message : "The pay could not be worked out",
                         variant: "danger",
                       });
                     }
                   }}
                 >
-                  Generate draft
+                  Work out pay
                 </Button>
                 <Button
                   variant="outline"
@@ -152,7 +152,7 @@ export default function WorkforcePayrollPage() {
                       await approve.mutateAsync(selectedPeriod.id);
                     } catch (err) {
                       toast({
-                        title: err instanceof Error ? err.message : "Approve failed",
+                        title: err instanceof Error ? err.message : "It could not be approved",
                         variant: "danger",
                       });
                     }
@@ -160,22 +160,43 @@ export default function WorkforcePayrollPage() {
                 >
                   Approve
                 </Button>
+                {canMarkPaid && selectedPeriod.status === "APPROVED" ? (
+                  <label className="flex w-full items-start gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={recordExpense}
+                      onChange={(event) => setRecordExpense(event.target.checked)}
+                    />
+                    <span>
+                      Also add the total to expenses
+                      <span className="block text-xs text-muted-foreground">
+                        Turn this off if your bank connection or an import already brings in this payment.
+                      </span>
+                    </span>
+                  </label>
+                ) : null}
                 {canMarkPaid ? (
                   <Button
                     variant="outline"
                     disabled={markPaid.isPending || selectedPeriod.status !== "APPROVED"}
                     onClick={async () => {
                       try {
-                        await markPaid.mutateAsync(selectedPeriod.id);
+                        const paid = await markPaid.mutateAsync({ periodId: selectedPeriod.id, recordExpense });
+                        toast({
+                          title: paid.expense_transaction_id
+                            ? "Payroll paid and added to expenses"
+                            : "Payroll paid. Nothing was added to expenses",
+                        });
                       } catch (err) {
                         toast({
-                          title: err instanceof Error ? err.message : "Mark paid failed",
+                          title: err instanceof Error ? err.message : "It could not be marked as paid",
                           variant: "danger",
                         });
                       }
                     }}
                   >
-                    Mark paid
+                    Mark as paid
                   </Button>
                 ) : null}
               </>
@@ -185,13 +206,13 @@ export default function WorkforcePayrollPage() {
               onClick={() => {
                 void downloadPayrollCsv(selectedPeriod.id).catch((err) => {
                   toast({
-                    title: err instanceof Error ? err.message : "Export failed",
+                    title: err instanceof Error ? err.message : "The list could not be downloaded",
                     variant: "danger",
                   });
                 });
               }}
             >
-              Export CSV
+              Download the list
             </Button>
             {selectedPeriod.status === "APPROVED" && canMutate && !canMarkPaid ? (
               <p className="w-full text-xs text-muted-foreground md:w-auto md:self-center">
@@ -204,17 +225,15 @@ export default function WorkforcePayrollPage() {
 
       {!activePeriodId ? (
         <EmptyState
-          eyebrow="Payroll"
-          title="Select a payroll period."
-          description="Create a period, then generate draft entries from attendance."
+          title="Choose a period"
+          description="Or add a new one, such as this month."
         />
       ) : entries.isLoading ? (
-        <Skeleton className="h-64 w-full rounded-[28px]" />
+        <Skeleton className="h-64 w-full rounded-xl" />
       ) : (entries.data ?? []).length === 0 ? (
         <EmptyState
-          eyebrow="Entries"
-          title="No payroll entries yet."
-          description={selectedPeriod?.status === "DRAFT" ? "Generate a draft to populate entries." : "No entries exist for this period."}
+          title="No pay worked out yet"
+          description={selectedPeriod?.status === "DRAFT" ? "Press Work out pay." : "There is nothing in this period."}
         />
       ) : (
         <div className="grid gap-3">
@@ -247,7 +266,7 @@ function NewPeriodDialog({ onCreate, pending }: { onCreate: (start: string, end:
         <Button variant="outline">New period</Button>
       </DialogTrigger>
       <DialogContent>
-        <DialogHeader><DialogTitle>Create payroll period</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Add a period</DialogTitle></DialogHeader>
         <div className="grid gap-3 md:grid-cols-2">
           <div className="grid gap-2">
             <label htmlFor={startId} className="text-sm font-medium">
@@ -271,7 +290,7 @@ function NewPeriodDialog({ onCreate, pending }: { onCreate: (start: string, end:
                 setOpen(false);
               } catch (err) {
                 toast({
-                  title: err instanceof Error ? err.message : "Could not create payroll period",
+                  title: err instanceof Error ? err.message : "The period could not be added",
                   variant: "danger",
                 });
               }
@@ -342,11 +361,11 @@ function PayrollEntryCard({
         <div className="min-w-0">
           <CardTitle className="truncate">{employeeName}</CardTitle>
           <p className="mt-1 text-sm text-muted-foreground">
-            {entry.salary_type} · {entry.payable_hours != null ? `${entry.payable_hours}h` : "—"} · overtime {Math.round(entry.overtime_minutes / 60)}h
+            {entry.salary_type === "HOURLY" ? "Paid by the hour" : "Fixed salary"}{entry.payable_hours != null ? `, ${Number(entry.payable_hours)} hours` : ""}{entry.overtime_minutes >= 30 ? `, ${Math.round(entry.overtime_minutes / 60)} overtime` : ""}
           </p>
         </div>
         <div className="text-right">
-          <p className="text-sm text-muted-foreground">Net</p>
+          <p className="text-sm text-muted-foreground">To pay</p>
           <p className="text-lg font-semibold">{moneyOrDash(entry.net_pay)}</p>
         </div>
       </CardHeader>
@@ -354,16 +373,16 @@ function PayrollEntryCard({
         <div
           className={`grid gap-2 text-sm ${entry.salary_type === "SALARIED" ? "md:grid-cols-4" : "md:grid-cols-3"}`}
         >
-          <Detail label="Gross" value={moneyOrDash(entry.gross_pay)} />
+          <Detail label="Before changes" value={moneyOrDash(entry.gross_pay)} />
           {entry.salary_type === "SALARIED" ? (
             <Detail label="Unpaid leave" value={moneyOrDash(entry.unpaid_leave_deduction)} />
           ) : null}
-          <Detail label="Adjustments" value={moneyOrDash(entry.adjustments_total)} />
-          <Detail label="Net" value={moneyOrDash(entry.net_pay)} />
+          <Detail label="Extra or less" value={moneyOrDash(entry.adjustments_total)} />
+          <Detail label="To pay" value={moneyOrDash(entry.net_pay)} />
         </div>
 
         {canMutate ? (
-          <div className="grid gap-2 rounded-[22px] border border-border/70 bg-card/60 p-3 md:grid-cols-[160px_140px_1fr_auto]">
+          <div className="grid gap-2 rounded-xl border border-border/70 bg-card p-3 md:grid-cols-[160px_140px_1fr_auto]">
             <Select value={kind} onValueChange={setKind}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -373,7 +392,7 @@ function PayrollEntryCard({
               </SelectContent>
             </Select>
             <Input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="Amount" />
-            <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Label (optional)" />
+            <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="What for? (optional)" />
             <Button
               disabled={createAdj.isPending}
               onClick={async () => {
@@ -390,7 +409,7 @@ function PayrollEntryCard({
                   setLabel("");
                 } catch (err) {
                   toast({
-                    title: err instanceof Error ? err.message : "Could not add adjustment",
+                    title: err instanceof Error ? err.message : "It could not be added",
                     variant: "danger",
                   });
                 }
@@ -402,7 +421,7 @@ function PayrollEntryCard({
         ) : null}
 
         {payslip.isLoading ? (
-          <Skeleton className="h-20 w-full rounded-[22px]" />
+          <Skeleton className="h-20 w-full rounded-xl" />
         ) : payslip.data ? (
           <PayslipPreviewBlock
             preview={payslip.data}
@@ -433,12 +452,12 @@ function PayslipPreviewBlock({
   const { toast } = useToast();
   const e = preview.entry;
   return (
-    <div className="rounded-[22px] border border-border/70 bg-card/60 p-3 text-sm">
+    <div className="rounded-xl border border-border/70 bg-card p-3 text-sm">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="font-medium text-foreground">Payslip preview</p>
+          <p className="font-medium text-foreground">Payslip</p>
           <p className="mt-1 text-muted-foreground">
-            Period {preview.period.start_date} → {preview.period.end_date} · {preview.period.status}
+            {formatDate(preview.period.start_date)} to {formatDate(preview.period.end_date)}
           </p>
         </div>
         <Button
@@ -448,30 +467,30 @@ function PayslipPreviewBlock({
           onClick={() => {
             void downloadPayrollPdf(payrollEntryId).catch((err) => {
               toast({
-                title: err instanceof Error ? err.message : "Download failed",
+                title: err instanceof Error ? err.message : "The payslip could not be downloaded",
                 variant: "danger",
               });
             });
           }}
         >
-          Download PDF
+          Download payslip
         </Button>
       </div>
       <div className={`mt-3 grid gap-2 ${e.salary_type === "SALARIED" ? "md:grid-cols-4" : "md:grid-cols-3"}`}>
-        <Detail label="Gross" value={moneyOrDash(e.gross_pay)} />
+        <Detail label="Before changes" value={moneyOrDash(e.gross_pay)} />
         {e.salary_type === "SALARIED" ? <Detail label="Unpaid leave" value={moneyOrDash(e.unpaid_leave_deduction)} /> : null}
-        <Detail label="Adjustments" value={moneyOrDash(e.adjustments_total)} />
-        <Detail label="Net" value={moneyOrDash(e.net_pay)} />
+        <Detail label="Extra or less" value={moneyOrDash(e.adjustments_total)} />
+        <Detail label="To pay" value={moneyOrDash(e.net_pay)} />
       </div>
-      <p className="mt-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">Line items</p>
+      <p className="mt-3 text-xs font-medium text-muted-foreground">Extra or less</p>
       {preview.adjustments.length === 0 ? (
-        <p className="mt-1 text-muted-foreground">No adjustments for this entry.</p>
+        <p className="mt-1 text-muted-foreground">Nothing added or taken off.</p>
       ) : (
         <ul className="mt-2 space-y-2">
           {preview.adjustments.map((adj) => (
             <li key={adj.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-background/40 px-3 py-2">
               <span>
-                <span className="font-medium text-foreground">{adj.kind}</span>
+                <span className="font-medium text-foreground">{plainWords(adj.kind)}</span>
                 {adj.label ? <span className="text-muted-foreground"> · {adj.label}</span> : null}
               </span>
               <span className="flex items-center gap-2">
@@ -492,7 +511,7 @@ function PayslipPreviewBlock({
                         });
                       } catch (err) {
                         toast({
-                          title: err instanceof Error ? err.message : "Could not remove adjustment",
+                          title: err instanceof Error ? err.message : "It could not be removed",
                           variant: "danger",
                         });
                       }
@@ -512,7 +531,7 @@ function PayslipPreviewBlock({
 
 function Detail({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-border/70 bg-card/60 px-4 py-3">
+    <div className="rounded-2xl border border-border/70 bg-card px-4 py-3">
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="mt-1 truncate font-medium">{value}</p>
     </div>

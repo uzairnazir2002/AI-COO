@@ -109,6 +109,7 @@ export function useCreateTransaction() {
       qc.invalidateQueries({ queryKey: ["summary"] });
       qc.invalidateQueries({ queryKey: ["cashflow"] });
       qc.invalidateQueries({ queryKey: ["runway"] });
+      qc.invalidateQueries({ queryKey: ["forecast"] });
       qc.invalidateQueries({ queryKey: ["alerts"] });
       qc.invalidateQueries({ queryKey: ["locationBenchmark"] });
     },
@@ -151,6 +152,7 @@ export function useUpdateTransaction() {
       qc.invalidateQueries({ queryKey: ["summary"] });
       qc.invalidateQueries({ queryKey: ["cashflow"] });
       qc.invalidateQueries({ queryKey: ["runway"] });
+      qc.invalidateQueries({ queryKey: ["forecast"] });
       qc.invalidateQueries({ queryKey: ["alerts"] });
       qc.invalidateQueries({ queryKey: ["locationBenchmark"] });
     },
@@ -192,6 +194,7 @@ export function useDeleteTransaction() {
       qc.invalidateQueries({ queryKey: ["summary"] });
       qc.invalidateQueries({ queryKey: ["cashflow"] });
       qc.invalidateQueries({ queryKey: ["runway"] });
+      qc.invalidateQueries({ queryKey: ["forecast"] });
       qc.invalidateQueries({ queryKey: ["alerts"] });
       qc.invalidateQueries({ queryKey: ["locationBenchmark"] });
     },

@@ -28,6 +28,7 @@ import {
   useWorkforcePolicies,
   useWorkforcePolicyAcks,
 } from "@/features/workforce/hooks";
+import { formatDate } from "@/lib/utils/format";
 import { useAppStore } from "@/store/appStore";
 
 const ALL_EMPLOYEES = "__all__";
@@ -76,10 +77,9 @@ export default function WorkforceHrPage() {
   if (!orgId) {
     return (
       <EmptyState
-        eyebrow="HR Admin"
-        title="Select an organization to manage HR workflows."
-        description="HR workflows are org-scoped. Choose an organization from the header to continue."
-        actions={[{ label: "Back to workforce", href: "/app/workforce" }]}
+        title="Add your business first"
+        description="Then you can keep rules and documents here."
+        actions={[{ label: "Back to Team", href: "/app/workforce" }]}
       />
     );
   }
@@ -93,7 +93,7 @@ export default function WorkforceHrPage() {
   if (topError) {
     return (
       <ErrorState
-        title="HR admin failed to load"
+        title="This page could not be loaded"
         description={topError}
         onRetry={() => {
           void employees.refetch();
@@ -111,15 +111,14 @@ export default function WorkforceHrPage() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        eyebrow="Workforce"
-        title="HR Admin"
-        description="Onboarding/offboarding tasks, policies, acknowledgements, and employee documents."
-        actions={!canMutate ? <PermissionState message="Read-only access. Owners and editors can manage HR workflows." /> : undefined}
+        title="HR"
+        description="Your rules, documents, and what to do when somebody joins or leaves."
+        actions={!canMutate ? <PermissionState message="You can look, but only an owner or editor can change this." /> : undefined}
       />
 
-      <div className="flex flex-col gap-3 rounded-[22px] border border-border/70 bg-card/60 p-4 md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-3 rounded-xl border border-border/70 bg-card p-4 md:flex-row md:items-center md:justify-between">
         <div className="grid gap-1">
-          <p className="text-sm font-medium">Employee scope</p>
+          <p className="text-sm font-medium">Employee</p>
           <div className="w-full sm:w-[320px] max-w-full">
             <Select value={employeeId} onValueChange={setEmployeeId}>
               <SelectTrigger className="h-10"><SelectValue placeholder="All employees" /></SelectTrigger>
@@ -140,34 +139,34 @@ export default function WorkforceHrPage() {
         active={tab}
         onChange={setTab}
         items={[
-          { id: "policies", label: "Policies" },
-          { id: "onboarding", label: "Onboarding" },
-          { id: "offboarding", label: "Offboarding" },
+          { id: "policies", label: "Rules" },
+          { id: "onboarding", label: "Joining" },
+          { id: "offboarding", label: "Leaving" },
           { id: "documents", label: "Documents" },
         ]}
         ariaLabel="HR admin sections"
       />
 
       {tab === "policies" ? (
-        <div className="grid gap-4 xl:grid-cols-[1fr_420px]">
+        <div className="grid items-start gap-4 xl:grid-cols-[1fr_420px]">
           <Card>
-            <CardHeader><CardTitle>Policies</CardTitle></CardHeader>
+            <CardHeader><CardTitle>Rules</CardTitle></CardHeader>
             <CardContent className="space-y-4">
-              {loading ? <Skeleton className="h-28 w-full rounded-[22px]" /> : null}
+              {loading ? <Skeleton className="h-28 w-full rounded-xl" /> : null}
               {(policies.data ?? []).length === 0 && !loading ? (
-                <p className="text-sm text-muted-foreground">No policies yet.</p>
+                <p className="text-sm text-muted-foreground">No rules yet.</p>
               ) : (
                 <div className="space-y-2">
                   {(policies.data ?? []).map((p) => (
-                    <div key={p.id} className="rounded-[22px] border border-border/70 bg-card/70 p-4 space-y-2">
+                    <div key={p.id} className="rounded-xl border border-border/70 bg-card p-4 space-y-2">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="truncate font-semibold">{p.title}</p>
-                          <p className="text-xs text-muted-foreground">Code {p.code} · v{p.version} · {p.published_at ? "Published" : "Draft"}</p>
+                          <p className="text-xs text-muted-foreground">{p.published_at ? "Published" : "Draft"}, version {p.version} ({p.code})</p>
                         </div>
                         <div className="flex gap-2">
                           <Button size="sm" variant="outline" onClick={() => setActivePolicyId(p.id)}>
-                            View acks
+                            Who read it?
                           </Button>
                           {canMutate && !p.published_at ? (
                             <Button
@@ -175,9 +174,9 @@ export default function WorkforceHrPage() {
                               onClick={async () => {
                                 try {
                                   await publishPolicy.mutateAsync(p.id);
-                                  toast({ title: "Policy published", variant: "success" });
+                                  toast({ title: "Published", variant: "success" });
                                 } catch (err) {
-                                  toast({ title: err instanceof Error ? err.message : "Publish failed", variant: "danger" });
+                                  toast({ title: err instanceof Error ? err.message : "It could not be published", variant: "danger" });
                                 }
                               }}
                             >
@@ -196,13 +195,13 @@ export default function WorkforceHrPage() {
 
           <div className="space-y-4">
             <Card>
-              <CardHeader><CardTitle>Create policy</CardTitle></CardHeader>
+              <CardHeader><CardTitle>Add a rule</CardTitle></CardHeader>
               <CardContent className="space-y-3">
-                <Input placeholder="Code (e.g. SAFETY)" value={policyCode} onChange={(e) => setPolicyCode(e.target.value)} />
+                <Input placeholder="Short code, for example SAFETY" value={policyCode} onChange={(e) => setPolicyCode(e.target.value)} />
                 <Input placeholder="Title" value={policyTitle} onChange={(e) => setPolicyTitle(e.target.value)} />
                 <textarea
-                  className="min-h-[140px] w-full rounded-[18px] border border-border/70 bg-background/40 p-3 text-sm"
-                  placeholder="Policy body"
+                  className="min-h-[140px] w-full rounded-xl border border-border/70 bg-background/40 p-3 text-sm"
+                  placeholder="What is the rule?"
                   value={policyBody}
                   onChange={(e) => setPolicyBody(e.target.value)}
                 />
@@ -214,27 +213,27 @@ export default function WorkforceHrPage() {
                       setPolicyCode("");
                       setPolicyTitle("");
                       setPolicyBody("");
-                      toast({ title: "Policy created", variant: "success" });
+                      toast({ title: "Rule added", variant: "success" });
                     } catch (err) {
-                      toast({ title: err instanceof Error ? err.message : "Create failed", variant: "danger" });
+                      toast({ title: err instanceof Error ? err.message : "It could not be saved", variant: "danger" });
                     }
                   }}
                 >
-                  Create & publish
+                  Add and publish
                 </Button>
               </CardContent>
             </Card>
 
             <Card>
-              <CardHeader><CardTitle>Acknowledgements</CardTitle></CardHeader>
+              <CardHeader><CardTitle>Who has read it</CardTitle></CardHeader>
               <CardContent className="space-y-3">
                 <p className="text-sm text-muted-foreground">
-                  Select a policy from the list, then record acknowledgements for an employee (if scoped).
+                  Press Who read it? beside a rule. To note that somebody read it on paper, choose that employee above.
                 </p>
                 {!activePolicyId ? (
-                  <p className="text-sm text-muted-foreground">No policy selected.</p>
+                  <p className="text-sm text-muted-foreground">No rule chosen.</p>
                 ) : policyAcks.isLoading ? (
-                  <Skeleton className="h-24 w-full rounded-[22px]" />
+                  <Skeleton className="h-24 w-full rounded-xl" />
                 ) : (
                   <>
                     {selectedEmployeeId && canMutate ? (
@@ -244,28 +243,28 @@ export default function WorkforceHrPage() {
                         onClick={async () => {
                           try {
                             await ackPolicy.mutateAsync({ policy_id: activePolicyId, employee_id: selectedEmployeeId });
-                            toast({ title: "Acknowledgement recorded", variant: "success" });
+                            toast({ title: "Saved", variant: "success" });
                           } catch (err) {
-                            toast({ title: err instanceof Error ? err.message : "Ack failed", variant: "danger" });
+                            toast({ title: err instanceof Error ? err.message : "It could not be saved", variant: "danger" });
                           }
                         }}
                       >
-                        Mark selected employee acknowledged
+                        This employee has read it
                       </Button>
                     ) : (
-                      <PermissionState message="Select an employee and ensure you have editor/owner role to record acknowledgements." />
+                      <PermissionState message="Choose an employee above to note that they read it." />
                     )}
                     <div className="space-y-2">
                       {(policyAcks.data ?? []).slice(0, 12).map((a) => {
                         const emp = employeeIndex.get(a.employee_id);
                         return (
-                          <div key={a.id} className="rounded-[18px] border border-border/70 bg-card/60 p-3 text-sm">
+                          <div key={a.id} className="rounded-xl border border-border/70 bg-card p-3 text-sm">
                             <p className="font-medium">{emp ? `${emp.first_name} ${emp.last_name}` : a.employee_id}</p>
-                            <p className="text-xs text-muted-foreground">Ack at {a.acknowledged_at}</p>
+                            <p className="text-xs text-muted-foreground">Read on {formatDate(a.acknowledged_at)}</p>
                           </div>
                         );
                       })}
-                      {(policyAcks.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">No acknowledgements yet.</p> : null}
+                      {(policyAcks.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">Nobody yet.</p> : null}
                     </div>
                   </>
                 )}
@@ -277,18 +276,17 @@ export default function WorkforceHrPage() {
 
       {tab === "onboarding" || tab === "offboarding" ? (
         <Card>
-          <CardHeader><CardTitle>{tab === "onboarding" ? "Onboarding checklist" : "Offboarding checklist"}</CardTitle></CardHeader>
+          <CardHeader><CardTitle>{tab === "onboarding" ? "When somebody joins" : "When somebody leaves"}</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             {!selectedEmployeeId ? (
               <EmptyState
-                eyebrow="Checklist"
-                title="Select an employee to manage checklist items."
-                description="Checklists are tracked per employee."
+                title="Choose an employee above"
+                description="Each person has their own checklist."
               />
             ) : (
               <>
                 <div className="grid gap-2 md:grid-cols-[1fr_180px_auto]">
-                  <Input placeholder="Task title" value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} />
+                  <Input placeholder="What needs to be done?" value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} />
                   <Input type="date" value={taskDue} onChange={(e) => setTaskDue(e.target.value)} />
                   <Button
                     disabled={!canMutate || createChecklist.isPending || !taskTitle.trim()}
@@ -302,9 +300,9 @@ export default function WorkforceHrPage() {
                         });
                         setTaskTitle("");
                         setTaskDue("");
-                        toast({ title: "Checklist item created", variant: "success" });
+                        toast({ title: "Added", variant: "success" });
                       } catch (err) {
-                        toast({ title: err instanceof Error ? err.message : "Create failed", variant: "danger" });
+                        toast({ title: err instanceof Error ? err.message : "It could not be saved", variant: "danger" });
                       }
                     }}
                   >
@@ -313,18 +311,18 @@ export default function WorkforceHrPage() {
                 </div>
 
                 {checklist.isLoading ? (
-                  <Skeleton className="h-40 w-full rounded-[22px]" />
+                  <Skeleton className="h-40 w-full rounded-xl" />
                 ) : (checklist.data ?? []).length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No checklist items yet.</p>
+                  <p className="text-sm text-muted-foreground">Nothing on the list yet.</p>
                 ) : (
                   <div className="space-y-2">
                     {(checklist.data ?? []).map((item) => (
-                      <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-[22px] border border-border/70 bg-card/70 p-4">
+                      <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-card p-4">
                         <div className="min-w-0">
                           <p className="truncate font-medium">{item.title}</p>
                           <p className="text-xs text-muted-foreground">
                             {item.due_date ? `Due ${item.due_date} · ` : ""}
-                            {item.is_done ? `Done ${item.completed_at ?? ""}` : "Pending"}
+                            {item.is_done ? `Done${item.completed_at ? ` on ${formatDate(item.completed_at)}` : ""}` : "Not done yet"}
                           </p>
                         </div>
                         {canMutate ? (
@@ -336,7 +334,7 @@ export default function WorkforceHrPage() {
                               await setDone.mutateAsync({ item_id: item.id, is_done: !item.is_done });
                             }}
                           >
-                            {item.is_done ? "Mark pending" : "Mark done"}
+                            {item.is_done ? "Not done" : "Done"}
                           </Button>
                         ) : null}
                       </div>
@@ -355,9 +353,8 @@ export default function WorkforceHrPage() {
           <CardContent className="space-y-4">
             {!selectedEmployeeId ? (
               <EmptyState
-                eyebrow="Documents"
-                title="Select an employee to view and upload documents."
-                description="Documents are stored in MinIO and scoped to the selected employee."
+                title="Choose an employee above"
+                description="Then you can see and add that person's documents, such as a contract."
               />
             ) : (
               <>
@@ -372,31 +369,31 @@ export default function WorkforceHrPage() {
                       setUploading(true);
                       try {
                         await uploadWorkforceHrDocument(file, { employee_id: selectedEmployeeId });
-                        toast({ title: "Document uploaded", variant: "success" });
+                        toast({ title: "Document added", variant: "success" });
                       } catch (err) {
-                        toast({ title: err instanceof Error ? err.message : "Upload failed", variant: "danger" });
+                        toast({ title: err instanceof Error ? err.message : "The document could not be added", variant: "danger" });
                       } finally {
                         setUploading(false);
                         e.target.value = "";
                       }
                     }}
                   />
-                  {!canMutate ? <PermissionState message="Read-only access. Owners and editors can upload documents." /> : null}
+                  {!canMutate ? <PermissionState message="Only an owner or editor can add documents." /> : null}
                 </div>
 
                 {documents.isLoading ? (
-                  <Skeleton className="h-32 w-full rounded-[22px]" />
+                  <Skeleton className="h-32 w-full rounded-xl" />
                 ) : (documents.data ?? []).length === 0 ? (
                   <p className="text-sm text-muted-foreground">No documents yet.</p>
                 ) : (
                   <div className="space-y-2">
                     {(documents.data ?? []).map((doc) => (
-                      <div key={doc.id} className="flex flex-wrap items-center justify-between gap-2 rounded-[22px] border border-border/70 bg-card/70 p-4">
+                      <div key={doc.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-card p-4">
                         <div className="min-w-0">
                           <a className="truncate font-medium underline" href={doc.url} target="_blank" rel="noreferrer">
                             {doc.name}
                           </a>
-                          <p className="text-xs text-muted-foreground">{doc.content_type} · {doc.size_bytes} bytes</p>
+                          <p className="text-xs text-muted-foreground">{Math.max(1, Math.round(doc.size_bytes / 1024)).toLocaleString()} KB</p>
                         </div>
                         {canMutate ? (
                           <Button
@@ -406,9 +403,9 @@ export default function WorkforceHrPage() {
                             onClick={async () => {
                               try {
                                 await deactivateDoc.mutateAsync(doc.id);
-                                toast({ title: "Document archived", variant: "warning" });
+                                toast({ title: "Document removed from the list", variant: "warning" });
                               } catch (err) {
-                                toast({ title: err instanceof Error ? err.message : "Archive failed", variant: "danger" });
+                                toast({ title: err instanceof Error ? err.message : "It could not be archived", variant: "danger" });
                               }
                             }}
                           >

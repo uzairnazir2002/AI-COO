@@ -109,3 +109,18 @@ def test_grounding_validator_rejects_mismatched_time_window():
     violations = validator.validate(summary, _metrics())
 
     assert any(v.startswith("unsupported_time_scope") for v in violations)
+
+
+def test_a_loss_may_be_written_without_the_minus_sign():
+    summary = AISummaryResponse(
+        headline="The business lost 4,154.85",
+        highlights=["Arrange a call about the net loss of 4,154.85."],
+        risks=[],
+        actions=[],
+        confidence="high",
+    )
+    metrics = {"kpis": {"net_profit": "-4154.85"}, "alerts": []}
+    assert AISemanticGroundingValidator().validate(
+        summary.model_copy(update={"headline": "Lost 4154.85"}), metrics
+    ) == []
+    assert AISemanticGroundingValidator().validate(summary, metrics) == []

@@ -18,17 +18,66 @@ export const meSchema = z.object({
       org_id: z.string().uuid(),
       role: z.enum(["OWNER", "EDITOR", "MANAGER", "VIEWER"]),
       name: z.string(),
+      currency: z.string(),
+      timezone: z.string(),
     }),
   ),
 });
 
+const explanationSchema = z.object({
+  formula: z.string(),
+  inputs: z.array(z.object({ label: z.string(), value: z.string(), kind: z.enum(["money", "text"]) })),
+});
+
 export const summarySchema = z.object({
+  as_of: z.string(),
   cash_balance: z.string(),
+  revenue: z.string(),
+  expenses: z.string(),
+  net_profit: z.string(),
+  net_margin_pct: z.string().nullable(),
   revenue_mtd: z.string(),
   expenses_mtd: z.string(),
   net_profit_mtd: z.string(),
-  burn_rate_monthly: z.string(),
+  burn_rate_monthly: z.string().nullable(),
   alerts_count_open: z.number(),
+  explain: z.record(z.string(), explanationSchema),
+});
+
+export const runwaySchema = z.object({
+  status: z.enum(["BURNING", "NOT_BURNING", "OUT_OF_CASH", "NOT_ENOUGH_DATA", "WHOLE_BUSINESS_ONLY"]),
+  runway_days: z.number().nullable(),
+  monthly_burn: z.string().nullable(),
+  cash_balance: z.string(),
+  months_used: z.number(),
+  threshold_days: z.number(),
+  alert: z.boolean(),
+  explain: explanationSchema,
+});
+
+const forecastPointSchema = z.object({
+  month: z.string(),
+  revenue_pred: z.string(),
+  expense_pred: z.string(),
+  confidence_low: z.string(),
+  confidence_high: z.string(),
+  revenue_calculated: z.string(),
+  expense_calculated: z.string(),
+  revenue_override: z.string().nullable(),
+  expense_override: z.string().nullable(),
+});
+
+export const forecastSchema = z.object({
+  scenarios: z.object({
+    base: z.array(forecastPointSchema),
+    high: z.array(forecastPointSchema),
+    low: z.array(forecastPointSchema),
+  }),
+  generated_at: z.string(),
+  cash_today: z.string(),
+  months_used: z.number(),
+  enough_data: z.boolean(),
+  explain: explanationSchema,
 });
 
 export const aiSummarySchema = z.object({
@@ -52,6 +101,17 @@ export const aiChatSessionSchema = z.object({
   updated_at: z.string(),
 });
 
+export const aiActionSchema = z.object({
+  id: z.string().uuid(),
+  kind: z.string(),
+  title: z.string(),
+  reason: z.string(),
+  details: explanationSchema.shape.inputs,
+  status: z.string(),
+  created_at: z.string(),
+  decided_at: z.string().nullable(),
+});
+
 export const aiChatMessageSchema = z.object({
   id: z.string().uuid(),
   session_id: z.string().uuid(),
@@ -62,6 +122,18 @@ export const aiChatMessageSchema = z.object({
   fallback_used: z.boolean(),
   grounding_violations: z.array(z.string()),
   created_at: z.string(),
+  sources: z.array(
+    z.object({ title: z.string(), detail: z.string(), href: z.string(), explain: explanationSchema }),
+  ),
+  model: z.string().nullable(),
+  actions: z.array(aiActionSchema),
+});
+
+export const aiChatStatusSchema = z.object({
+  services: z.array(z.string()),
+  google_may_use_data: z.boolean(),
+  questions_left: z.number(),
+  daily_limit: z.number(),
 });
 
 export const aiChatSessionDetailSchema = z.object({
@@ -743,6 +815,7 @@ export const workforcePayrollPeriodSchema = z.object({
   approved_at: z.string().nullable(),
   paid_by_user_id: z.string().uuid().nullable(),
   paid_at: z.string().nullable(),
+  expense_transaction_id: z.string().uuid().nullable(),
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -847,7 +920,13 @@ export const workforceReportsSummarySchema = z.object({
 
 export type TokenResponse = z.infer<typeof tokenSchema>;
 export type MeResponse = z.infer<typeof meSchema>;
+export type Explanation = z.infer<typeof explanationSchema>;
+export type RunwayResponse = z.infer<typeof runwaySchema>;
+export type ForecastResponse = z.infer<typeof forecastSchema>;
 export type SummaryResponse = z.infer<typeof summarySchema>;
+export type AiAction = z.infer<typeof aiActionSchema>;
+export type AiChatMessage = z.infer<typeof aiChatMessageSchema>;
+export type AiChatStatus = z.infer<typeof aiChatStatusSchema>;
 export type AiSummaryResponse = z.infer<typeof aiSummarySchema>;
 export type AiChatSessionResponse = z.infer<typeof aiChatSessionSchema>;
 export type AiChatMessageResponse = z.infer<typeof aiChatMessageSchema>;

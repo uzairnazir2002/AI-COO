@@ -15,7 +15,7 @@ async def test_inventory_stockout_detection_creates_high_risk_alert(monkeypatch)
 
     captured = []
 
-    async def fake_create_if_new(alert, **_kwargs):
+    async def fake_raise_alert(alert, _identity, **_kwargs):
         captured.append(alert)
         return 1
 
@@ -38,7 +38,7 @@ async def test_inventory_stockout_detection_creates_high_risk_alert(monkeypatch)
             ]
         }
 
-    monkeypatch.setattr(service, "_create_if_new", fake_create_if_new)
+    monkeypatch.setattr(service, "_raise_alert", fake_raise_alert)
     monkeypatch.setattr("app.domain.services.alerts_service.InventoryService.forecast", fake_forecast)
 
     created = await service._detect_inventory_stockout_risk(org_id, location=None)
@@ -46,8 +46,9 @@ async def test_inventory_stockout_detection_creates_high_risk_alert(monkeypatch)
     assert created == 1
     assert len(captured) == 1
     alert = captured[0]
-    assert alert.kind == "ANOMALY"
+    assert alert.kind == "INVENTORY"
     assert alert.severity == "HIGH"
-    assert "Inventory stockout risk" in alert.title
+    assert alert.title == "Risk item may run out soon"
+    assert alert.description == "3 left in stock (code SKU-RISK). At the usual pace that lasts about 5 days."
     assert alert.meta["subkind"] == "INVENTORY_STOCKOUT"
     assert Decimal(str(alert.meta["impact"])) == Decimal("300.00")

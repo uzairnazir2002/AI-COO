@@ -4,10 +4,12 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Res
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, get_org_context, require_sensitive_reauth, resolve_workforce_org_id_from_request
+from app.core.money import org_currency
 from app.db.session import get_db
 from app.domain.models.user import User
 from app.domain.repos.audit_repo import AuditRepo
 from app.domain.repos.notification_repo import NotificationRepo
+from app.domain.repos.job_repo import JobRepo
 from app.domain.repos.workforce_attendance_repo import WorkforceAttendanceRepo
 from app.domain.repos.workforce_employee_repo import WorkforceEmployeeRepo
 from app.domain.repos.workforce_leave_request_repo import WorkforceLeaveRequestRepo
@@ -17,12 +19,19 @@ from app.domain.schemas.workforce_payroll import (
     WorkforcePayrollAdjustmentOut,
     WorkforcePayrollEntryOut,
     WorkforcePayrollGenerateDraftIn,
+    WorkforcePayrollMarkPaidIn,
     WorkforcePayrollPeriodActionIn,
     WorkforcePayrollPeriodCreateIn,
     WorkforcePayrollPeriodOut,
     WorkforcePayslipPreviewOut,
 )
+from app.domain.services.alerts_refresh_service import AlertRefreshService
 from app.domain.services.errors import NotFoundError
+from app.domain.services.read_cache_service import (
+    analytics_summary_cache_prefix,
+    cache_delete_prefix,
+    transactions_cache_prefix,
+)
 from app.domain.services.workforce_access_policy import build_workforce_access_scope, can_view_pay
 from app.domain.services.notification_service import NotificationService
 from app.domain.services.workforce_payslip_pdf import build_workforce_payslip_pdf_bytes
@@ -223,7 +232,7 @@ async def approve(
 async def mark_paid(
     request: Request,
     payroll_period_id: uuid.UUID,
-    body: WorkforcePayrollPeriodActionIn = Body(...),
+    body: WorkforcePayrollMarkPaidIn = Body(...),
     _reauth: None = Depends(require_sensitive_reauth()),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -232,12 +241,17 @@ async def mark_paid(
     ctx = await get_org_context(org_id=resolved_org_id, user=user, db=db)
     _assert_owner_role(ctx.role)
     try:
-        row = await _svc(db).mark_paid(org_id=resolved_org_id, actor_user_id=user.id, payroll_period_id=payroll_period_id)
+        row = await _svc(db).mark_paid(
+            org_id=resolved_org_id,
+            actor_user_id=user.id,
+            payroll_period_id=payroll_period_id,
+            record_expense=body.record_expense,
+        )
     except NotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    await AuditRepo(db).log(user.id, resolved_org_id, "workforce.payroll.period.mark_paid", "workforce_payroll_period", str(row.id), {})
+    await AuditRepo(db).log(user.id, resolved_org_id, "workforce.payroll.period.mark_paid", "workforce_payroll_period", str(row.id), {"record_expense": body.record_expense})
     await _notify_workforce_event(
         db,
         org_id=resolved_org_id,
@@ -245,7 +259,15 @@ async def mark_paid(
         message=f"Payroll period {row.start_date} to {row.end_date} was marked as paid.",
         metadata_json={"payroll_period_id": str(row.id), "status": row.status},
     )
+    await AlertRefreshService(JobRepo(db)).enqueue_recalc(
+        org_id=resolved_org_id,
+        correlation_id=str(user.id),
+        request_id=getattr(request.state, "request_id", None),
+        reason="payroll.mark_paid",
+    )
     await db.commit()
+    await cache_delete_prefix(transactions_cache_prefix(resolved_org_id))
+    await cache_delete_prefix(analytics_summary_cache_prefix(resolved_org_id))
     return WorkforcePayrollPeriodOut.model_validate(row, from_attributes=True)
 
 
@@ -393,6 +415,7 @@ async def payslip_pdf(
         entry=entry,
         period=period,
         adjustments=adjustments,
+        currency=await org_currency(db, resolved_org_id),
     )
     filename = f"payslip-{entry_id}.pdf"
     return Response(

@@ -26,12 +26,15 @@ class WorkforcePayrollRepo:
         rows = await self.db.execute(q)
         return list(rows.scalars().all())
 
-    async def get_period(self, *, org_id: uuid.UUID, period_id: uuid.UUID) -> WorkforcePayrollPeriod | None:
-        rows = await self.db.execute(
-            select(WorkforcePayrollPeriod).where(
-                WorkforcePayrollPeriod.org_id == org_id, WorkforcePayrollPeriod.id == period_id
-            )
+    async def get_period(
+        self, *, org_id: uuid.UUID, period_id: uuid.UUID, lock: bool = False
+    ) -> WorkforcePayrollPeriod | None:
+        query = select(WorkforcePayrollPeriod).where(
+            WorkforcePayrollPeriod.org_id == org_id, WorkforcePayrollPeriod.id == period_id
         )
+        if lock:
+            query = query.with_for_update().execution_options(populate_existing=True)
+        rows = await self.db.execute(query)
         return rows.scalar_one_or_none()
 
     async def create_period(self, row: WorkforcePayrollPeriod) -> WorkforcePayrollPeriod:

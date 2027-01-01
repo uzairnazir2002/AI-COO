@@ -26,3 +26,6 @@ class AIChatMessage(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     fallback_used: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     grounding_violations: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    # What was looked up to write this answer, and the AI model that wrote it (empty: written by the app itself).
+    sources: Mapped[list[dict]] = mapped_column(JSONB, nullable=False, default=list)
+    model: Mapped[str | None] = mapped_column(String(100), nullable=True)

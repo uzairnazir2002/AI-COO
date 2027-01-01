@@ -18,8 +18,8 @@ test("workforce RBAC negative: viewer cannot mutate and cross-org is blocked", a
 
   const invitePage = await page.context().newPage();
   await invitePage.goto(`/auth/register?invite_token=${inviteJson.invite_token}`);
-  await invitePage.getByPlaceholder("Password (min 8 chars)").fill("Password123!");
-  await invitePage.getByRole("button", { name: /Accept invite/i }).click();
+  await invitePage.getByPlaceholder("At least 8 characters").fill("Password123!");
+  await invitePage.getByRole("button", { name: "Accept invitation" }).click();
   await invitePage.waitForURL(/\/auth\/login/);
   await invitePage.close();
 

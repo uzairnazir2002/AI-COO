@@ -59,15 +59,15 @@ export function JobsTabPanel({
             <CardDescription>Job lifecycle tracking from the backend `job_states` table.</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 md:grid-cols-3 xl:grid-cols-1">
-            <div className="rounded-[22px] border border-border/70 bg-card/70 p-4">
+            <div className="rounded-xl border border-border/70 bg-card p-4">
               <p className="text-xs uppercase text-muted-foreground">Active jobs</p>
               <p className="mt-2 text-2xl font-semibold">{activeJobs}</p>
             </div>
-            <div className="rounded-[22px] border border-border/70 bg-card/70 p-4">
+            <div className="rounded-xl border border-border/70 bg-card p-4">
               <p className="text-xs uppercase text-muted-foreground">Tracked rows</p>
               <p className="mt-2 text-2xl font-semibold">{jobsTotal}</p>
             </div>
-            <div className="rounded-[22px] border border-border/70 bg-card/70 p-4">
+            <div className="rounded-xl border border-border/70 bg-card p-4">
               <p className="text-xs uppercase text-muted-foreground">Access</p>
               <p className="mt-2 text-sm font-semibold">{role ?? "Unknown role"}</p>
             </div>
@@ -80,21 +80,21 @@ export function JobsTabPanel({
             <CardDescription>Scheduled and outbox-backed tasks now surfaced in-app.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm text-muted-foreground">
-            <div className="flex items-start gap-3 rounded-[22px] border border-border/70 bg-card/70 p-4">
+            <div className="flex items-start gap-3 rounded-xl border border-border/70 bg-card p-4">
               <Workflow className="mt-0.5 h-4 w-4 text-primary" />
               <div>
                 <p className="font-medium text-foreground">Tracked recomputes</p>
                 <p className="mt-1">Forecast, alert, monthly aggregate, and report object verification jobs are visible here once queued.</p>
               </div>
             </div>
-            <div className="flex items-start gap-3 rounded-[22px] border border-border/70 bg-card/70 p-4">
+            <div className="flex items-start gap-3 rounded-xl border border-border/70 bg-card p-4">
               <Clock3 className="mt-0.5 h-4 w-4 text-primary" />
               <div>
                 <p className="font-medium text-foreground">Scheduled worker cadence</p>
                 <p className="mt-1">Beat-driven report generation and outbox processing continue on the worker even when the UI is idle.</p>
               </div>
             </div>
-            <div className="flex items-start gap-3 rounded-[22px] border border-border/70 bg-card/70 p-4">
+            <div className="flex items-start gap-3 rounded-xl border border-border/70 bg-card p-4">
               <ShieldCheck className="mt-0.5 h-4 w-4 text-primary" />
               <div>
                 <p className="font-medium text-foreground">RBAC-aware visibility</p>
@@ -148,7 +148,7 @@ export function JobsTabPanel({
             />
           ) : (
             jobs.map((job) => (
-              <div key={job.id} className="rounded-[24px] border border-border/70 bg-card/70 p-4">
+              <div key={job.id} className="rounded-xl border border-border/70 bg-card p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <p className="font-medium">{job.task_name}</p>
@@ -172,11 +172,11 @@ export function JobsTabPanel({
                   </div>
                 </div>
                 <div className="mt-4 grid gap-3 md:grid-cols-2">
-                  <div className="rounded-[18px] border border-border/60 bg-background/65 p-3">
+                  <div className="rounded-xl border border-border/60 bg-background p-3">
                     <p className="text-xs uppercase text-muted-foreground">Payload</p>
                     <pre className="mt-2 overflow-auto text-xs">{JSON.stringify(job.payload ?? {}, null, 2)}</pre>
                   </div>
-                  <div className="rounded-[18px] border border-border/60 bg-background/65 p-3">
+                  <div className="rounded-xl border border-border/60 bg-background p-3">
                     <p className="text-xs uppercase text-muted-foreground">Result</p>
                     <pre className="mt-2 overflow-auto text-xs">{JSON.stringify(job.result ?? {}, null, 2)}</pre>
                     {job.last_error ? <p className="mt-3 text-xs text-danger">{job.last_error}</p> : null}

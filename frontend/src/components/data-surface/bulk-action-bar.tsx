@@ -21,7 +21,7 @@ export function BulkActionBar({
     <div
       data-testid={testId}
       className={cn(
-        "fixed bottom-4 left-1/2 z-40 flex w-[min(92vw,860px)] -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-border/70 bg-background/95 px-4 py-3 shadow-xl backdrop-blur",
+        "fixed bottom-20 md:bottom-4 left-1/2 z-40 flex w-[min(92vw,860px)] -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-border/70 bg-card px-4 py-3 shadow-xl",
         className,
       )}
     >

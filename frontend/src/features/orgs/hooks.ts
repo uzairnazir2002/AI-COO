@@ -21,7 +21,8 @@ export function useCreateOrg() {
     mutationFn: (name: string) =>
       api<{ org_id: string; name: string }>(apiPaths.orgs, {
         method: "POST",
-        body: JSON.stringify({ name }),
+        // The owner's own time zone is the best first guess; it can be changed in Settings.
+        body: JSON.stringify({ name, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: qk.orgs });

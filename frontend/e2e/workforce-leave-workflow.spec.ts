@@ -49,14 +49,14 @@ test.describe("workforce leave workflow", () => {
 
     await page.goto("/app/workforce/leave");
     await expect(async () => {
-      await expect(page.getByRole("heading", { name: "Leave failed to load" })).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "Leave could not be loaded" })).toHaveCount(0);
       await expect(page.getByRole("heading", { name: "Leave", exact: true })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Submit request" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Send request" })).toBeVisible();
     }).toPass({ timeout: 120_000 });
 
     const requestCard = page
-      .getByRole("heading", { name: "Request leave" })
-      .locator("xpath=ancestor::div[contains(@class,'glass-panel')][1]");
+      .getByRole("heading", { name: "Ask for days off" })
+      .locator("xpath=ancestor::div[contains(@class,'rounded-2xl')][1]");
 
     await requestCard.getByRole("combobox").nth(0).click();
     await page.getByRole("option", { name: new RegExp(`Lv-${suffix}`) }).click();
@@ -77,7 +77,7 @@ test.describe("workforce leave workflow", () => {
         r.ok(),
       { timeout: 60_000 },
     );
-    await page.getByRole("button", { name: "Submit request" }).click();
+    await page.getByRole("button", { name: "Send request" }).click();
     await createWait;
 
     await expect(page.getByRole("tab", { name: "Approvals" })).toHaveAttribute("aria-selected", "true");
@@ -90,7 +90,7 @@ test.describe("workforce leave workflow", () => {
     await page.getByRole("button", { name: "Approve" }).click();
     await decisionWait;
 
-    await expect(page.getByRole("heading", { name: "No pending leave requests." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Nothing to approve" })).toBeVisible();
 
     await page.getByRole("tab", { name: "Calendar" }).click();
     await page.locator('input[type="month"]').fill(start.slice(0, 7));

@@ -71,39 +71,39 @@ export function TransactionsImportDialog({
       <DialogTrigger asChild>
         <Button id="import" variant="outline">
           <Upload className="mr-2 h-4 w-4" />
-          Import CSV
+          Import a file
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-5xl">
         <DialogHeader>
-          <DialogTitle>CSV import wizard</DialogTitle>
-          <DialogDescription>Upload, map columns, preview, detect duplicates, and confirm without leaving the page.</DialogDescription>
+          <DialogTitle>Import a file</DialogTitle>
+          <DialogDescription>A list of income and expenses saved as CSV. Most banks and accounting programs can make one.</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <WizardStepper
             currentStep={csvStep}
             steps={[
-              { id: "upload", label: "Upload" },
-              { id: "map", label: "Map" },
-              { id: "validate", label: "Validate" },
-              { id: "commit", label: "Commit" },
+              { id: "upload", label: "Choose the file" },
+              { id: "map", label: "Match the columns" },
+              { id: "validate", label: "Check" },
+              { id: "commit", label: "Import" },
             ]}
           />
-          <div className="rounded-xl border border-border/70 bg-card/70 p-3 text-sm" data-testid="csv-step-status">
+          <div className="rounded-xl border border-border/70 bg-card p-3 text-sm" data-testid="csv-step-status">
             {csvStep === 1 ? (
-              <p>Step 1 - Upload: Select a CSV file to start import mapping and validation.</p>
+              <p>Step 1: Choose a CSV file from your computer.</p>
             ) : null}
             {csvStep === 2 ? (
               <p>
-                Step 2 - Map: Resolve required mappings before preview.{" "}
-                {requiredMissing.length > 0 ? `Missing: ${requiredMissing.join(", ")}.` : "All required mappings are present."}
+                Step 2: Tell us which column holds what.{" "}
+                {requiredMissing.length > 0 ? `Still needed: ${requiredMissing.join(", ")}.` : ""}
               </p>
             ) : null}
             {csvStep === 3 ? (
-              <p>Step 3 - Validate: Review duplicates and row issues before committing import.</p>
+              <p>Step 3: Look at the first rows, then press Check the file. Nothing is saved yet.</p>
             ) : null}
             {csvStep === 4 ? (
-              <p>Step 4 - Commit: Preview is complete. Confirm import to write rows and queue alert refresh.</p>
+              <p>Step 4: The file is fine. Press Import to add the rows.</p>
             ) : null}
           </div>
           <input data-testid="csv-file-input" type="file" accept=".csv" onChange={(event) => void onFileSelected(event.target.files?.[0] ?? null)} />
@@ -111,15 +111,15 @@ export function TransactionsImportDialog({
             <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
               <div className="space-y-3">
                 <div className="rounded-xl border border-border/70 p-3">
-                  <p className="text-sm font-medium">Saved profiles</p>
+                  <p className="text-sm font-medium">Saved column setups</p>
                   <div className="mt-2 grid gap-2 md:grid-cols-[1fr_auto_auto]">
                     <Select
                       value={selectedProfileId || "__none__"}
                       onValueChange={onSelectProfile}
                     >
-                      <SelectTrigger><SelectValue placeholder="Use saved profile" /></SelectTrigger>
+                      <SelectTrigger><SelectValue placeholder="Use a saved setup" /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__none__">No profile</SelectItem>
+                        <SelectItem value="__none__">None</SelectItem>
                         {profiles.map((profile) => (
                           <SelectItem key={profile.id} value={profile.id}>
                             {profile.name}{profile.user_id === null ? " (shared)" : ""}
@@ -137,15 +137,15 @@ export function TransactionsImportDialog({
                   </div>
                   <div className="mt-2 grid gap-2 md:grid-cols-[1fr_auto_auto]">
                     <Input
-                      placeholder="Profile name"
+                      placeholder="Name, for example My bank"
                       value={profileName}
                       onChange={(event) => setProfileName(event.target.value)}
                     />
                     <Select value={profileShared ? "shared" : "personal"} onValueChange={(value) => setProfileShared(value === "shared")}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="personal">Personal</SelectItem>
-                        <SelectItem value="shared">Shared</SelectItem>
+                        <SelectItem value="personal">Only for me</SelectItem>
+                        <SelectItem value="shared">For everyone</SelectItem>
                       </SelectContent>
                     </Select>
                     <Button
@@ -153,11 +153,11 @@ export function TransactionsImportDialog({
                       disabled={profileName.trim().length === 0 || requiredMissing.length > 0 || saveProfilePending}
                       onClick={() => void onSaveProfile()}
                     >
-                      {selectedProfileExists ? "Update profile" : "Save profile"}
+                      {selectedProfileExists ? "Save changes" : "Save setup"}
                     </Button>
                   </div>
                 </div>
-                <p className="text-sm font-medium">Column mapping</p>
+                <p className="text-sm font-medium">Which column is what?</p>
                 {csvFields.map((field) => (
                   <div key={field.key} className="space-y-1">
                     <p className="text-xs text-muted-foreground">{field.label} {field.required ? "*" : "(optional)"}</p>
@@ -165,22 +165,19 @@ export function TransactionsImportDialog({
                       value={mapping[field.key] || "__none__"}
                       onValueChange={(value) => setMapping({ ...mapping, [field.key]: value === "__none__" ? "" : value })}
                     >
-                      <SelectTrigger data-testid={`csv-map-${field.key}`}><SelectValue placeholder={`Select ${field.label} column`} /></SelectTrigger>
+                      <SelectTrigger data-testid={`csv-map-${field.key}`}><SelectValue placeholder={`Choose the ${field.label} column`} /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__none__">Not mapped</SelectItem>
+                        <SelectItem value="__none__">Not in my file</SelectItem>
                         {csvHeaders.map((header) => <SelectItem key={`${field.key}-${header}`} value={header}>{header}</SelectItem>)}
                       </SelectContent>
                     </Select>
                   </div>
                 ))}
-                {requiredMissing.length > 0 ? <InlineErrorBanner message={`Missing required mappings: ${requiredMissing.join(", ")}`} /> : null}
+                {requiredMissing.length > 0 ? <InlineErrorBanner message={`Choose a column for: ${requiredMissing.join(", ")}`} /> : null}
                 <div
                   data-testid="csv-action-footer"
-                  className="sticky bottom-0 z-20 -mx-3 mt-2 space-y-2 border-t border-border/70 bg-background/95 px-3 pb-1 pt-3 backdrop-blur"
+                  className="sticky bottom-0 z-20 -mx-3 mt-2 space-y-2 border-t border-border/70 bg-card px-3 pb-1 pt-3"
                 >
-                  <p className="text-xs text-muted-foreground">
-                    Validation summary: {requiredMissing.length > 0 ? `Missing ${requiredMissing.join(", ")}` : "All required fields mapped"}
-                  </p>
                   <div className="flex flex-wrap gap-2">
                     <Button
                       data-testid="csv-preview-button"
@@ -188,25 +185,24 @@ export function TransactionsImportDialog({
                       disabled={requiredMissing.length > 0 || csvBusy}
                       onClick={() => void onPreview()}
                     >
-                      Preview Import
+                      Check the file
                     </Button>
                     <Button
                       data-testid="csv-confirm-button"
                       disabled={requiredMissing.length > 0 || csvBusy || !csvPreview}
                       onClick={() => void onConfirm()}
                     >
-                      Confirm Import
+                      Import
                     </Button>
                   </div>
-                  {csvPreview ? <p className="text-sm text-muted-foreground">Rows: {csvPreview.rows} | Duplicates detected by backend: {csvPreview.detected_duplicates}</p> : null}
-                  {!csvPreview ? (
-                    <p className="text-sm text-muted-foreground">Run Preview Import before committing.</p>
+                  {csvPreview ? <p className="text-sm text-muted-foreground">{csvPreview.rows} rows found. {csvPreview.detected_duplicates} of them are already in your list and will be left out.</p> : null}
+                  {localDupes > 0 ? (
+                    <p className="text-sm text-muted-foreground">{localDupes} rows appear more than once in this file.</p>
                   ) : null}
-                  <p className="text-sm text-muted-foreground">Local duplicate hints: {localDupes}</p>
                 </div>
               </div>
               <div className="space-y-3">
-                <p className="text-sm font-medium">Preview</p>
+                <p className="text-sm font-medium">First rows</p>
                 <div className="max-h-[420px] overflow-auto rounded-2xl border border-border">
                   <table className="w-full text-xs">
                     <thead className="sticky top-0 bg-muted">

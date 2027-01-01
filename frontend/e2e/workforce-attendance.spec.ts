@@ -8,16 +8,16 @@ test.describe("workforce attendance", () => {
     const mainTitle = page.getByRole("heading", { name: "Attendance", exact: true });
     await expect(
       mainTitle
-        .or(page.getByRole("heading", { name: "Select an organization to manage attendance." }))
-        .or(page.getByRole("heading", { name: "Attendance failed to load" })),
+        .or(page.getByRole("heading", { name: "Add your business first" }))
+        .or(page.getByRole("heading", { name: "Attendance could not be loaded" })),
     ).toBeVisible({ timeout: 60_000 });
 
     if (await mainTitle.isVisible()) {
-      await expect(page.getByRole("tab", { name: "Daily log" })).toBeVisible();
+      await expect(page.getByRole("tab", { name: "Day" })).toBeVisible();
       await expect(page.getByRole("tab", { name: "Calendar" })).toBeVisible();
       await expect(page.getByRole("tab", { name: "Shifts" })).toBeVisible();
       await expect(page.getByRole("tab", { name: "Corrections" })).toBeVisible();
-      await expect(page.getByText(/Tip: use manual entry/i)).toBeVisible();
+      await expect(page.getByText(/Somebody absent or working from home/)).toBeVisible();
     }
   });
 });

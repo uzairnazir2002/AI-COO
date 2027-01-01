@@ -5,230 +5,83 @@ from decimal import Decimal
 from sqlalchemy import and_, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.business_time import org_today
 from app.domain.models.alert import Alert
 from app.domain.models.location import Location
-from app.domain.models.monthly_aggregate import MonthlyAggregate
 from app.domain.models.organization_setting import OrganizationSetting
 from app.domain.models.transaction import Transaction
+
+_REVENUE = func.coalesce(
+    func.sum(case((Transaction.type == "REVENUE", Transaction.amount), else_=0)), 0
+).label("revenue")
+_EXPENSE = func.coalesce(
+    func.sum(case((Transaction.type == "EXPENSE", Transaction.amount), else_=0)), 0
+).label("expense")
 
 
 class AnalyticsRepo:
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    async def month_totals(self, org_id: uuid.UUID, month: date) -> tuple[Decimal, Decimal]:
-        q = await self.db.execute(
-            select(MonthlyAggregate).where(MonthlyAggregate.org_id == org_id, MonthlyAggregate.year_month == month)
-        )
-        row = q.scalar_one_or_none()
-        if row is None:
-            return Decimal("0"), Decimal("0")
-        return row.revenue_total, row.expense_total
+    async def today(self, org_id: uuid.UUID) -> date:
+        return await org_today(self.db, org_id)
 
-    async def summary_snapshot(
-        self,
-        org_id: uuid.UUID,
-        month: date,
-        *,
-        location_id: uuid.UUID | None = None,
-    ) -> dict[str, Decimal | int]:
-        if location_id is not None:
-            return await self.summary_snapshot_for_location(org_id=org_id, month=month, location_id=location_id)
-        row = await self.db.execute(
-            select(
-                func.coalesce(
-                    select(OrganizationSetting.starting_cash).where(OrganizationSetting.org_id == org_id).scalar_subquery(),
-                    0,
-                ).label("starting_cash"),
-                func.coalesce(
-                    select(func.sum(MonthlyAggregate.revenue_total))
-                    .where(MonthlyAggregate.org_id == org_id)
-                    .scalar_subquery(),
-                    0,
-                ).label("revenue_total"),
-                func.coalesce(
-                    select(func.sum(MonthlyAggregate.expense_total))
-                    .where(MonthlyAggregate.org_id == org_id)
-                    .scalar_subquery(),
-                    0,
-                ).label("expense_total"),
-                func.coalesce(
-                    select(MonthlyAggregate.revenue_total)
-                    .where(MonthlyAggregate.org_id == org_id, MonthlyAggregate.year_month == month)
-                    .scalar_subquery(),
-                    0,
-                ).label("revenue_mtd"),
-                func.coalesce(
-                    select(MonthlyAggregate.expense_total)
-                    .where(MonthlyAggregate.org_id == org_id, MonthlyAggregate.year_month == month)
-                    .scalar_subquery(),
-                    0,
-                ).label("expense_mtd"),
-                func.coalesce(
-                    select(func.count()).select_from(Alert).where(Alert.org_id == org_id, Alert.status == "OPEN").scalar_subquery(),
-                    0,
-                ).label("alerts_open"),
-            )
-        )
-        data = row.mappings().first() or {}
-        return {
-            "starting_cash": Decimal(data.get("starting_cash") or 0),
-            "revenue_total": Decimal(data.get("revenue_total") or 0),
-            "expense_total": Decimal(data.get("expense_total") or 0),
-            "revenue_mtd": Decimal(data.get("revenue_mtd") or 0),
-            "expense_mtd": Decimal(data.get("expense_mtd") or 0),
-            "alerts_open": int(data.get("alerts_open") or 0),
-        }
-
-    async def summary_snapshot_for_location(
-        self,
-        *,
-        org_id: uuid.UUID,
-        month: date,
-        location_id: uuid.UUID,
-    ) -> dict[str, Decimal | int]:
-        month_start = date(month.year, month.month, 1)
-        if month_start.month == 12:
-            month_end_exclusive = date(month_start.year + 1, 1, 1)
-        else:
-            month_end_exclusive = date(month_start.year, month_start.month + 1, 1)
-
-        revenue_total = await self.db.scalar(
-            select(func.coalesce(func.sum(Transaction.amount), 0)).where(
-                Transaction.org_id == org_id,
-                Transaction.location_id == location_id,
-                Transaction.type == "REVENUE",
-            )
-        )
-        expense_total = await self.db.scalar(
-            select(func.coalesce(func.sum(Transaction.amount), 0)).where(
-                Transaction.org_id == org_id,
-                Transaction.location_id == location_id,
-                Transaction.type == "EXPENSE",
-            )
-        )
-        revenue_mtd = await self.db.scalar(
-            select(func.coalesce(func.sum(Transaction.amount), 0)).where(
-                Transaction.org_id == org_id,
-                Transaction.location_id == location_id,
-                Transaction.type == "REVENUE",
-                Transaction.date >= month_start,
-                Transaction.date < month_end_exclusive,
-            )
-        )
-        expense_mtd = await self.db.scalar(
-            select(func.coalesce(func.sum(Transaction.amount), 0)).where(
-                Transaction.org_id == org_id,
-                Transaction.location_id == location_id,
-                Transaction.type == "EXPENSE",
-                Transaction.date >= month_start,
-                Transaction.date < month_end_exclusive,
-            )
-        )
-        alerts_open = await self.db.scalar(
-            select(func.count())
-            .select_from(Alert)
-            .where(
-                Alert.org_id == org_id,
-                Alert.location_id == location_id,
-                Alert.status == "OPEN",
-            )
-        )
-        return {
-            "starting_cash": Decimal("0"),
-            "revenue_total": Decimal(revenue_total or 0),
-            "expense_total": Decimal(expense_total or 0),
-            "revenue_mtd": Decimal(revenue_mtd or 0),
-            "expense_mtd": Decimal(expense_mtd or 0),
-            "alerts_open": int(alerts_open or 0),
-        }
-
-    async def cash_balance(self, org_id: uuid.UUID, *, location_id: uuid.UUID | None = None) -> Decimal:
-        if location_id is not None:
-            rev = await self.db.scalar(
-                select(func.coalesce(func.sum(Transaction.amount), 0)).where(
-                    Transaction.org_id == org_id,
-                    Transaction.location_id == location_id,
-                    Transaction.type == "REVENUE",
-                )
-            )
-            exp = await self.db.scalar(
-                select(func.coalesce(func.sum(Transaction.amount), 0)).where(
-                    Transaction.org_id == org_id,
-                    Transaction.location_id == location_id,
-                    Transaction.type == "EXPENSE",
-                )
-            )
-            return Decimal(rev or 0) - Decimal(exp or 0)
-        start = await self.db.scalar(
+    async def starting_cash(self, org_id: uuid.UUID) -> Decimal:
+        value = await self.db.scalar(
             select(OrganizationSetting.starting_cash).where(OrganizationSetting.org_id == org_id)
         )
-        rev = await self.db.scalar(
-            select(func.coalesce(func.sum(Transaction.amount), 0)).where(
-                Transaction.org_id == org_id, Transaction.type == "REVENUE"
-            )
-        )
-        exp = await self.db.scalar(
-            select(func.coalesce(func.sum(Transaction.amount), 0)).where(
-                Transaction.org_id == org_id, Transaction.type == "EXPENSE"
-            )
-        )
-        return Decimal(start or 0) + Decimal(rev or 0) - Decimal(exp or 0)
+        return Decimal(value or 0)
 
-    async def monthly_lookback(
+    async def totals(
         self,
         org_id: uuid.UUID,
-        months: int,
         *,
+        from_date: date | None = None,
+        to_date: date,
         location_id: uuid.UUID | None = None,
-    ) -> list[MonthlyAggregate]:
-        if location_id is None:
-            q = await self.db.execute(
-                select(MonthlyAggregate)
-                .where(MonthlyAggregate.org_id == org_id)
-                .order_by(MonthlyAggregate.year_month.desc())
-                .limit(months)
-            )
-            return list(q.scalars().all())
+    ) -> tuple[Decimal, Decimal]:
+        """Revenue and expenses dated from `from_date` (or the very beginning) up to and including `to_date`."""
+        filters = [Transaction.org_id == org_id, Transaction.date <= to_date]
+        if from_date is not None:
+            filters.append(Transaction.date >= from_date)
+        if location_id is not None:
+            filters.append(Transaction.location_id == location_id)
+        row = (await self.db.execute(select(_REVENUE, _EXPENSE).where(*filters))).one()
+        return Decimal(row.revenue), Decimal(row.expense)
 
-        rows = await self.db.execute(
-            select(
-                func.date_trunc("month", Transaction.date).label("month_start"),
-                func.coalesce(
-                    func.sum(case((Transaction.type == "REVENUE", Transaction.amount), else_=0)),
-                    0,
-                ).label("revenue_total"),
-                func.coalesce(
-                    func.sum(case((Transaction.type == "EXPENSE", Transaction.amount), else_=0)),
-                    0,
-                ).label("expense_total"),
-            )
-            .where(
-                Transaction.org_id == org_id,
-                Transaction.location_id == location_id,
-            )
-            .group_by("month_start")
-            .order_by(func.date_trunc("month", Transaction.date).desc())
-            .limit(months)
-        )
-        out: list[MonthlyAggregate] = []
-        for month_start, revenue_total, expense_total in rows.all():
-            out.append(
-                MonthlyAggregate(
-                    org_id=org_id,
-                    year_month=month_start.date(),
-                    revenue_total=Decimal(revenue_total or 0),
-                    expense_total=Decimal(expense_total or 0),
-                    net_total=Decimal(revenue_total or 0) - Decimal(expense_total or 0),
-                )
-            )
-        return out
+    async def first_transaction_date(
+        self, org_id: uuid.UUID, *, location_id: uuid.UUID | None = None
+    ) -> date | None:
+        filters = [Transaction.org_id == org_id]
+        if location_id is not None:
+            filters.append(Transaction.location_id == location_id)
+        return await self.db.scalar(select(func.min(Transaction.date)).where(*filters))
 
-    async def alerts_open_count(self, org_id: uuid.UUID) -> int:
-        c = await self.db.scalar(
-            select(func.count()).select_from(Alert).where(Alert.org_id == org_id, Alert.status == "OPEN")
-        )
-        return int(c or 0)
+    async def totals_by_month(
+        self,
+        org_id: uuid.UUID,
+        *,
+        from_month: date,
+        before_month: date,
+        location_id: uuid.UUID | None = None,
+    ) -> dict[date, tuple[Decimal, Decimal]]:
+        """Revenue and expenses per calendar month. Months without transactions are left out."""
+        month = func.date_trunc("month", Transaction.date).label("month")
+        filters = [
+            Transaction.org_id == org_id,
+            Transaction.date >= from_month,
+            Transaction.date < before_month,
+        ]
+        if location_id is not None:
+            filters.append(Transaction.location_id == location_id)
+        rows = await self.db.execute(select(month, _REVENUE, _EXPENSE).where(*filters).group_by(month))
+        return {row.month.date(): (Decimal(row.revenue), Decimal(row.expense)) for row in rows}
+
+    async def alerts_open_count(self, org_id: uuid.UUID, *, location_id: uuid.UUID | None = None) -> int:
+        filters = [Alert.org_id == org_id, Alert.status == "OPEN"]
+        if location_id is not None:
+            filters.append(Alert.location_id == location_id)
+        return int(await self.db.scalar(select(func.count()).select_from(Alert).where(*filters)) or 0)
 
     async def location_benchmark(self, org_id: uuid.UUID, from_date: date, to_date: date) -> dict:
         rows = await self.db.execute(

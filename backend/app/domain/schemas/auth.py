@@ -69,6 +69,8 @@ class MeOrg(BaseModel):
     org_id: uuid.UUID
     role: str
     name: str
+    currency: str
+    timezone: str
 
 
 class MeUser(BaseModel):

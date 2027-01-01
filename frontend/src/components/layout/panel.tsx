@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils/cn";
 
-export function Panel({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <section className={cn("rounded-3xl border border-border/70 bg-card/85 shadow-sm", className)}>{children}</section>;
+export function Panel({ className, ...props }: React.ComponentProps<"section">) {
+  return <section className={cn("rounded-2xl border border-border bg-card shadow-sm", className)} {...props} />;
 }
 
 export function PanelHeader({ className, children }: { className?: string; children: React.ReactNode }) {

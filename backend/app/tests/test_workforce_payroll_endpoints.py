@@ -8,6 +8,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.tests.fakes import FakeAlertRefreshService, ignore_cache_delete
+
 
 class _FakeAuditRepo:
     def __init__(self, _db):
@@ -99,6 +101,9 @@ def _build_app(*, monkeypatch, payroll_module, role="OWNER"):
         async def commit(self):
             return None
 
+        async def scalar(self, _query):
+            return None
+
     async def fake_user():
         return SimpleNamespace(id=uuid.uuid4(), email="user@example.com", is_active=True)
 
@@ -116,6 +121,8 @@ def _build_app(*, monkeypatch, payroll_module, role="OWNER"):
     app.dependency_overrides[shared_deps.get_current_user] = fake_user
     monkeypatch.setattr(payroll_module, "get_org_context", fake_ctx)
     monkeypatch.setattr(payroll_module, "AuditRepo", _FakeAuditRepo)
+    monkeypatch.setattr(payroll_module, "AlertRefreshService", FakeAlertRefreshService)
+    monkeypatch.setattr(payroll_module, "cache_delete_prefix", ignore_cache_delete)
     monkeypatch.setattr(payroll_module, "_svc", lambda _db: _FakePayrollService())
 
     return app

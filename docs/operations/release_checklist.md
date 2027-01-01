@@ -42,7 +42,7 @@ Env-gated suites (required for full production candidate):
 
 ## 5. AI Live-Mode Readiness (When Enabled)
 
-- [ ] `AI_PROVIDER=openai` configured in staging/prod as intended.
+- [ ] `AI_PROVIDER` and, before going public, `AI_COUNTRY_HEADER` configured in staging/prod as intended.
 - [ ] `GET /api/v1/ai/health` returns healthy provider state.
 - [ ] Live-mode verification script passes:
   - `python scripts/ops/verify_ai_live_mode.py --api-base-url <url>/api/v1 --database-url <db_url> --live-check --verify-fallback-test --fallback-test-path backend/app/tests/test_ai_service.py::test_ai_service_falls_back_on_provider_error`

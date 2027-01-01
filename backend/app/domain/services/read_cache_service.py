@@ -38,6 +38,11 @@ def analytics_summary_cache_prefix(org_id: uuid.UUID) -> str:
     return f"cache:v1:analytics:summary:{org_id}:"
 
 
+def ai_summary_cache_key(org_id: uuid.UUID, metrics: dict) -> str:
+    digest = hashlib.sha256(json.dumps(metrics, sort_keys=True).encode("utf-8")).hexdigest()
+    return f"cache:v1:ai-summary:{org_id}:{digest}"
+
+
 def transactions_cache_key(
     org_id: uuid.UUID,
     from_date: date | None,

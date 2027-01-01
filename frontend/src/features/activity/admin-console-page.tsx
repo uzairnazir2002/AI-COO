@@ -193,7 +193,7 @@ export function AdminConsolePage() {
       />
 
       {!isOwner(role) ? (
-        <div className="rounded-[24px] border border-border/70 bg-card/60 p-4 text-sm text-muted-foreground">
+        <div className="rounded-xl border border-border/70 bg-card p-4 text-sm text-muted-foreground">
           Owner-only admin tooling is hidden for your role. You can still review job history in the Jobs tab.
         </div>
       ) : null}

@@ -38,8 +38,8 @@ export function GlobalApiFeedback() {
         if (now - lastNetworkToastAt.current > 5000) {
           lastNetworkToastAt.current = now;
           toast.toast({
-            title: "Network request failed",
-            description: "Check backend availability and CORS/API URL settings.",
+            title: "No connection to the app",
+            description: "Check your internet. We will keep trying.",
             variant: "warning",
           });
         }
@@ -54,8 +54,8 @@ export function GlobalApiFeedback() {
         clearSession();
         queryClient.clear();
         toast.toast({
-          title: "Session expired",
-          description: "Please sign in again to continue.",
+          title: "You were signed out",
+          description: "Please sign in again.",
           variant: "warning",
         });
         setOpen(true);
@@ -69,11 +69,11 @@ export function GlobalApiFeedback() {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[130] flex items-center justify-center bg-background/60 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-[24px] border border-border bg-card p-6 shadow-2xl">
-        <h2 className="text-xl font-semibold">Session expired</h2>
+    <div className="fixed inset-0 z-[130] flex items-center justify-center bg-background p-4 backdrop-blur-sm">
+      <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-2xl">
+        <h2 className="text-xl font-semibold">You were signed out</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Your authentication session ended. Re-login to resume from where you left off.
+          It was a while ago that you signed in. Sign in again and you come back to this page.
         </p>
         <div className="mt-5 flex justify-end">
           <Button
@@ -86,10 +86,10 @@ export function GlobalApiFeedback() {
               router.replace(`/auth/login?return_to=${encodeURIComponent(target)}`);
             }}
           >
-            Re-login
+            Sign in
           </Button>
           <Button variant="outline" className="ml-2" onClick={() => setOpen(false)}>
-            Dismiss
+            Not now
           </Button>
         </div>
       </div>

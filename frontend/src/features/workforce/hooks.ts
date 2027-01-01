@@ -1210,15 +1210,18 @@ export function useMarkPaidWorkforcePayrollPeriod() {
   const role = useAppStore((s) => s.orgs.find((o) => o.org_id === s.selectedOrgId)?.role);
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (periodId: string) => {
+    mutationFn: async ({ periodId, recordExpense }: { periodId: string; recordExpense: boolean }) => {
       requireOwner(orgId, role, "Only owners can mark payroll paid.");
       const out = await api<WorkforcePayrollPeriod>(apiPaths.workforcePayrollMarkPaid(periodId), {
         method: "POST",
-        body: JSON.stringify({}),
+        body: JSON.stringify({ record_expense: recordExpense }),
       });
       return workforcePayrollPeriodSchema.parse(out);
     },
-    onSuccess: async (_data, periodId) => {
+    onSuccess: async (_data, { periodId }) => {
+      for (const key of ["transactions", "summary", "cashflow", "runway", "forecast", "alerts", "budgetVariance"]) {
+        await qc.invalidateQueries({ queryKey: [key] });
+      }
       await qc.invalidateQueries({ queryKey: qk.workforcePayrollPeriods(orgId || "") });
       await qc.invalidateQueries({ queryKey: qk.workforcePayrollEntries(orgId || "", periodId) });
     },

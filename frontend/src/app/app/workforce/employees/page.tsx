@@ -21,6 +21,7 @@ import {
   useWorkforceTitles,
 } from "@/features/workforce/hooks";
 import { EmployeeDialog } from "@/features/workforce/panels/employee-dialog";
+import { plainWords } from "@/lib/ux/labels";
 import { useAppStore } from "@/store/appStore";
 
 export default function WorkforceEmployeesPage() {
@@ -52,10 +53,9 @@ export default function WorkforceEmployeesPage() {
   if (!orgId) {
     return (
       <EmptyState
-        eyebrow="Employees"
-        title="Select an organization to view employees."
-        description="Employees are org-scoped. Pick an organization from the header, then return here."
-        actions={[{ label: "Go to workforce", href: "/app/workforce" }]}
+        title="Add your business first"
+        description="Then you can add the people who work for you."
+        actions={[{ label: "Back to Team", href: "/app/workforce" }]}
       />
     );
   }
@@ -63,7 +63,7 @@ export default function WorkforceEmployeesPage() {
   if (employees.error) {
     return (
       <ErrorState
-        title="Employees failed to load"
+        title="Employees could not be loaded"
         description={employees.error instanceof Error ? employees.error.message : String(employees.error)}
         onRetry={() => void employees.refetch()}
       />
@@ -79,9 +79,8 @@ export default function WorkforceEmployeesPage() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        eyebrow="Workforce"
         title="Employees"
-        description="Directory with org-safe visibility and quick filters."
+        description="Everybody who works for you."
         actions={
           canEdit(role) ? (
             <Button onClick={() => setShowCreate(true)}>
@@ -89,18 +88,18 @@ export default function WorkforceEmployeesPage() {
               Add employee
             </Button>
           ) : (
-            <PermissionState message="You have read-only access. Ask an owner/editor to add or edit employees." />
+            <PermissionState message="You can look, but only an owner or editor can change this." />
           )
         }
       />
 
-      <div className="flex flex-col gap-3 rounded-[22px] border border-border/70 bg-card/60 p-4 md:flex-row md:items-center">
+      <div className="flex flex-col gap-3 rounded-xl border border-border/70 bg-card p-4 md:flex-row md:items-center">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search name, email, or employee code"
+            placeholder="Search name, email or code"
             className="h-10 pl-9"
           />
         </div>
@@ -121,7 +120,7 @@ export default function WorkforceEmployeesPage() {
           <Select value={titleId} onValueChange={setTitleId}>
             <SelectTrigger className="h-10 w-full md:w-56"><SelectValue placeholder="Title" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="__all__">All titles</SelectItem>
+              <SelectItem value="__all__">All job titles</SelectItem>
               {(titles.data ?? []).map((t) => (
                 <SelectItem key={t.id} value={t.id}>
                   {t.name}{t.is_active ? "" : " (inactive)"}
@@ -136,8 +135,8 @@ export default function WorkforceEmployeesPage() {
               <SelectItem value="__all__">All statuses</SelectItem>
               <SelectItem value="ACTIVE">Active</SelectItem>
               <SelectItem value="ON_LEAVE">On leave</SelectItem>
-              <SelectItem value="OFFBOARDED">Offboarded</SelectItem>
-              <SelectItem value="TERMINATED">Terminated</SelectItem>
+              <SelectItem value="OFFBOARDED">Left</SelectItem>
+              <SelectItem value="TERMINATED">Dismissed</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -146,14 +145,13 @@ export default function WorkforceEmployeesPage() {
       {loading ? (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" aria-busy="true" aria-label="Loading employees">
           {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-28 w-full rounded-[22px]" />
+            <Skeleton key={i} className="h-28 w-full rounded-xl" />
           ))}
         </div>
       ) : items.length === 0 ? (
         <EmptyState
-          eyebrow="Employees"
-          title="No employees yet."
-          description="Create your first employee to start tracking workforce operations."
+          title="No employees yet"
+          description="Add the first person to keep track of time, leave and pay."
           actions={canEdit(role) ? [{ label: "Add employee", onClick: () => setShowCreate(true) }] : []}
         />
       ) : (
@@ -166,7 +164,7 @@ export default function WorkforceEmployeesPage() {
               <Link
                 key={emp.id}
                 href={`/app/workforce/employees/${emp.id}`}
-                className="rounded-[22px] border border-border/70 bg-card/70 p-4 transition hover:border-primary/30 hover:shadow-sm"
+                className="rounded-xl border border-border/70 bg-card p-4 transition hover:border-primary/30 hover:shadow-sm"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -179,20 +177,14 @@ export default function WorkforceEmployeesPage() {
                     </p>
                   </div>
                   <div className="shrink-0 rounded-full border border-border/70 bg-muted/40 px-3 py-1 text-xs">
-                    {emp.employment_status}
+                    {plainWords(emp.employment_status)}
                   </div>
                 </div>
-                <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
-                  <span className="rounded-full border border-border/70 bg-background/40 px-2 py-1">
-                    {dept?.name ?? "No department"}
-                  </span>
-                  <span className="rounded-full border border-border/70 bg-background/40 px-2 py-1">
-                    {title?.name ?? "No title"}
-                  </span>
-                  <span className="rounded-full border border-border/70 bg-background/40 px-2 py-1">
-                    {location?.name ?? "All locations"}
-                  </span>
-                </div>
+                {[title?.name, dept?.name, location?.name].some(Boolean) ? (
+                  <p className="mt-3 truncate text-sm text-muted-foreground">
+                    {[title?.name, dept?.name, location?.name].filter(Boolean).join(", ")}
+                  </p>
+                ) : null}
               </Link>
             );
           })}

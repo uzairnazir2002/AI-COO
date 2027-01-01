@@ -4,17 +4,24 @@ import { useLayoutEffect, useState } from "react";
 
 /** Matches Tailwind default `md` screen. */
 export const MD_BREAKPOINT_PX = 768;
+/** Matches Tailwind default `lg` screen. */
+export const LG_BREAKPOINT_PX = 1024;
 
-/** True when viewport is at least Tailwind's `md` breakpoint. */
-export function useIsMdUp() {
-  const [isMdUp, setIsMdUp] = useState(false);
+function useIsWiderThan(minimum: number) {
+  const [isWider, setIsWider] = useState(false);
 
   useLayoutEffect(() => {
-    const sync = () => setIsMdUp(window.innerWidth >= MD_BREAKPOINT_PX);
+    const sync = () => setIsWider(window.innerWidth >= minimum);
     sync();
     window.addEventListener("resize", sync);
     return () => window.removeEventListener("resize", sync);
-  }, []);
+  }, [minimum]);
 
-  return isMdUp;
+  return isWider;
 }
+
+/** True when viewport is at least Tailwind's `md` breakpoint. */
+export const useIsMdUp = () => useIsWiderThan(MD_BREAKPOINT_PX);
+
+/** True when there is room for a wide table beside the menu. */
+export const useIsLgUp = () => useIsWiderThan(LG_BREAKPOINT_PX);

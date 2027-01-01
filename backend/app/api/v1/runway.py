@@ -9,7 +9,7 @@ from app.domain.models.user import User
 from app.domain.repos.analytics_repo import AnalyticsRepo
 from app.domain.repos.location_repo import LocationRepo
 from app.domain.schemas.analytics import RunwayOut
-from app.domain.services.analytics_service import AnalyticsService
+from app.domain.services.analytics_service import HISTORY_MONTHS, AnalyticsService
 from app.domain.services.errors import NotFoundError
 from app.domain.services.location_service import LocationService
 
@@ -20,8 +20,7 @@ router = APIRouter()
 async def runway(
     org_id: uuid.UUID = Query(...),
     location_id: uuid.UUID | None = Query(default=None),
-    lookback_months: int = 6,
-    conservative: bool = False,
+    lookback_months: int = Query(default=HISTORY_MONTHS, ge=1, le=24),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -39,7 +38,6 @@ async def runway(
     out = await AnalyticsService(AnalyticsRepo(db)).runway(
         org_id,
         lookback_months,
-        conservative,
         location_id=location_id,
     )
     return RunwayOut(**out)

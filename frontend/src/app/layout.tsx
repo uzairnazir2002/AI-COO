@@ -19,7 +19,7 @@ const displayFont = Space_Grotesk({
 
 export const metadata: Metadata = {
   title: "AI COO",
-  description: "Executive finance cockpit for multi-tenant teams",
+  description: "See how your business is doing: cash, costs, team and stock in one place, with an assistant that answers from your own numbers.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

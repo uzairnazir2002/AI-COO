@@ -68,14 +68,6 @@ class _FakeAlertRefreshService:
         return SimpleNamespace(task_id="recalc-alerts-job", status="PENDING", enqueued=True)
 
 
-class _FakeNotificationService:
-    def __init__(self, _repo):
-        pass
-
-    async def create_org_notification(self, **_kwargs):
-        return None
-
-
 @pytest.fixture
 def inventory_module(monkeypatch):
     monkeypatch.setenv("SECRET_KEY", "test")
@@ -114,8 +106,6 @@ def _app(monkeypatch, module, role="OWNER"):
     monkeypatch.setattr(module, "LocationRepo", lambda _db: object())
     monkeypatch.setattr(module, "AlertRefreshService", _FakeAlertRefreshService)
     monkeypatch.setattr(module, "JobRepo", lambda _db: object())
-    monkeypatch.setattr(module, "NotificationService", _FakeNotificationService)
-    monkeypatch.setattr(module, "NotificationRepo", lambda _db: object())
     return app
 
 

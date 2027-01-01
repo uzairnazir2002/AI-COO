@@ -99,7 +99,6 @@ class _FakeTxService:
 
 
 _ALERT_REFRESH_CALLS: list[dict] = []
-_NOTIFICATION_CALLS: list[dict] = []
 
 
 class _FakeAlertRefreshService:
@@ -109,15 +108,6 @@ class _FakeAlertRefreshService:
     async def enqueue_recalc(self, **kwargs):
         _ALERT_REFRESH_CALLS.append(kwargs)
         return SimpleNamespace(task_id="recalc-alerts-job", status="PENDING", enqueued=True)
-
-
-class _FakeNotificationService:
-    def __init__(self, _repo):
-        pass
-
-    async def create_org_notification(self, **kwargs):
-        _NOTIFICATION_CALLS.append(kwargs)
-        return None
 
 
 def _app(monkeypatch, module, role: str = "OWNER"):
@@ -152,8 +142,6 @@ def _app(monkeypatch, module, role: str = "OWNER"):
     monkeypatch.setattr(module, "IdempotencyRepo", lambda _db: object())
     monkeypatch.setattr(module, "AlertRefreshService", _FakeAlertRefreshService)
     monkeypatch.setattr(module, "JobRepo", lambda _db: object())
-    monkeypatch.setattr(module, "NotificationRepo", lambda _db: object())
-    monkeypatch.setattr(module, "NotificationService", _FakeNotificationService)
 
     async def _noop_cache_delete(_prefix):
         return None
@@ -164,7 +152,6 @@ def _app(monkeypatch, module, role: str = "OWNER"):
 
 def test_transaction_mutations_enqueue_alert_recalc(monkeypatch, transactions_module):
     _ALERT_REFRESH_CALLS.clear()
-    _NOTIFICATION_CALLS.clear()
     _FakeIdempotencyService.replay = None
     fake_tx = _FakeTxService()
     monkeypatch.setattr(transactions_module, "TransactionService", lambda *args, **kwargs: fake_tx)
@@ -212,9 +199,6 @@ def test_transaction_mutations_enqueue_alert_recalc(monkeypatch, transactions_mo
         "transaction.delete",
         "transaction.bulk_remap_category",
     ]
-    assert len(_NOTIFICATION_CALLS) == 4
-    assert _NOTIFICATION_CALLS[0]["metadata_json"]["source"] == "transaction.create"
-    assert _NOTIFICATION_CALLS[-1]["metadata_json"]["source"] == "transaction.bulk_remap_category"
     assert fake_tx.actions == [
         ("create", org_id),
         ("update", org_id),
@@ -225,7 +209,6 @@ def test_transaction_mutations_enqueue_alert_recalc(monkeypatch, transactions_mo
 
 def test_transaction_create_idempotent_replay_skips_enqueue(monkeypatch, transactions_module):
     _ALERT_REFRESH_CALLS.clear()
-    _NOTIFICATION_CALLS.clear()
     _FakeIdempotencyService.replay = SimpleNamespace(status_code=200, response_json={"transaction": {"id": "replayed"}})
     fake_tx = _FakeTxService()
     monkeypatch.setattr(transactions_module, "TransactionService", lambda *args, **kwargs: fake_tx)
@@ -245,14 +228,12 @@ def test_transaction_create_idempotent_replay_skips_enqueue(monkeypatch, transac
     assert res.status_code == 200, res.text
     assert res.json()["transaction"]["id"] == "replayed"
     assert _ALERT_REFRESH_CALLS == []
-    assert _NOTIFICATION_CALLS == []
     assert fake_tx.actions == []
     _FakeIdempotencyService.replay = None
 
 
 def test_bulk_remap_zero_updates_does_not_enqueue(monkeypatch, transactions_module):
     _ALERT_REFRESH_CALLS.clear()
-    _NOTIFICATION_CALLS.clear()
     _FakeIdempotencyService.replay = None
     fake_tx = _FakeTxService()
     fake_tx.bulk_updated = 0
@@ -268,4 +249,3 @@ def test_bulk_remap_zero_updates_does_not_enqueue(monkeypatch, transactions_modu
     assert res.status_code == 200, res.text
     assert res.json()["updated_count"] == 0
     assert _ALERT_REFRESH_CALLS == []
-    assert _NOTIFICATION_CALLS == []

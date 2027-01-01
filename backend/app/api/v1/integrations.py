@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, get_org_context
+from app.core.business_time import org_today
 from app.core.config import get_settings
 from app.db.session import get_db
 from app.domain.models.user import User
@@ -29,6 +30,7 @@ from app.domain.schemas.integrations import (
 from app.domain.services.bank_integration_service import BankIntegrationService
 from app.domain.services.bank_provider import verify_plaid_webhook
 from app.domain.services.payment_integration_service import PaymentIntegrationService
+from app.jobs.dispatch import dispatch_after_commit
 from app.jobs.tasks.banks import sync_bank_connection
 
 router = APIRouter()
@@ -166,10 +168,11 @@ async def enqueue_bank_sync(
     if existing_job and existing_job.status in {"PENDING", "RUNNING", "RETRYING"}:
         return BankSyncEnqueueOut(job_id=existing_job.task_id, status=existing_job.status, connection_id=connection_id)
 
-    task = sync_bank_connection.apply_async(
+    task_id = dispatch_after_commit(
+        db,
+        sync_bank_connection,
         args=[str(org_id), str(connection_id), str(user.id), str(user.id)],
     )
-    task_id = str(task.id)
     await job_repo.upsert_pending(
         task_id=task_id,
         task_name="sync_bank_connection",
@@ -225,10 +228,11 @@ async def plaid_webhook(
         existing_job = await job_repo.by_dedupe_key(dedupe_key, connection.org_id)
         if existing_job and existing_job.status in {"PENDING", "RUNNING", "RETRYING"}:
             continue
-        task = sync_bank_connection.apply_async(
+        task_id = dispatch_after_commit(
+            db,
+            sync_bank_connection,
             args=[str(connection.org_id), str(connection.id), str(connection.connected_by_user_id), "plaid-webhook"],
         )
-        task_id = str(task.id)
         await job_repo.upsert_pending(
             task_id=task_id,
             task_name="sync_bank_connection",
@@ -322,7 +326,7 @@ async def get_payment_reconciliation(
     db: AsyncSession = Depends(get_db),
 ):
     await get_org_context(org_id=org_id, user=user, db=db)
-    to_day = date_to or date.today()
+    to_day = date_to or await org_today(db, org_id)
     from_day = date_from or (to_day - timedelta(days=29))
     if from_day > to_day:
         raise HTTPException(status_code=400, detail="date_from must be <= date_to")

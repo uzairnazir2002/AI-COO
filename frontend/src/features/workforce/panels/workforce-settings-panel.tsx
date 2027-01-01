@@ -50,9 +50,9 @@ export function WorkforceSettingsPanel({ role }: { role?: Role }) {
     <section id="settings-workforce" className="space-y-4">
       {!canManage ? (
         <Card>
-          <CardHeader><CardTitle>Workforce</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Departments and job titles</CardTitle></CardHeader>
           <CardContent>
-            <PermissionState message="Read-only access. Owners and editors can manage departments and titles." />
+            <PermissionState message="You can look, but only an owner or editor can change this." />
           </CardContent>
         </Card>
       ) : null}
@@ -61,7 +61,7 @@ export function WorkforceSettingsPanel({ role }: { role?: Role }) {
         <Card>
           <CardHeader><CardTitle>Departments</CardTitle></CardHeader>
           <CardContent className="space-y-4">
-            <p className="text-sm text-muted-foreground">Used for directory filtering and future leave/attendance targeting.</p>
+            <p className="text-sm text-muted-foreground">Groups in your business, such as Cleaning or Office.</p>
 
             {canManage ? (
               <form
@@ -72,9 +72,9 @@ export function WorkforceSettingsPanel({ role }: { role?: Role }) {
                     await createDept.mutateAsync({ name: deptName, code: deptCode || null });
                     setDeptName("");
                     setDeptCode("");
-                    toast.toast({ title: "Department created", variant: "success" });
+                    toast.toast({ title: "Department added", variant: "success" });
                   } catch (err) {
-                    toast.toast({ title: err instanceof Error ? err.message : "Create failed", variant: "danger" });
+                    toast.toast({ title: err instanceof Error ? err.message : "It could not be added", variant: "danger" });
                   }
                 }}
               >
@@ -87,7 +87,7 @@ export function WorkforceSettingsPanel({ role }: { role?: Role }) {
             {loading ? (
               <div className="space-y-2">
                 {Array.from({ length: 3 }).map((_, i) => (
-                  <Skeleton key={i} className="h-14 w-full rounded-[22px]" />
+                  <Skeleton key={i} className="h-14 w-full rounded-xl" />
                 ))}
               </div>
             ) : (departments.data ?? []).length === 0 ? (
@@ -97,13 +97,13 @@ export function WorkforceSettingsPanel({ role }: { role?: Role }) {
                 {(departments.data ?? []).map((dept) => (
                   <div
                     key={dept.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-[22px] border border-border/70 bg-card/70 p-4"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-card p-4"
                   >
                     <div className="min-w-0">
                       <p className="truncate font-medium">
                         {dept.name} {dept.code ? <span className="text-muted-foreground">({dept.code})</span> : null}
                       </p>
-                      <p className="mt-1 text-xs text-muted-foreground">{dept.is_active ? "Active" : "Inactive"}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{dept.is_active ? "In use" : "Not in use"}</p>
                     </div>
                     {canManage ? (
                       <div className="flex gap-2">
@@ -122,13 +122,13 @@ export function WorkforceSettingsPanel({ role }: { role?: Role }) {
                             onClick={async () => {
                               try {
                                 await deactivateDept.mutateAsync(dept.id);
-                                toast.toast({ title: "Department archived", variant: "warning" });
+                                toast.toast({ title: "Department switched off", variant: "warning" });
                               } catch (err) {
-                                toast.toast({ title: err instanceof Error ? err.message : "Archive failed", variant: "danger" });
+                                toast.toast({ title: err instanceof Error ? err.message : "It could not be switched off", variant: "danger" });
                               }
                             }}
                           >
-                            Archive
+                            Switch off
                           </Button>
                         ) : (
                           <Button
@@ -138,13 +138,13 @@ export function WorkforceSettingsPanel({ role }: { role?: Role }) {
                             onClick={async () => {
                               try {
                                 await updateDept.mutateAsync({ id: dept.id, is_active: true });
-                                toast.toast({ title: "Department reactivated", variant: "success" });
+                                toast.toast({ title: "Department switched on", variant: "success" });
                               } catch (err) {
-                                toast.toast({ title: err instanceof Error ? err.message : "Update failed", variant: "danger" });
+                                toast.toast({ title: err instanceof Error ? err.message : "It could not be saved", variant: "danger" });
                               }
                             }}
                           >
-                            Reactivate
+                            Switch on
                           </Button>
                         )}
                       </div>
@@ -159,7 +159,7 @@ export function WorkforceSettingsPanel({ role }: { role?: Role }) {
         <Card>
           <CardHeader><CardTitle>Job titles</CardTitle></CardHeader>
           <CardContent className="space-y-4">
-            <p className="text-sm text-muted-foreground">Used for directory filtering and role targeting for announcements later.</p>
+            <p className="text-sm text-muted-foreground">What people do, such as Supervisor.</p>
 
             {canManage ? (
               <form
@@ -173,13 +173,13 @@ export function WorkforceSettingsPanel({ role }: { role?: Role }) {
                     });
                     setTitleName("");
                     setTitleLevel("");
-                    toast.toast({ title: "Title created", variant: "success" });
+                    toast.toast({ title: "Job title added", variant: "success" });
                   } catch (err) {
-                    toast.toast({ title: err instanceof Error ? err.message : "Create failed", variant: "danger" });
+                    toast.toast({ title: err instanceof Error ? err.message : "It could not be added", variant: "danger" });
                   }
                 }}
               >
-                <Input value={titleName} onChange={(e) => setTitleName(e.target.value)} placeholder="Title name" required />
+                <Input value={titleName} onChange={(e) => setTitleName(e.target.value)} placeholder="Job title" required />
                 <Input value={titleLevel} onChange={(e) => setTitleLevel(e.target.value)} placeholder="Level (optional)" inputMode="numeric" />
                 <Button type="submit" disabled={createTitle.isPending || titleName.trim().length === 0}>Add</Button>
               </form>
@@ -188,23 +188,23 @@ export function WorkforceSettingsPanel({ role }: { role?: Role }) {
             {loading ? (
               <div className="space-y-2">
                 {Array.from({ length: 3 }).map((_, i) => (
-                  <Skeleton key={i} className="h-14 w-full rounded-[22px]" />
+                  <Skeleton key={i} className="h-14 w-full rounded-xl" />
                 ))}
               </div>
             ) : (titles.data ?? []).length === 0 ? (
-              <p className="text-sm text-muted-foreground">No titles yet.</p>
+              <p className="text-sm text-muted-foreground">No job titles yet.</p>
             ) : (
               <div className="space-y-2">
                 {(titles.data ?? []).map((t) => (
                   <div
                     key={t.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-[22px] border border-border/70 bg-card/70 p-4"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-card p-4"
                   >
                     <div className="min-w-0">
                       <p className="truncate font-medium">
                         {t.name} {t.level !== null ? <span className="text-muted-foreground">(L{t.level})</span> : null}
                       </p>
-                      <p className="mt-1 text-xs text-muted-foreground">{t.is_active ? "Active" : "Inactive"}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{t.is_active ? "In use" : "Not in use"}</p>
                     </div>
                     {canManage ? (
                       <div className="flex gap-2">
@@ -223,13 +223,13 @@ export function WorkforceSettingsPanel({ role }: { role?: Role }) {
                             onClick={async () => {
                               try {
                                 await deactivateTitle.mutateAsync(t.id);
-                                toast.toast({ title: "Title archived", variant: "warning" });
+                                toast.toast({ title: "Job title switched off", variant: "warning" });
                               } catch (err) {
-                                toast.toast({ title: err instanceof Error ? err.message : "Archive failed", variant: "danger" });
+                                toast.toast({ title: err instanceof Error ? err.message : "It could not be switched off", variant: "danger" });
                               }
                             }}
                           >
-                            Archive
+                            Switch off
                           </Button>
                         ) : (
                           <Button
@@ -239,13 +239,13 @@ export function WorkforceSettingsPanel({ role }: { role?: Role }) {
                             onClick={async () => {
                               try {
                                 await updateTitle.mutateAsync({ id: t.id, is_active: true });
-                                toast.toast({ title: "Title reactivated", variant: "success" });
+                                toast.toast({ title: "Job title switched on", variant: "success" });
                               } catch (err) {
-                                toast.toast({ title: err instanceof Error ? err.message : "Update failed", variant: "danger" });
+                                toast.toast({ title: err instanceof Error ? err.message : "It could not be saved", variant: "danger" });
                               }
                             }}
                           >
-                            Reactivate
+                            Switch on
                           </Button>
                         )}
                       </div>
@@ -269,7 +269,7 @@ export function WorkforceSettingsPanel({ role }: { role?: Role }) {
           if (!editDept) return;
           await updateDept.mutateAsync({ id: editDept.id, ...payload });
           setEditDept(null);
-          toast.toast({ title: "Department updated", variant: "success" });
+          toast.toast({ title: "Department saved", variant: "success" });
         }}
       />
 
@@ -284,7 +284,7 @@ export function WorkforceSettingsPanel({ role }: { role?: Role }) {
           if (!editTitle) return;
           await updateTitle.mutateAsync({ id: editTitle.id, ...payload });
           setEditTitle(null);
-          toast.toast({ title: "Title updated", variant: "success" });
+          toast.toast({ title: "Job title saved", variant: "success" });
         }}
       />
     </section>
@@ -327,8 +327,8 @@ function EditDepartmentDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Edit department</DialogTitle>
-          <DialogDescription>Update the department name/code. Employees referencing it will reflect changes.</DialogDescription>
+          <DialogTitle>Change department</DialogTitle>
+          <DialogDescription>The new name shows for everybody in it.</DialogDescription>
         </DialogHeader>
         <form
           className="grid gap-3"
@@ -389,8 +389,8 @@ function EditTitleDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Edit title</DialogTitle>
-          <DialogDescription>Update the title name/level. Employees referencing it will reflect changes.</DialogDescription>
+          <DialogTitle>Change job title</DialogTitle>
+          <DialogDescription>The new name shows for everybody who has it.</DialogDescription>
         </DialogHeader>
         <form
           className="grid gap-3"
@@ -402,7 +402,7 @@ function EditTitleDialog({
             });
           }}
         >
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Title name" required />
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Job title" required />
           <Input value={level} onChange={(e) => setLevel(e.target.value)} placeholder="Level (optional)" inputMode="numeric" />
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

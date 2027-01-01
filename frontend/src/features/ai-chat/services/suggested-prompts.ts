@@ -1,25 +1,14 @@
-type PromptContext = {
-  from: string;
-  to: string;
-  locationId: string | null;
-  hasMessages: boolean;
-};
+/** Questions the assistant can really answer from the data in the app. */
+const QUESTIONS = [
+  "How much cash do we have, and how long will it last?",
+  "What did we spend the most on?",
+  "What needs my attention first?",
+  "Are we over budget this month?",
+  "Who are our biggest vendors?",
+  "What do you expect for the next 3 months?",
+];
 
-export function buildSuggestedPrompts(context: PromptContext): string[] {
-  const locationLabel = context.locationId ? `for location ${context.locationId}` : "across all locations";
-  const prompts = [
-    `What changed in cashflow between ${context.from} and ${context.to} ${locationLabel}?`,
-    `Which expense categories are driving runway pressure ${locationLabel}?`,
-    `Who was absent most between ${context.from} and ${context.to} ${locationLabel}?`,
-    `Which department has the highest overtime risk ${locationLabel}?`,
-    `Summarize workforce risk this week ${locationLabel}.`,
-    `What is the labor cost trend from ${context.from} to ${context.to} ${locationLabel}?`,
-    `Which employees are repeatedly late in this period ${locationLabel}?`,
-    `Summarize top anomalies and likely root causes in this period.`,
-    `What are the highest-confidence actions to improve net margin next month?`,
-  ];
-  if (!context.hasMessages) {
-    return prompts.slice(0, 3);
-  }
-  return prompts;
+export function buildSuggestedPrompts({ hasMessages, canAct }: { hasMessages: boolean; canAct: boolean }): string[] {
+  if (!hasMessages) return QUESTIONS.slice(0, 4);
+  return canAct ? [...QUESTIONS.slice(3), "Suggest a budget for our biggest expense"] : QUESTIONS.slice(3);
 }

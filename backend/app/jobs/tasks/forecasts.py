@@ -30,8 +30,7 @@ def recalc_forecasts(self, org_id: str, correlation_id: str | None = None):
 async def _recalc(org_id: str, correlation_id: str | None = None):
     async with SessionLocal() as db:
         svc = ForecastService(ForecastRepo(db), AnalyticsRepo(db))
-        rows = await svc.ensure_forecasts(uuid.UUID(org_id), 6)
+        count = await svc.recompute(uuid.UUID(org_id))
         await db.commit()
-        count = len(rows)
     logger.info("forecast_recalc_done", org_id=org_id, correlation_id=correlation_id, rows=count)
     return count

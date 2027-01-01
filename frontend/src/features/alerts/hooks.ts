@@ -15,7 +15,7 @@ function requireOrgId(orgId: string | null): string {
   return orgId;
 }
 
-export function useAlerts(status: "open" | "dismissed", assigneeUserId?: string, enabled = true) {
+export function useAlerts(status: "open" | "dismissed" | "resolved", assigneeUserId?: string, enabled = true) {
   const orgId = useAppStore((s) => s.selectedOrgId);
   const selectedLocationId = useAppStore((s) => s.selectedLocationId);
   const assigneeQuery = assigneeUserId ? `&assignee_user_id=${assigneeUserId}` : "";

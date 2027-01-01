@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import pytest
@@ -26,8 +27,13 @@ class _StockLevel:
     on_hand_qty: Decimal
 
 
+async def _utc(_query):
+    return "UTC"
+
+
 class _Repo:
     def __init__(self):
+        self.db = SimpleNamespace(scalar=_utc)
         self.items: list[_Item] = []
         self.stock_levels: dict[tuple[UUID, UUID | None], Decimal] = {}
         self.outbound: dict[tuple[UUID, UUID | None], Decimal] = {}

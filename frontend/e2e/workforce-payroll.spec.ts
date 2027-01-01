@@ -8,8 +8,8 @@ test.describe("workforce payroll", () => {
     await expect(page.getByText("Payroll period", { exact: true })).toBeVisible();
     await expect(
       page
-        .getByRole("heading", { name: "Select a payroll period." })
-        .or(page.getByRole("heading", { name: /Select an organization to manage payroll/i })),
+        .getByRole("heading", { name: "Choose a period" })
+        .or(page.getByRole("heading", { name: "Add your business first" })),
     ).toBeVisible();
   });
 });

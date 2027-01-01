@@ -37,12 +37,12 @@ export function ReauthActionDialog({
         <div className="space-y-3">
           <Input
             type="password"
-            placeholder="Current password"
+            placeholder="Your password"
             value={password}
             onChange={(event) => onPasswordChange(event.target.value)}
           />
           <Input
-            placeholder="MFA code (optional)"
+            placeholder="Code from your app (if you use two-step sign-in)"
             value={mfaCode}
             onChange={(event) => onMfaCodeChange(event.target.value)}
           />
@@ -58,7 +58,7 @@ export function ReauthActionDialog({
               onOpenChange(false);
             }}
           >
-            {busy ? "Authorizing..." : "Authorize"}
+            {busy ? "Confirming..." : "Confirm"}
           </Button>
         </div>
       </DialogContent>

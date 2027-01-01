@@ -52,6 +52,6 @@ test.describe("workforce communications failure/retry state coverage", () => {
     expect(typeof retryingBody.total).toBe("number");
 
     await page.goto("/app/workforce/communications");
-    await expect(page.getByRole("heading", { name: "Communications", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Announcements", exact: true })).toBeVisible();
   });
 });

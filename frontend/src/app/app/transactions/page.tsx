@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createColumnHelper } from "@tanstack/react-table";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { EmptyState } from "@/components/common/empty-state";
@@ -13,25 +12,22 @@ import { RowActionMenu } from "@/components/data-surface/row-action-menu";
 import { useToast } from "@/components/common/use-toast";
 import { TabNav } from "@/components/layout/tab-nav";
 import { Panel, PanelBody } from "@/components/layout/panel";
-import { StatusStrip } from "@/components/layout/status-strip";
-import { SuccessStateCard } from "@/components/states/success-state-card";
-import { chartPalette } from "@/components/charts/theme";
-import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/client";
 import { canEdit } from "@/lib/auth/rbac";
 import { buildCategoryBreakdown } from "@/lib/utils/chart";
-import { formatDate, formatMoney, startOfMonthISO, todayISO } from "@/lib/utils/format";
+import { defaultDateRange } from "@/lib/utils/date-range";
+import { formatDate, todayISO } from "@/lib/utils/format";
 import { useAppStore } from "@/store/appStore";
 import type { Transaction } from "@/types/domain";
 import { TransactionsWorkspaceContainer } from "@/features/transactions/containers/transactions-workspace-container";
+import { ImportHistoryPanel } from "@/features/transactions/panels/import-history-panel";
+import { signedMoney } from "@/features/transactions/services/amount";
 import { CreateTransactionDialog } from "@/features/transactions/panels/create-transaction-dialog";
 import { EditTransactionDialog } from "@/features/transactions/panels/edit-transaction-dialog";
 import { TransactionsImportDialog } from "@/features/transactions/panels/transactions-import-dialog";
 import { autoDetectMapping, csvFields, csvMaxBytes, type CsvMapping, type CsvRawRow, mappingToApiPayload, parseCsvContent } from "@/features/transactions/services/csv";
 import { loadSavedTransactionViews, persistActiveTransactionView, persistSavedTransactionViews, type SavedTransactionView } from "@/features/transactions/services/saved-views";
-import { useBudgets } from "@/features/budgets/hooks";
 import {
-  type AlertRecalcMetadata,
   useCreateImportProfile,
   useDeleteImportProfile,
   downloadImportErrors,
@@ -56,12 +52,12 @@ export default function TransactionsPage() {
   const editable = canEdit(role);
   const toast = useToast();
 
-  const [filters, setFilters] = useState<TxFilters>({ from: startOfMonthISO(), to: todayISO(), type: "", category: "", q: "" });
+  const [filters, setFilters] = useState<TxFilters>({ from: defaultDateRange().from, to: todayISO(), type: "", category: "", q: "" });
   const [savedViews, setSavedViews] = useState<SavedTransactionView[]>([]);
   const [activeSavedViewId, setActiveSavedViewId] = useState("");
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [workspaceTab, setWorkspaceTab] = useState<"transactions" | "budgets" | "imports">("transactions");
+  const [workspaceTab, setWorkspaceTab] = useState<"transactions" | "imports">("transactions");
   const [activeTxId, setActiveTxId] = useState<string | null>(null);
   const [composeOpen, setComposeOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -84,13 +80,10 @@ export default function TransactionsPage() {
   const [profileName, setProfileName] = useState("");
   const [profileShared, setProfileShared] = useState(false);
   const [csvBusy, setCsvBusy] = useState(false);
-  const [hasImportedOnce, setHasImportedOnce] = useState(false);
   const [bulkRemapState, setBulkRemapState] = useState({ from_category: "", to_category: "", from_date: filters.from, to_date: filters.to });
 
   const pageSize = 100;
-  const budgetPeriod = `${filters.from.slice(0, 7)}-01`;
   const query = useTransactions({ ...filters, page, page_size: pageSize });
-  const budgetPreview = useBudgets(budgetPeriod, "EXPENSE", true);
   const importHistory = useImportHistory(1, 20);
   const createTx = useCreateTransaction();
   const updateTx = useUpdateTransaction();
@@ -139,26 +132,18 @@ export default function TransactionsPage() {
         data
           .filter((row) => row.type === "EXPENSE")
           .map((row) => ({ category: row.category, amount: row.amount })),
-        5,
+        8,
       ),
     [data],
   );
-  const categoryColors = chartPalette.pie;
 
   const handleApiError = useCallback((error: unknown, fallbackTitle: string) => {
     if (error instanceof ApiError) {
       toast.toast({ title: fallbackTitle, description: error.message || `Request failed (${error.status})`, variant: "danger" });
       return;
     }
-    toast.toast({ title: fallbackTitle, description: "Unexpected error. Please retry.", variant: "danger" });
+    toast.toast({ title: fallbackTitle, description: "Something went wrong. Please try again.", variant: "danger" });
   }, [toast]);
-
-  const describeAlertRefresh = useCallback((meta?: AlertRecalcMetadata | null) => {
-    if (!meta) return "Alert refresh queued.";
-    return meta.queued
-      ? `Alert refresh queued (job ${meta.taskId}).`
-      : `Alert refresh already pending (job ${meta.taskId}).`;
-  }, []);
 
   async function handleCsvFile(file: File | null) {
     setCsvFile(file);
@@ -170,7 +155,7 @@ export default function TransactionsPage() {
       return;
     }
     if (file.size > csvMaxBytes) {
-      toast.toast({ title: "CSV too large", description: `Maximum allowed size is ${Math.floor(csvMaxBytes / 1024 / 1024)}MB.`, variant: "danger" });
+      toast.toast({ title: "The file is too large", description: `It can be up to ${Math.floor(csvMaxBytes / 1024 / 1024)} MB.`, variant: "danger" });
       setCsvFile(null);
       setCsvHeaders([]);
       setCsvRows([]);
@@ -203,7 +188,7 @@ export default function TransactionsPage() {
         cell: ({ row }) =>
           editable ? (
             <input
-              aria-label={`Select ${row.original.id}`}
+              aria-label={`Select ${row.original.category}, ${formatDate(row.original.date)}`}
               type="checkbox"
               checked={selectedIds.has(row.original.id)}
               onClick={(e) => e.stopPropagation()}
@@ -219,17 +204,17 @@ export default function TransactionsPage() {
           ) : null,
       }),
       helper.accessor("date", { header: "Date", cell: (info) => formatDate(info.getValue()) }),
-      helper.accessor("type", { header: "Type" }),
+      helper.accessor("type", { header: "Type", cell: (info) => (info.getValue() === "REVENUE" ? "Money in" : "Money out") }),
       helper.accessor("category", { header: "Category" }),
-      helper.accessor("vendor", { header: "Vendor" }),
-      helper.accessor("amount", { header: "Amount", cell: (info) => formatMoney(info.getValue()) }),
+      helper.accessor("vendor", { header: "Who" }),
+      helper.accessor("amount", { header: "Amount", cell: (info) => signedMoney(info.row.original) }),
       helper.display({
         id: "actions",
         header: "Actions",
         cell: ({ row }) =>
           editable ? (
             <RowActionMenu
-              triggerAriaLabel={`Actions for transaction ${row.original.id}`}
+              triggerAriaLabel={`Actions for ${row.original.category}, ${formatDate(row.original.date)}`}
               actions={[
                 {
                   id: "edit",
@@ -242,10 +227,10 @@ export default function TransactionsPage() {
                   onSelect: () => {
                     void (async () => {
                       try {
-                        const result = await deleteTx.mutateAsync(row.original.id);
-                        toast.toast({ title: "Deleted", description: describeAlertRefresh(result.alertRecalc) });
+                        await deleteTx.mutateAsync(row.original.id);
+                        toast.toast({ title: "Deleted" });
                       } catch (error) {
-                        handleApiError(error, "Delete failed");
+                        handleApiError(error, "It could not be deleted");
                       }
                     })();
                   },
@@ -255,7 +240,7 @@ export default function TransactionsPage() {
           ) : null,
       }),
     ],
-    [data, deleteTx, describeAlertRefresh, editable, handleApiError, selectedIds, toast],
+    [data, deleteTx, editable, handleApiError, selectedIds, toast],
   );
   const csvStep = !csvFile ? 1 : requiredMissing.length > 0 ? 2 : !csvPreview ? 3 : 4;
 
@@ -264,7 +249,7 @@ export default function TransactionsPage() {
     const searchParams = new URLSearchParams(window.location.search);
     const action = searchParams.get("action");
     const tab = searchParams.get("tab");
-    if (tab === "transactions" || tab === "budgets" || tab === "imports") {
+    if (tab === "transactions" || tab === "imports") {
       setWorkspaceTab(tab);
       router.replace("/app/transactions");
     }
@@ -277,11 +262,6 @@ export default function TransactionsPage() {
       router.replace("/app/transactions");
     }
   }, [router]);
-
-  useEffect(() => {
-    if (typeof window === "undefined" || !orgId) return;
-    setHasImportedOnce(window.localStorage.getItem(`tx-import-success-${orgId}`) === "1");
-  }, [orgId]);
 
   useEffect(() => {
     if (typeof window === "undefined" || !orgId) return;
@@ -337,7 +317,7 @@ export default function TransactionsPage() {
         ),
       );
       setActiveSavedViewId(existingId);
-      toast.toast({ title: "Saved view updated" });
+      toast.toast({ title: "View saved" });
       return;
     }
     const newView: SavedTransactionView = {
@@ -347,25 +327,24 @@ export default function TransactionsPage() {
     };
     setSavedViews((prev) => [newView, ...prev]);
     setActiveSavedViewId(newView.id);
-    toast.toast({ title: "Saved view created" });
+    toast.toast({ title: "View saved" });
   }, [filters, orgId, toast]);
 
   const handleDeleteSavedView = useCallback((viewId: string) => {
     setSavedViews((prev) => prev.filter((view) => view.id !== viewId));
     setActiveSavedViewId((prev) => (prev === viewId ? "" : prev));
-    toast.toast({ title: "Saved view deleted" });
+    toast.toast({ title: "View deleted" });
   }, [toast]);
 
   const handleDeleteSelected = useCallback(async () => {
     try {
-      const results = await Promise.all(Array.from(selectedIds).map((id) => deleteTx.mutateAsync(id)));
+      await Promise.all(Array.from(selectedIds).map((id) => deleteTx.mutateAsync(id)));
       setSelectedIds(new Set());
-      const firstMeta = results.find((item) => item.alertRecalc)?.alertRecalc;
-      toast.toast({ title: "Selected transactions deleted", description: describeAlertRefresh(firstMeta) });
+      toast.toast({ title: "Selected transactions deleted" });
     } catch (error) {
-      handleApiError(error, "Bulk delete failed");
+      handleApiError(error, "They could not all be deleted");
     }
-  }, [deleteTx, describeAlertRefresh, handleApiError, selectedIds, toast]);
+  }, [deleteTx, handleApiError, selectedIds, toast]);
 
   const handleBulkRemap = useCallback(async () => {
     if (!orgId) return;
@@ -377,15 +356,14 @@ export default function TransactionsPage() {
         from_date: bulkRemapState.from_date || undefined,
         to_date: bulkRemapState.to_date || undefined,
       });
-      const refreshText = describeAlertRefresh(result.alertRecalc);
       toast.toast({
-        title: "Bulk remap applied",
-        description: refreshText ? `Updated ${result.updated_count} rows. ${refreshText}` : `Updated ${result.updated_count} rows`,
+        title: "Category renamed",
+        description: `${result.updated_count} ${result.updated_count === 1 ? "row was" : "rows were"} changed.`,
       });
     } catch (error) {
-      handleApiError(error, "Bulk remap failed");
+      handleApiError(error, "The category could not be renamed");
     }
-  }, [bulkRemap, bulkRemapState, describeAlertRefresh, handleApiError, orgId, toast]);
+  }, [bulkRemap, bulkRemapState, handleApiError, orgId, toast]);
 
   const handleDownloadImportErrors = useCallback(async (importId: string) => {
     if (!orgId) return;
@@ -398,17 +376,16 @@ export default function TransactionsPage() {
       a.click();
       URL.revokeObjectURL(url);
     } catch (error) {
-      handleApiError(error, "Error download failed");
+      handleApiError(error, "The list of problems could not be downloaded");
     }
   }, [handleApiError, orgId]);
 
   if (!orgId) {
     return (
       <EmptyState
-        eyebrow="No organization"
-        title="Select an organization before working with transactions."
-        description="Transaction list, import history, filters, and analytics all require an active organization context."
-        actions={[{ label: "Go to organizations", href: "/app/orgs" }]}
+        title="Add your business first"
+        description="Then you can add your income and expenses here."
+        actions={[{ label: "Add a business", href: "/app/orgs" }]}
       />
     );
   }
@@ -420,14 +397,8 @@ export default function TransactionsPage() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        eyebrow="Money"
-        title="Transactions"
-        description="Unified workspace for transactions, budgets, and imports."
-        scopeChips={[
-          role ? `Role: ${role}` : "Role: unknown",
-          selectedLocationId ? "Location scope: filtered" : "Location scope: all",
-          `${filters.from} to ${filters.to}`,
-        ]}
+        title="Money"
+        description="Everything that came in and went out."
         actions={
           editable ? (
             <>
@@ -460,9 +431,9 @@ export default function TransactionsPage() {
                   try {
                     await deleteProfile.mutateAsync(selectedProfileId);
                     setSelectedProfileId("");
-                    toast.toast({ title: "Profile deleted" });
+                    toast.toast({ title: "Column setup deleted" });
                   } catch (error) {
-                    handleApiError(error, "Delete profile failed");
+                    handleApiError(error, "The column setup could not be deleted");
                   }
                 }}
                 onSaveProfile={async () => {
@@ -475,14 +446,14 @@ export default function TransactionsPage() {
                     if (selectedProfileId) {
                       const saved = await updateProfile.mutateAsync({ profile_id: selectedProfileId, ...payload });
                       setSelectedProfileId(saved.id);
-                      toast.toast({ title: "Profile updated" });
+                      toast.toast({ title: "Column setup saved" });
                     } else {
                       const saved = await createProfile.mutateAsync(payload);
                       setSelectedProfileId(saved.id);
-                      toast.toast({ title: "Profile saved" });
+                      toast.toast({ title: "Column setup saved" });
                     }
                   } catch (error) {
-                    handleApiError(error, "Save profile failed");
+                    handleApiError(error, "The column setup could not be saved");
                   }
                 }}
                 saveProfilePending={createProfile.isPending || updateProfile.isPending}
@@ -502,7 +473,7 @@ export default function TransactionsPage() {
                     const out = await importCsv(orgId, csvFile, selectedProfileId ? undefined : mappingToApiPayload(mapping), false, selectedProfileId || undefined);
                     setCsvPreview(out.preview);
                   } catch (error) {
-                    handleApiError(error, "CSV preview failed");
+                    handleApiError(error, "The file could not be checked");
                   } finally {
                     setCsvBusy(false);
                   }
@@ -510,27 +481,22 @@ export default function TransactionsPage() {
                 onConfirm={async () => {
                   if (!csvFile || requiredMissing.length > 0) return;
                   if (!csvPreview) {
-                    toast.toast({ title: "Preview required", description: "Run Preview Import before confirming.", variant: "warning" });
+                    toast.toast({ title: "Check the file first", description: "Press Check the file, then Import.", variant: "warning" });
                     return;
                   }
                   setCsvBusy(true);
                   try {
                     const out = await importCsv(orgId, csvFile, selectedProfileId ? undefined : mappingToApiPayload(mapping), true, selectedProfileId || undefined);
                     setCsvPreview(out.preview);
-                    const refreshText = describeAlertRefresh(out.alertRecalc);
                     toast.toast({
-                      title: "CSV imported",
-                      description: refreshText ? `Inserted ${out.inserted_count}. ${refreshText}` : `Inserted ${out.inserted_count}`,
+                      title: "File imported",
+                      description: `${out.inserted_count} ${out.inserted_count === 1 ? "row was" : "rows were"} added.`,
                     });
                     void query.refetch();
                     void importHistory.refetch();
-                    setHasImportedOnce(true);
-                    if (typeof window !== "undefined") {
-                      window.localStorage.setItem(`tx-import-success-${orgId}`, "1");
-                    }
                     setImportOpen(false);
                   } catch (error) {
-                    handleApiError(error, "CSV import failed");
+                    handleApiError(error, "The file could not be imported");
                   } finally {
                     setCsvBusy(false);
                   }
@@ -546,7 +512,7 @@ export default function TransactionsPage() {
                   try {
                     const amount = Number(newTx.amount);
                     if (!Number.isFinite(amount)) {
-                      throw new ApiError("Amount must be a valid number (example: 12.34).", 400);
+                      throw new ApiError("Enter the amount as a number, for example 12.34.", 400);
                     }
                     if (!newTx.date) {
                       throw new ApiError("Date is required.", 400);
@@ -554,7 +520,7 @@ export default function TransactionsPage() {
                     if (!newTx.category.trim()) {
                       throw new ApiError("Category is required.", 400);
                     }
-                    const result = await createTx.mutateAsync({
+                    await createTx.mutateAsync({
                       org_id: orgId,
                       location_id: selectedLocationId || null,
                       date: newTx.date,
@@ -565,10 +531,10 @@ export default function TransactionsPage() {
                       notes: newTx.notes || null,
                     });
                     setNewTx({ date: todayISO(), amount: "", type: "EXPENSE", category: "Misc", vendor: "", notes: "" });
-                    toast.toast({ title: "Transaction added", description: describeAlertRefresh(result.alertRecalc) });
+                    toast.toast({ title: "Transaction added" });
                     setComposeOpen(false);
                   } catch (error) {
-                    handleApiError(error, "Create transaction failed");
+                    handleApiError(error, "It could not be added");
                   }
                 }}
               />
@@ -579,32 +545,16 @@ export default function TransactionsPage() {
 
       {!editable ? (
         <Panel>
-          <PanelBody className="text-sm text-muted-foreground">Viewer role detected. Data remains fully visible, but create, edit, import, and delete actions are hidden.</PanelBody>
+          <PanelBody className="text-sm text-muted-foreground">You can look at everything here. An owner or editor can add or change it.</PanelBody>
         </Panel>
-      ) : null}
-
-      <StatusStrip
-        items={[
-          { label: "Rows", value: total.toLocaleString(), tone: "neutral" },
-          { label: "Selected", value: selectedIds.size.toString(), tone: selectedIds.size > 0 ? "warning" : "neutral" },
-          { label: "Imports", value: String(importHistory.data?.total ?? 0), tone: "neutral" },
-        ]}
-      />
-
-      {hasImportedOnce ? (
-        <SuccessStateCard
-          title="Import pipeline is active"
-          description="CSV import has completed successfully for this organization. Mapping profiles and import history are now available for repeat operations."
-        />
       ) : null}
 
       <TabNav
         active={workspaceTab}
-        onChange={(value) => setWorkspaceTab(value as "transactions" | "budgets" | "imports")}
+        onChange={(value) => setWorkspaceTab(value as "transactions" | "imports")}
         items={[
           { id: "transactions", label: "Transactions" },
-          { id: "budgets", label: "Budgets" },
-          { id: "imports", label: "Imports" },
+          { id: "imports", label: "Imported files" },
         ]}
       />
 
@@ -640,64 +590,19 @@ export default function TransactionsPage() {
           activeTransaction={activeTransaction}
           onEditTransaction={setEditingRow}
           categoryBreakdown={categoryBreakdown}
-          categoryColors={categoryColors}
           onSelectCategory={(category) => {
             setFilters((prev) => ({ ...prev, category }));
             setPage(1);
           }}
-          importHistoryItems={importHistory.data?.items ?? []}
-          onDownloadErrors={handleDownloadImportErrors}
         />
       ) : null}
 
-      {workspaceTab === "budgets" ? (
-        <Panel>
-          <PanelBody className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-sm font-semibold">Budget snapshot ({budgetPeriod})</p>
-                <p className="text-xs text-muted-foreground">Direct budget management remains available on the full Budgets route.</p>
-              </div>
-              <Button asChild variant="outline">
-                <Link href="/app/budgets">Open full budgets workspace</Link>
-              </Button>
-            </div>
-            <div className="grid gap-3 md:grid-cols-3">
-              <BudgetTile label="Budget rows" value={String(budgetPreview.data?.length ?? 0)} />
-              <BudgetTile label="Current period" value={budgetPeriod} />
-              <BudgetTile label="Filtered range" value={`${filters.from} to ${filters.to}`} />
-            </div>
-          </PanelBody>
-        </Panel>
-      ) : null}
-
       {workspaceTab === "imports" ? (
-        <Panel>
-          <PanelBody className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-sm font-semibold">Import center</p>
-                <p className="text-xs text-muted-foreground">Guided CSV flow, mapping profiles, and import issue recovery.</p>
-              </div>
-              <Button onClick={() => setImportOpen(true)}>Start import</Button>
-            </div>
-            <div className="grid gap-3 md:grid-cols-3">
-              <BudgetTile label="Latest imports" value={String(importHistory.data?.total ?? 0)} />
-              <BudgetTile label="Detected local duplicates" value={String(localDupes)} />
-              <BudgetTile label="Missing required mappings" value={String(requiredMissing.length)} />
-            </div>
-            <div className="space-y-2">
-              {(importHistory.data?.items ?? []).slice(0, 6).map((item) => (
-                <div key={item.id} className="rounded-xl border border-border/70 bg-card/70 px-3 py-2 text-sm">
-                  <p className="font-medium">{item.file_name || item.id}</p>
-                  <p className="text-xs text-muted-foreground">
-                    inserted {item.inserted_count} · status {item.status}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </PanelBody>
-        </Panel>
+        <ImportHistoryPanel
+          items={importHistory.data?.items ?? []}
+          onDownloadErrors={handleDownloadImportErrors}
+          onImport={editable ? () => setImportOpen(true) : undefined}
+        />
       ) : null}
 
       <EditTransactionDialog
@@ -708,7 +613,7 @@ export default function TransactionsPage() {
           try {
             const amount = Number(payload.amount);
             if (!Number.isFinite(amount)) {
-              throw new ApiError("Amount must be a valid number (example: 12.34).", 400);
+              throw new ApiError("Enter the amount as a number, for example 12.34.", 400);
             }
             if (!payload.date) {
               throw new ApiError("Date is required.", 400);
@@ -716,26 +621,17 @@ export default function TransactionsPage() {
             if (!payload.category.trim()) {
               throw new ApiError("Category is required.", 400);
             }
-            const result = await updateTx.mutateAsync({
+            await updateTx.mutateAsync({
               id: editingRow.id,
               payload,
             });
-            toast.toast({ title: "Updated", description: describeAlertRefresh(result.alertRecalc) });
+            toast.toast({ title: "Saved" });
             setEditingRow(null);
           } catch (error) {
-            handleApiError(error, "Update failed");
+            handleApiError(error, "It could not be saved");
           }
         }}
       />
-    </div>
-  );
-}
-
-function BudgetTile({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-2xl border border-border/70 bg-card/70 px-4 py-3">
-      <p className="text-xs uppercase text-muted-foreground">{label}</p>
-      <p className="mt-2 text-base font-semibold">{value}</p>
     </div>
   );
 }

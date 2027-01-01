@@ -7,6 +7,8 @@ import uuid
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.tests.fakes import FakeAlertRefreshService, ignore_cache_delete
+
 
 class _FakeAuditRepo:
     def __init__(self, _db):
@@ -113,6 +115,8 @@ def test_payroll_mark_paid_emits_notification(monkeypatch):
     app.dependency_overrides[shared_deps.get_current_user] = _fake_user_dep()
     monkeypatch.setattr(payroll_module, "get_org_context", _fake_ctx_dep("OWNER"))
     monkeypatch.setattr(payroll_module, "AuditRepo", _FakeAuditRepo)
+    monkeypatch.setattr(payroll_module, "AlertRefreshService", FakeAlertRefreshService)
+    monkeypatch.setattr(payroll_module, "cache_delete_prefix", ignore_cache_delete)
 
     now = datetime.now(tz=timezone.utc)
     period = SimpleNamespace(

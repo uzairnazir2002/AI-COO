@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { canEdit } from "@/lib/auth/rbac";
-import { formatMonth, startOfMonthISO, todayISO } from "@/lib/utils/format";
+import { formatDate, formatMonth, startOfMonthISO, todayISO } from "@/lib/utils/format";
 import {
   useClockIn,
   useClockOut,
@@ -34,6 +34,7 @@ import {
   useWorkforceShiftAssignments,
   useWorkforceShifts,
 } from "@/features/workforce/hooks";
+import { plainWords } from "@/lib/ux/labels";
 import { useAppStore } from "@/store/appStore";
 
 const ATTENDANCE_STATUSES = [
@@ -49,6 +50,14 @@ const ATTENDANCE_STATUSES = [
 
 /** Radix Select forbids `value=""` on items; use this sentinel for “all employees”. */
 const ALL_EMPLOYEES_FILTER = "__all__";
+
+function formatTime(value?: string | null) {
+  return value ? new Date(value).toLocaleTimeString(undefined, { timeStyle: "short" }) : "—";
+}
+
+function formatHours(minutes: number) {
+  return minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`;
+}
 
 export default function WorkforceAttendancePage() {
   const searchParams = useSearchParams();
@@ -82,10 +91,9 @@ export default function WorkforceAttendancePage() {
   if (!orgId) {
     return (
       <EmptyState
-        eyebrow="Attendance"
-        title="Select an organization to manage attendance."
-        description="Attendance is org-scoped. Choose an organization from the header to continue."
-        actions={[{ label: "Back to workforce", href: "/app/workforce" }]}
+        title="Add your business first"
+        description="Then you can keep track of work times here."
+        actions={[{ label: "Back to Team", href: "/app/workforce" }]}
       />
     );
   }
@@ -100,7 +108,7 @@ export default function WorkforceAttendancePage() {
   if (topError) {
     return (
       <ErrorState
-        title="Attendance failed to load"
+        title="Attendance could not be loaded"
         description={topError}
         onRetry={() => {
           void employees.refetch();
@@ -119,11 +127,10 @@ export default function WorkforceAttendancePage() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        eyebrow="Workforce"
         title="Attendance"
-        description="Daily log, calendar view, shifts, and correction approvals."
+        description="Who was in, when they started and when they left."
         actions={
-          !canMutate ? <PermissionState message="Read-only access. Owners and editors can create and adjust attendance." /> : undefined
+          !canMutate ? <PermissionState message="You can look, but only an owner or editor can change this." /> : undefined
         }
       />
 
@@ -131,7 +138,7 @@ export default function WorkforceAttendancePage() {
         active={tab}
         onChange={setTab}
         items={[
-          { id: "daily", label: "Daily log" },
+          { id: "daily", label: "Day" },
           { id: "calendar", label: "Calendar" },
           { id: "shifts", label: "Shifts" },
           { id: "corrections", label: "Corrections" },
@@ -158,7 +165,7 @@ export default function WorkforceAttendancePage() {
                 </Select>
               </div>
               <p className="basis-full text-sm text-muted-foreground md:basis-auto">
-                Tip: use manual entry for absences, holidays, and remote days.
+                Somebody absent or working from home? Add it below.
               </p>
             </div>
             <Button asChild variant="outline" size="sm">
@@ -167,12 +174,11 @@ export default function WorkforceAttendancePage() {
           </div>
 
           {loading || daily.isLoading ? (
-            <Skeleton className="h-64 w-full rounded-[28px]" />
+            <Skeleton className="h-64 w-full rounded-xl" />
           ) : (daily.data?.items?.length ?? 0) === 0 ? (
             <EmptyState
-              eyebrow="Daily log"
-              title="No attendance records for this date."
-              description="Clock in/out employees or add manual records."
+              title="Nothing for this day"
+              description="Press Clock in when somebody starts, or add a line below."
             />
           ) : (
             <div className="grid gap-3">
@@ -187,7 +193,7 @@ export default function WorkforceAttendancePage() {
                           {emp ? `${emp.first_name} ${emp.last_name}` : row.employee_id}
                         </CardTitle>
                         <p className="mt-1 text-sm text-muted-foreground">
-                          {row.status} · {row.source}
+                          {plainWords(row.status)}
                           {shift ? ` · Shift: ${shift.name}` : ""}
                           {row.is_late ? ` · Late by ${row.minutes_late}m` : ""}
                           {row.missing_checkout ? " · Missing checkout" : ""}
@@ -222,19 +228,19 @@ export default function WorkforceAttendancePage() {
                             onClick={async () => {
                               await requestCorrection.mutateAsync({
                                 attendance_record_id: row.id,
-                                reason: "Correction requested from daily log",
+                                reason: "Asked for on the attendance page",
                               });
                             }}
                           >
-                            Request correction
+                            Ask for a correction
                           </Button>
                         </div>
                       ) : null}
                     </CardHeader>
                     <CardContent className="grid gap-2 text-sm md:grid-cols-3">
-                      <Detail label="Clock in" value={row.clock_in_at ?? "—"} />
-                      <Detail label="Clock out" value={row.clock_out_at ?? "—"} />
-                      <Detail label="Worked" value={`${row.worked_minutes} min`} />
+                      <Detail label="Clock in" value={formatTime(row.clock_in_at)} />
+                      <Detail label="Clock out" value={formatTime(row.clock_out_at)} />
+                      <Detail label="Worked" value={formatHours(row.worked_minutes)} />
                     </CardContent>
                   </Card>
                 );
@@ -260,13 +266,13 @@ export default function WorkforceAttendancePage() {
           <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
             <div className="flex flex-wrap items-center gap-2">
               <Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="h-10 w-44" />
-              <p className="text-sm text-muted-foreground">Monthly totals by status.</p>
+              <p className="text-sm text-muted-foreground">How many people were in, day by day.</p>
             </div>
             <p className="text-sm text-muted-foreground">{formatMonth(month)}</p>
           </div>
 
           {calendar.isLoading ? (
-            <Skeleton className="h-64 w-full rounded-[28px]" />
+            <Skeleton className="h-64 w-full rounded-xl" />
           ) : (
             <CalendarGrid days={calendar.data?.days ?? []} onPickDay={(d) => { setDay(d); setTab("daily"); }} />
           )}
@@ -285,16 +291,15 @@ export default function WorkforceAttendancePage() {
       {tab === "corrections" ? (
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Pending correction requests. Approving applies the proposed changes to the attendance record.
+            When you approve a correction, the work time changes.
           </p>
 
           {corrections.isLoading ? (
-            <Skeleton className="h-64 w-full rounded-[28px]" />
+            <Skeleton className="h-64 w-full rounded-xl" />
           ) : (corrections.data ?? []).length === 0 ? (
             <EmptyState
-              eyebrow="Corrections"
-              title="No pending corrections."
-              description="Correction requests will appear here for review."
+              title="Nothing to approve"
+              description="Corrections that people ask for show up here."
             />
           ) : (
             <div className="grid gap-3">
@@ -304,7 +309,7 @@ export default function WorkforceAttendancePage() {
                   <Card key={c.id}>
                     <CardHeader>
                       <CardTitle className="truncate">
-                        {emp ? `${emp.first_name} ${emp.last_name}` : c.employee_id} · {c.status}
+                        {emp ? `${emp.first_name} ${emp.last_name}` : "Somebody who left"}
                       </CardTitle>
                       <p className="mt-1 text-sm text-muted-foreground">{c.reason}</p>
                     </CardHeader>
@@ -351,7 +356,7 @@ export default function WorkforceAttendancePage() {
 
 function Detail({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-border/70 bg-card/60 px-4 py-3">
+    <div className="rounded-2xl border border-border/70 bg-card px-4 py-3">
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="mt-1 truncate font-medium">{value}</p>
     </div>
@@ -377,7 +382,7 @@ function ManualEntryCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Manual entry</CardTitle>
+        <CardTitle>Add a line by hand</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4">
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -401,7 +406,7 @@ function ManualEntryCard({
               <SelectContent>
                 {ATTENDANCE_STATUSES.map((s) => (
                   <SelectItem key={s} value={s}>
-                    {s}
+                    {plainWords(s)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -419,7 +424,7 @@ function ManualEntryCard({
 
         <div className="grid gap-2">
           <label className="text-sm font-medium">Notes (optional)</label>
-          <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Holiday adjustment" />
+          <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="For example: forgot to clock in" />
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -440,7 +445,7 @@ function ManualEntryCard({
               setClockOutAt("");
             }}
           >
-            Add record
+            Add
           </Button>
         </div>
       </CardContent>
@@ -456,7 +461,7 @@ function CalendarGrid({
   onPickDay: (day: string) => void;
 }) {
   if (days.length === 0) {
-    return <EmptyState eyebrow="Calendar" title="No calendar data." description="Add attendance records to populate the month view." />;
+    return <EmptyState title="Nothing for this month" description="Work times you add show up here." />;
   }
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -471,17 +476,17 @@ function CalendarGrid({
             type="button"
             onClick={() => onPickDay(d.date)}
             className={[
-              "text-left rounded-[22px] border border-border/70 bg-card/70 p-4 transition hover:border-primary/30 hover:shadow-sm",
+              "text-left rounded-xl border border-border/70 bg-card p-4 transition hover:border-primary/30 hover:shadow-sm",
               highlight ? "ring-1 ring-warning/30" : "",
             ].join(" ")}
           >
-            <p className="text-sm font-semibold">{d.date}</p>
+            <p className="text-sm font-semibold">{formatDate(d.date)}</p>
             <p className="mt-2 text-xs text-muted-foreground">
-              Present {present} · Late {late} · Absent {absent}
+              {present} present, {late} late, {absent} absent
             </p>
-            {d.late_count > 0 ? <p className="mt-2 text-xs text-warning">Late flags: {d.late_count}</p> : null}
+            {d.late_count > 0 ? <p className="mt-2 text-xs text-warning">{d.late_count} came late</p> : null}
             {d.missing_checkout_count > 0 ? (
-              <p className="mt-1 text-xs text-warning">Missing checkout: {d.missing_checkout_count}</p>
+              <p className="mt-1 text-xs text-warning">{d.missing_checkout_count} did not clock out</p>
             ) : null}
           </button>
         );
@@ -519,9 +524,9 @@ function ShiftsPanel({
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Shifts and assignments power lateness detection.
+        A shift says when people should start, so the app can see who is late.
       </p>
-      {!canMutate ? <PermissionState message="Read-only access. Owners and editors can manage shifts." /> : null}
+      {!canMutate ? <PermissionState message="You can look, but only an owner or editor can change this." /> : null}
       <div className="grid gap-4 xl:grid-cols-2">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-3">
@@ -535,7 +540,7 @@ function ShiftsPanel({
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader>
-                    <DialogTitle>Create shift</DialogTitle>
+                    <DialogTitle>Add a shift</DialogTitle>
                   </DialogHeader>
                   <div className="grid gap-3">
                     <div className="grid gap-2">
@@ -552,7 +557,7 @@ function ShiftsPanel({
                         <Input type="time" value={createEnd} onChange={(e) => setCreateEnd(e.target.value)} />
                       </div>
                       <div className="grid gap-2">
-                        <label className="text-sm font-medium">Grace (minutes)</label>
+                        <label className="text-sm font-medium">Minutes allowed to be late</label>
                         <Input value={createGrace} onChange={(e) => setCreateGrace(e.target.value)} inputMode="numeric" />
                       </div>
                     </div>
@@ -580,12 +585,12 @@ function ShiftsPanel({
           <CardContent className="space-y-2 text-sm">
             {shifts.length === 0 ? <p className="text-muted-foreground">No shifts yet.</p> : null}
             {shifts.map((s) => (
-              <div key={s.id} className="rounded-2xl border border-border/70 bg-card/60 p-3">
+              <div key={s.id} className="rounded-2xl border border-border/70 bg-card p-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-medium">{s.name}</p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {s.start_time} → {s.end_time} · grace {s.grace_minutes}m · {s.is_active ? "active" : "inactive"}
+                      {s.start_time.slice(0, 5)} to {s.end_time.slice(0, 5)}, {s.grace_minutes} minutes allowed{s.is_active ? "" : ". Not in use"}
                     </p>
                   </div>
                   {canMutate ? (
@@ -617,7 +622,7 @@ function ShiftsPanel({
                           await deactivateShift.mutateAsync(s.id);
                         }}
                       >
-                        Deactivate
+                        Stop using
                       </Button>
                     </div>
                   ) : null}
@@ -628,12 +633,12 @@ function ShiftsPanel({
         </Card>
         <Card>
           <CardHeader className="space-y-1">
-            <CardTitle>Assignments (as-of selected date)</CardTitle>
-            <p className="text-sm text-muted-foreground">Assign a shift to an employee to enable expected start time + grace.</p>
+            <CardTitle>Who works which shift</CardTitle>
+            <p className="text-sm text-muted-foreground">For the day you chose above.</p>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             {canMutate ? (
-              <div className="mb-3 grid gap-3 rounded-[22px] border border-border/70 bg-card/60 p-3">
+              <div className="mb-3 grid gap-3 rounded-xl border border-border/70 bg-card p-3">
                 <div className="grid gap-3 md:grid-cols-2">
                   <div className="grid gap-2">
                     <label className="text-sm font-medium">Employee</label>
@@ -655,7 +660,7 @@ function ShiftsPanel({
                       <SelectContent>
                         {shifts.filter((s) => s.is_active).map((s) => (
                           <SelectItem key={s.id} value={s.id}>
-                            {s.name} ({s.start_time}–{s.end_time})
+                            {s.name} ({s.start_time.slice(0, 5)} to {s.end_time.slice(0, 5)})
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -664,11 +669,11 @@ function ShiftsPanel({
                 </div>
                 <div className="grid gap-3 md:grid-cols-2">
                   <div className="grid gap-2">
-                    <label className="text-sm font-medium">Effective from</label>
+                    <label className="text-sm font-medium">From</label>
                     <Input type="date" value={assignFrom} onChange={(e) => setAssignFrom(e.target.value)} />
                   </div>
                   <div className="grid gap-2">
-                    <label className="text-sm font-medium">Effective to (optional)</label>
+                    <label className="text-sm font-medium">Until (optional)</label>
                     <Input type="date" value={assignTo} onChange={(e) => setAssignTo(e.target.value)} />
                   </div>
                 </div>
@@ -685,20 +690,20 @@ function ShiftsPanel({
                       });
                     }}
                   >
-                    Assign shift
+                    Save
                   </Button>
                 </div>
               </div>
             ) : null}
-            {assignments.length === 0 ? <p className="text-muted-foreground">No assignments for this date.</p> : null}
+            {assignments.length === 0 ? <p className="text-muted-foreground">Nobody has a shift on this day.</p> : null}
             {assignments.map((a) => {
               const emp = employees.find((e) => e.id === a.employee_id);
               const shift = shifts.find((s) => s.id === a.shift_id);
               return (
-                <div key={a.id} className="rounded-2xl border border-border/70 bg-card/60 p-3">
+                <div key={a.id} className="rounded-2xl border border-border/70 bg-card p-3">
                   <p className="font-medium">{emp ? `${emp.first_name} ${emp.last_name}` : a.employee_id}</p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {shift ? shift.name : a.shift_id} · from {a.effective_from}{a.effective_to ? ` to ${a.effective_to}` : ""}
+                    {shift?.name ?? "Old shift"}, from {formatDate(a.effective_from)}{a.effective_to ? ` to ${formatDate(a.effective_to)}` : ""}
                   </p>
                 </div>
               );
@@ -741,7 +746,7 @@ function ShiftEditForm({
             <Input type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
           </div>
           <div className="grid gap-2">
-            <label className="text-sm font-medium">Grace (minutes)</label>
+            <label className="text-sm font-medium">Minutes allowed to be late</label>
             <Input value={grace} onChange={(e) => setGrace(e.target.value)} inputMode="numeric" />
           </div>
         </div>
@@ -750,8 +755,8 @@ function ShiftEditForm({
           <Select value={active} onValueChange={setActive}>
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="true">Active</SelectItem>
-              <SelectItem value="false">Inactive</SelectItem>
+              <SelectItem value="true">In use</SelectItem>
+              <SelectItem value="false">Not in use</SelectItem>
             </SelectContent>
           </Select>
         </div>

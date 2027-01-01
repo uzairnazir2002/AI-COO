@@ -3,9 +3,9 @@ from decimal import Decimal, InvalidOperation
 
 from app.domain.schemas.ai import AISummaryResponse
 
-_NUMBER_RE = re.compile(r"(?<!\w)(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)(%?)")
+_NUMBER_RE = re.compile(r"(?<!\w)(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(%?)")
 
-# JSON / API numeric strings (e.g. "1234.50") must not be tokenized by `_NUMBER_RE`, which can split them.
+# A whole JSON / API numeric string, such as "-1234.50".
 _PLAIN_DECIMAL_STRING = re.compile(r"-?\d+(?:\.\d+)?\Z")
 
 # Explicitly disallow unsupported business metrics not present in current computed KPI payload.
@@ -45,6 +45,9 @@ _CAUSAL_TERMS = (
 
 _METRIC_KEYWORDS_BY_KPI = {
     "cash_balance": {"cash", "cash balance"},
+    "revenue": {"revenue"},
+    "expenses": {"expense", "expenses", "spend", "cost"},
+    "net_profit": {"net", "net profit", "profit"},
     "revenue_mtd": {"revenue"},
     "expenses_mtd": {"expense", "expenses", "spend", "cost"},
     "net_profit_mtd": {"net", "net profit", "profit"},
@@ -85,6 +88,11 @@ _WORKFORCE_METRIC_TERMS = frozenset(
 )
 
 
+def _mentions(term: str, text: str) -> bool:
+    """Whole words only: "arr" is a metric, "arrange" is not."""
+    return re.search(rf"\b{re.escape(term)}\b", text) is not None
+
+
 class AISemanticGroundingValidator:
     def validate(self, summary: AISummaryResponse, metrics: dict) -> list[str]:
         violations: list[str] = []
@@ -96,17 +104,17 @@ class AISemanticGroundingValidator:
             lowered = line.lower()
 
             for term in _UNSUPPORTED_METRIC_TERMS:
-                if term in lowered:
+                if _mentions(term, lowered):
                     violations.append(f"unsupported_metric:{term}")
                     break
 
             for term in _UNSUPPORTED_TIME_TERMS:
-                if term in lowered:
+                if _mentions(term, lowered):
                     violations.append(f"unsupported_time_scope:{term}")
                     break
 
             for term in _CAUSAL_TERMS:
-                if term in lowered:
+                if _mentions(term, lowered):
                     violations.append(f"unsupported_causal_claim:{term}")
                     break
 
@@ -199,7 +207,8 @@ class AISemanticGroundingValidator:
     @staticmethod
     def _matches_allowed_number(candidate: Decimal, allowed_numbers: set[Decimal]) -> bool:
         for allowed in allowed_numbers:
+            # Text says "a loss of 4,154.85" where the data says -4154.85.
             tolerance = max(Decimal("0.50"), (abs(allowed) * Decimal("0.01")))
-            if abs(candidate - allowed) <= tolerance:
+            if abs(candidate - abs(allowed)) <= tolerance:
                 return True
         return False

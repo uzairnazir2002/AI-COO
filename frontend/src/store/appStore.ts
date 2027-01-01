@@ -3,10 +3,13 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
+import { defaultDateRange } from "@/lib/utils/date-range";
+import { setBusinessFormat, todayISO } from "@/lib/utils/format";
+
 export type OrgRole = "OWNER" | "EDITOR" | "MANAGER" | "VIEWER";
 export type ExperienceTier = "simple" | "standard" | "advanced";
 
-export type MeOrg = { org_id: string; role: OrgRole; name: string };
+export type MeOrg = { org_id: string; role: OrgRole; name: string; currency: string; timezone: string };
 export type MeUser = { id: string; email: string; created_at: string };
 
 type AppState = {
@@ -18,7 +21,10 @@ type AppState = {
   experienceTier: ExperienceTier;
   experienceTiersByOrg: Record<string, ExperienceTier>;
   globalDateRange: { from: string; to: string };
-  cashflowGranularity: "day" | "week" | "month";
+  /** The day the user picked these dates. Null while the dates are the default: the last 30 days. */
+  dateRangePickedOn: string | null;
+  /** A question typed on the Today page, for the chat page to ask. Never saved. */
+  questionToAsk: string | null;
   setSelectedOrgId: (orgId: string | null) => void;
   setSelectedLocationId: (locationId: string | null) => void;
   setSession: (user: MeUser, orgs: MeOrg[]) => void;
@@ -26,21 +32,15 @@ type AppState = {
   setExperienceTier: (tier: ExperienceTier) => void;
   setExperienceTierForOrg: (orgId: string, tier: ExperienceTier) => void;
   setGlobalDateRange: (range: { from: string; to: string }) => void;
-  setCashflowGranularity: (value: "day" | "week" | "month") => void;
+  setQuestionToAsk: (question: string | null) => void;
   clearSession: () => void;
 };
 
-function localDateISO(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function startOfMonthISO(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  return `${year}-${month}-01`;
+/** Point money and dates at the chosen business, and move the default dates to its calendar. */
+function followBusiness(orgs: MeOrg[], orgId: string | null, state: AppState) {
+  const org = orgs.find((o) => o.org_id === orgId);
+  setBusinessFormat(org?.currency, org?.timezone);
+  return state.dateRangePickedOn === null ? { globalDateRange: defaultDateRange() } : {};
 }
 
 function normalizeDateRange(range: { from: string; to: string }) {
@@ -61,15 +61,8 @@ function persistSelectedOrgCookie(selectedOrgId: string | null) {
 export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
-      ...(() => {
-        const today = localDateISO(new Date());
-        return {
-          globalDateRange: normalizeDateRange({
-            from: startOfMonthISO(new Date()),
-            to: today,
-          }),
-        };
-      })(),
+      globalDateRange: defaultDateRange(),
+      dateRangePickedOn: null,
       selectedOrgId: null,
       selectedLocationId: null,
       user: null,
@@ -77,12 +70,17 @@ export const useAppStore = create<AppState>()(
       shellCollapsed: false,
       experienceTier: "simple",
       experienceTiersByOrg: {},
-      cashflowGranularity: "week",
+      questionToAsk: null,
       setSelectedOrgId: (selectedOrgId) => {
         persistSelectedOrgCookie(selectedOrgId);
         const byOrg = get().experienceTiersByOrg;
         const tier = selectedOrgId ? byOrg[selectedOrgId] || "simple" : "simple";
-        set({ selectedOrgId, selectedLocationId: null, experienceTier: tier });
+        set({
+          selectedOrgId,
+          selectedLocationId: null,
+          experienceTier: tier,
+          ...followBusiness(get().orgs, selectedOrgId, get()),
+        });
       },
       setSelectedLocationId: (selectedLocationId) => set({ selectedLocationId }),
       setSession: (user, orgs) => {
@@ -91,7 +89,16 @@ export const useAppStore = create<AppState>()(
         const byOrg = get().experienceTiersByOrg;
         const experienceTier = selectedOrgId ? byOrg[selectedOrgId] || "simple" : "simple";
         persistSelectedOrgCookie(selectedOrgId);
-        set({ user, orgs, selectedOrgId, selectedLocationId: null, experienceTier });
+        // This also runs when the session is refreshed: keep the chosen location unless the business changed.
+        const selectedLocationId = selectedOrgId === prev ? get().selectedLocationId : null;
+        set({
+          user,
+          orgs,
+          selectedOrgId,
+          selectedLocationId,
+          experienceTier,
+          ...followBusiness(orgs, selectedOrgId, get()),
+        });
       },
       setShellCollapsed: (shellCollapsed) => set({ shellCollapsed }),
       setExperienceTier: (experienceTier) => {
@@ -110,24 +117,26 @@ export const useAppStore = create<AppState>()(
           experienceTier: state.selectedOrgId === orgId ? experienceTier : state.experienceTier,
         }));
       },
-      setGlobalDateRange: (globalDateRange) => set({ globalDateRange: normalizeDateRange(globalDateRange) }),
-      setCashflowGranularity: (cashflowGranularity) => set({ cashflowGranularity }),
+      setGlobalDateRange: (globalDateRange) => set({ globalDateRange: normalizeDateRange(globalDateRange), dateRangePickedOn: todayISO() }),
+      setQuestionToAsk: (questionToAsk) => set({ questionToAsk }),
       clearSession: () => {
         persistSelectedOrgCookie(null);
-        set({ selectedOrgId: null, selectedLocationId: null, user: null, orgs: [], experienceTier: "simple" });
+        set({ selectedOrgId: null, selectedLocationId: null, user: null, orgs: [], experienceTier: "simple", questionToAsk: null });
       },
     }),
     {
       name: "ai-coo-app-store",
       merge: (persisted, current) => {
         const persistedState = (persisted as Partial<AppState> | undefined) ?? {};
-        const dateRange = persistedState.globalDateRange
-          ? normalizeDateRange(persistedState.globalDateRange)
-          : current.globalDateRange;
+        // Dates picked on an earlier day would quietly leave out everything since then.
+        const keepDates = persistedState.globalDateRange && persistedState.dateRangePickedOn === todayISO();
         return {
           ...current,
           ...persistedState,
-          globalDateRange: dateRange,
+          globalDateRange: keepDates
+            ? normalizeDateRange(persistedState.globalDateRange!)
+            : current.globalDateRange,
+          dateRangePickedOn: keepDates ? persistedState.dateRangePickedOn! : null,
         };
       },
       partialize: (s) => ({
@@ -137,7 +146,7 @@ export const useAppStore = create<AppState>()(
         experienceTier: s.experienceTier,
         experienceTiersByOrg: s.experienceTiersByOrg,
         globalDateRange: s.globalDateRange,
-        cashflowGranularity: s.cashflowGranularity,
+        dateRangePickedOn: s.dateRangePickedOn,
       }),
     },
   ),

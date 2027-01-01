@@ -66,7 +66,19 @@ class Settings(BaseSettings):
     auth_confirmation_code_ttl_minutes: int = Field(default=15, alias="AUTH_CONFIRMATION_CODE_TTL_MINUTES")
     auth_confirmation_max_attempts: int = Field(default=5, alias="AUTH_CONFIRMATION_MAX_ATTEMPTS")
 
+    # Providers in order of preference, for example "gemini,groq". "stub" means no AI: plain answers from the data.
     ai_provider: str = Field(default="stub", alias="AI_PROVIDER")
+    ai_gemini_api_key: str = Field(default="", alias="AI_GEMINI_API_KEY")
+    ai_gemini_model: str = Field(default="gemini-3.5-flash-lite", alias="AI_GEMINI_MODEL")
+    ai_gemini_paid: bool = Field(default=False, alias="AI_GEMINI_PAID")
+    ai_groq_api_key: str = Field(default="", alias="AI_GROQ_API_KEY")
+    ai_groq_model: str = Field(default="openai/gpt-oss-120b", alias="AI_GROQ_MODEL")
+    ai_local_base_url: str = Field(default="http://localhost:11434/v1", alias="AI_LOCAL_BASE_URL")
+    ai_local_model: str = Field(default="qwen3.5:4b", alias="AI_LOCAL_MODEL")
+    # Header in which the host passes the visitor's country, such as CF-IPCountry.
+    ai_country_header: str = Field(default="", alias="AI_COUNTRY_HEADER")
+    ai_daily_questions_per_user: int = Field(default=20, ge=0, alias="AI_DAILY_QUESTIONS_PER_USER")
+    ai_daily_questions_total: int = Field(default=150, ge=0, alias="AI_DAILY_QUESTIONS_TOTAL")
     ai_openai_api_key: str = Field(default="", alias="AI_OPENAI_API_KEY")
     ai_openai_model: str = Field(default="gpt-4o-mini", alias="AI_OPENAI_MODEL")
     ai_openai_base_url: str = Field(default="https://api.openai.com/v1", alias="AI_OPENAI_BASE_URL")

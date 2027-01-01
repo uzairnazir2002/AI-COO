@@ -139,7 +139,6 @@ class _FakeIdempotencyService:
 
 
 _ALERT_REFRESH_CALLS: list[dict] = []
-_NOTIFICATION_CALLS: list[dict] = []
 
 
 class _FakeAlertRefreshService:
@@ -149,15 +148,6 @@ class _FakeAlertRefreshService:
     async def enqueue_recalc(self, **kwargs):
         _ALERT_REFRESH_CALLS.append(kwargs)
         return SimpleNamespace(task_id="recalc-alerts-job", status="PENDING", enqueued=True)
-
-
-class _FakeNotificationService:
-    def __init__(self, _repo):
-        pass
-
-    async def create_org_notification(self, **kwargs):
-        _NOTIFICATION_CALLS.append(kwargs)
-        return None
 
 
 def _app(monkeypatch, module, role="OWNER"):
@@ -193,8 +183,6 @@ def _app(monkeypatch, module, role="OWNER"):
     monkeypatch.setattr(module, "IdempotencyRepo", lambda _db: object())
     monkeypatch.setattr(module, "JobRepo", lambda _db: object())
     monkeypatch.setattr(module, "AlertRefreshService", _FakeAlertRefreshService)
-    monkeypatch.setattr(module, "NotificationRepo", lambda _db: object())
-    monkeypatch.setattr(module, "NotificationService", _FakeNotificationService)
     return app, user
 
 
@@ -204,7 +192,6 @@ _PROFILE_STORE = _ProfileStore()
 def test_import_profile_crud_and_list(monkeypatch, transactions_module):
     _PROFILE_STORE.rows.clear()
     _ALERT_REFRESH_CALLS.clear()
-    _NOTIFICATION_CALLS.clear()
     app, user = _app(monkeypatch, transactions_module)
     client = TestClient(app)
     org_id = str(uuid.uuid4())
@@ -242,7 +229,6 @@ def test_import_profile_crud_and_list(monkeypatch, transactions_module):
 def test_import_profile_mutation_forbidden_for_viewer(monkeypatch, transactions_module):
     _PROFILE_STORE.rows.clear()
     _ALERT_REFRESH_CALLS.clear()
-    _NOTIFICATION_CALLS.clear()
     app, _user = _app(monkeypatch, transactions_module, role="VIEWER")
     client = TestClient(app)
     org_id = str(uuid.uuid4())
@@ -257,7 +243,6 @@ def test_import_profile_mutation_forbidden_for_viewer(monkeypatch, transactions_
 def test_import_csv_uses_saved_profile_mapping(monkeypatch, transactions_module):
     _PROFILE_STORE.rows.clear()
     _ALERT_REFRESH_CALLS.clear()
-    _NOTIFICATION_CALLS.clear()
     app, user = _app(monkeypatch, transactions_module)
     client = TestClient(app)
     org_id = uuid.uuid4()
@@ -297,14 +282,11 @@ def test_import_csv_uses_saved_profile_mapping(monkeypatch, transactions_module)
     assert fake_tx_service.calls[0]["mapping"]["location"] == "location"
     assert len(_ALERT_REFRESH_CALLS) == 1
     assert _ALERT_REFRESH_CALLS[0]["reason"] == "transaction.import_csv.commit"
-    assert len(_NOTIFICATION_CALLS) == 1
-    assert _NOTIFICATION_CALLS[0]["metadata_json"]["source"] == "transaction.import_csv"
 
 
 def test_import_csv_profile_tenant_isolation(monkeypatch, transactions_module):
     _PROFILE_STORE.rows.clear()
     _ALERT_REFRESH_CALLS.clear()
-    _NOTIFICATION_CALLS.clear()
     app, user = _app(monkeypatch, transactions_module)
     client = TestClient(app)
     org_id = uuid.uuid4()
@@ -335,13 +317,11 @@ def test_import_csv_profile_tenant_isolation(monkeypatch, transactions_module):
     res = client.post("/api/v1/transactions/import/csv", data=data, files=files)
     assert res.status_code == 404
     assert _ALERT_REFRESH_CALLS == []
-    assert _NOTIFICATION_CALLS == []
 
 
 def test_import_csv_preview_does_not_enqueue_alert_recalc(monkeypatch, transactions_module):
     _PROFILE_STORE.rows.clear()
     _ALERT_REFRESH_CALLS.clear()
-    _NOTIFICATION_CALLS.clear()
     app, _user = _app(monkeypatch, transactions_module)
     client = TestClient(app)
     org_id = uuid.uuid4()
@@ -360,5 +340,4 @@ def test_import_csv_preview_does_not_enqueue_alert_recalc(monkeypatch, transacti
     res = client.post("/api/v1/transactions/import/csv", data=data, files=files)
     assert res.status_code == 200, res.text
     assert _ALERT_REFRESH_CALLS == []
-    assert _NOTIFICATION_CALLS == []
     assert "X-Alert-Recalc-Task-Id" not in res.headers

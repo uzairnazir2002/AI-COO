@@ -94,6 +94,8 @@ export const apiPaths = {
   aiChatSessions: "/api/v1/ai/chat/sessions",
   aiChatSessionById: (id: string) => `/api/v1/ai/chat/sessions/${id}`,
   aiChat: "/api/v1/ai/chat",
+  aiChatStatus: "/api/v1/ai/chat/status",
+  aiActionDecision: (id: string) => `/api/v1/ai/actions/${id}/decision`,
   workforceEmployees: "/api/v1/workforce/employees",
   workforceEmployeeById: (id: string) => `/api/v1/workforce/employees/${id}`,
   workforceDepartments: "/api/v1/workforce/departments",

@@ -1,4 +1,4 @@
-﻿import { Panel, PanelBody, PanelHeader } from "@/components/layout/panel";
+import { Panel } from "@/components/layout/panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -10,73 +10,52 @@ type BulkRemapState = {
 };
 
 export function BulkRemapWorkspacePanel({
-  selectedCount,
-  deletePending,
-  remapPending,
+  pending,
   state,
   onStateChange,
-  onDeleteSelected,
-  onClearSelection,
   onRemap,
 }: {
-  selectedCount: number;
-  deletePending: boolean;
-  remapPending: boolean;
+  pending: boolean;
   state: BulkRemapState;
   onStateChange: (next: BulkRemapState) => void;
-  onDeleteSelected: () => Promise<void>;
-  onClearSelection: () => void;
   onRemap: () => Promise<void>;
 }) {
+  function field(label: string, key: keyof BulkRemapState, type: "text" | "date", testId?: string) {
+    return (
+      <label className="block space-y-1 text-xs text-muted-foreground">
+        {label}
+        <Input
+          type={type}
+          data-testid={testId}
+          className="text-foreground"
+          value={state[key]}
+          onChange={(event) => onStateChange({ ...state, [key]: event.target.value })}
+        />
+      </label>
+    );
+  }
+
   return (
     <Panel>
-      <PanelHeader><h2 className="text-base font-semibold">Bulk category remap</h2></PanelHeader>
-      <PanelBody className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-sm text-muted-foreground">Selected rows: {selectedCount}</p>
+      <details>
+        <summary className="cursor-pointer px-5 py-4 text-sm font-semibold">Rename a category</summary>
+        <div className="space-y-3 px-5 pb-5">
+          {field("Category now", "from_category", "text", "bulk-remap-from-category")}
+          {field("New name", "to_category", "text", "bulk-remap-to-category")}
+          <div className="grid grid-cols-2 gap-2">
+            {field("From", "from_date", "date")}
+            {field("To", "to_date", "date")}
+          </div>
           <Button
-            variant="outline"
-            disabled={selectedCount === 0 || deletePending}
-            onClick={() => void onDeleteSelected()}
-          >
-            Delete selected
-          </Button>
-          <Button variant="ghost" disabled={selectedCount === 0} onClick={onClearSelection}>Clear selection</Button>
-        </div>
-
-        <div className="grid gap-2 md:grid-cols-5">
-          <Input
-            placeholder="From category"
-            data-testid="bulk-remap-from-category"
-            value={state.from_category}
-            onChange={(e) => onStateChange({ ...state, from_category: e.target.value })}
-          />
-          <Input
-            placeholder="To category"
-            data-testid="bulk-remap-to-category"
-            value={state.to_category}
-            onChange={(e) => onStateChange({ ...state, to_category: e.target.value })}
-          />
-          <Input
-            type="date"
-            value={state.from_date}
-            onChange={(e) => onStateChange({ ...state, from_date: e.target.value })}
-          />
-          <Input
-            type="date"
-            value={state.to_date}
-            onChange={(e) => onStateChange({ ...state, to_date: e.target.value })}
-          />
-          <Button
+            className="w-full"
             data-testid="bulk-remap-submit"
-            disabled={!state.from_category || !state.to_category || remapPending}
+            disabled={!state.from_category || !state.to_category || pending}
             onClick={() => void onRemap()}
           >
-            Remap category
+            Rename
           </Button>
         </div>
-      </PanelBody>
+      </details>
     </Panel>
   );
 }
-

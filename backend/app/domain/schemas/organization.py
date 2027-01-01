@@ -1,11 +1,34 @@
 import uuid
 from decimal import Decimal
+from typing import Annotated
 
-from pydantic import BaseModel, EmailStr, field_validator
+from pydantic import AfterValidator, BaseModel, EmailStr, field_validator
+
+from app.core.business_time import is_valid_timezone
+from app.core.money import CURRENCY_CODES
+
+
+def _currency(value: str) -> str:
+    code = value.strip().upper()
+    if code not in CURRENCY_CODES:
+        raise ValueError("currency must be a 3-letter currency code, for example USD or PKR")
+    return code
+
+
+def _timezone(value: str) -> str:
+    if not is_valid_timezone(value):
+        raise ValueError("timezone must be a time zone name, for example Asia/Karachi")
+    return value
+
+
+CurrencyCode = Annotated[str, AfterValidator(_currency)]
+TimezoneName = Annotated[str, AfterValidator(_timezone)]
 
 
 class OrganizationCreateIn(BaseModel):
     name: str
+    currency: CurrencyCode | None = None
+    timezone: TimezoneName | None = None
 
 
 class OrganizationOut(BaseModel):
@@ -35,6 +58,8 @@ class MemberOut(BaseModel):
 
 class OrgSettingsOut(BaseModel):
     org_id: uuid.UUID
+    currency: str
+    timezone: str
     starting_cash: Decimal
     runway_alert_threshold_days: int
     vendor_concentration_threshold_pct: Decimal
@@ -48,6 +73,8 @@ class OrgSettingsOut(BaseModel):
 
 
 class OrgSettingsUpdateIn(BaseModel):
+    currency: CurrencyCode | None = None
+    timezone: TimezoneName | None = None
     starting_cash: Decimal | None = None
     runway_alert_threshold_days: int | None = None
     vendor_concentration_threshold_pct: Decimal | None = None

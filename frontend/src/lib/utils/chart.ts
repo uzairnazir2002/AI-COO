@@ -4,18 +4,6 @@ export type NumericSeriesPoint = {
   [key: string]: string | number | undefined;
 };
 
-export function downsamplePoints<T>(points: T[], maxPoints = 90): T[] {
-  if (points.length <= maxPoints) return points;
-  if (maxPoints < 3) return [points[0], points[points.length - 1]];
-  const stride = (points.length - 1) / (maxPoints - 1);
-  const sampled: T[] = [];
-  for (let i = 0; i < maxPoints; i += 1) {
-    const idx = Math.round(i * stride);
-    sampled.push(points[idx]);
-  }
-  return sampled;
-}
-
 export function toNumber(value: unknown): number {
   const n = Number(value ?? 0);
   return Number.isFinite(n) ? n : 0;
@@ -64,21 +52,3 @@ export function alertImpactValue(meta: Record<string, unknown> | null | undefine
   );
 }
 
-export function normalizeImpact(value: number, maxValue: number): number {
-  if (!Number.isFinite(value) || value <= 0) return 0;
-  if (!Number.isFinite(maxValue) || maxValue <= 0) return 0;
-  return Math.max(6, Math.min(100, (value / maxValue) * 100));
-}
-
-export function computeChartDomain(values: number[], minimumSpan = 100): [number, number] {
-  if (values.length === 0) return [0, minimumSpan];
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  if (min === max) {
-    const pad = Math.max(minimumSpan / 2, Math.abs(min) * 0.15, 1);
-    return [min - pad, max + pad];
-  }
-  const span = max - min;
-  const pad = Math.max(span * 0.12, minimumSpan * 0.05, 1);
-  return [min - pad, max + pad];
-}

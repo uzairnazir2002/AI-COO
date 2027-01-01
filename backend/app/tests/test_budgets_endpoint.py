@@ -122,7 +122,6 @@ class _FakeAuditRepo:
 
 _ROWS: list[SimpleNamespace] = []
 _ALERT_REFRESH_CALLS: list[dict] = []
-_NOTIFICATION_CALLS: list[dict] = []
 
 
 class _FakeAlertRefreshService:
@@ -132,15 +131,6 @@ class _FakeAlertRefreshService:
     async def enqueue_recalc(self, **kwargs):
         _ALERT_REFRESH_CALLS.append(kwargs)
         return SimpleNamespace(task_id="recalc-alerts-job", status="PENDING", enqueued=True)
-
-
-class _FakeNotificationService:
-    def __init__(self, _repo):
-        pass
-
-    async def create_org_notification(self, **kwargs):
-        _NOTIFICATION_CALLS.append(kwargs)
-        return None
 
 
 def _app(monkeypatch, module, role="OWNER"):
@@ -169,15 +159,12 @@ def _app(monkeypatch, module, role="OWNER"):
     monkeypatch.setattr(module, "AuditRepo", _FakeAuditRepo)
     monkeypatch.setattr(module, "JobRepo", lambda _db: object())
     monkeypatch.setattr(module, "AlertRefreshService", _FakeAlertRefreshService)
-    monkeypatch.setattr(module, "NotificationRepo", lambda _db: object())
-    monkeypatch.setattr(module, "NotificationService", _FakeNotificationService)
     return app
 
 
 def test_budget_create_list_update_flow(monkeypatch, budgets_module):
     _ROWS.clear()
     _ALERT_REFRESH_CALLS.clear()
-    _NOTIFICATION_CALLS.clear()
     app = _app(monkeypatch, budgets_module)
     client = TestClient(app)
     org_id = str(uuid.uuid4())
@@ -227,16 +214,11 @@ def test_budget_create_list_update_flow(monkeypatch, budgets_module):
     assert len(_ALERT_REFRESH_CALLS) == 2
     assert _ALERT_REFRESH_CALLS[0]["reason"] == "budget.create"
     assert _ALERT_REFRESH_CALLS[1]["reason"] == "budget.update"
-    assert len(_NOTIFICATION_CALLS) == 2
-    assert _NOTIFICATION_CALLS[0]["title"] == "Alert refresh queued"
-    assert _NOTIFICATION_CALLS[0]["metadata_json"]["event"] == "alert.recalc.enqueue"
-    assert _NOTIFICATION_CALLS[1]["metadata_json"]["source"] == "budget.update"
 
 
 def test_budget_mutations_forbidden_for_viewer(monkeypatch, budgets_module):
     _ROWS.clear()
     _ALERT_REFRESH_CALLS.clear()
-    _NOTIFICATION_CALLS.clear()
     app = _app(monkeypatch, budgets_module, role="VIEWER")
     client = TestClient(app)
     org_id = str(uuid.uuid4())
@@ -253,4 +235,3 @@ def test_budget_mutations_forbidden_for_viewer(monkeypatch, budgets_module):
     )
     assert create.status_code == 403
     assert _ALERT_REFRESH_CALLS == []
-    assert _NOTIFICATION_CALLS == []

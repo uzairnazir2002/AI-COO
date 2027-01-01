@@ -63,18 +63,23 @@ async def test_report_generate_and_download_roundtrip(monkeypatch):
     async def _ctx(*_args, **_kwargs):
         return {
             "summary": {
+                "as_of": date(2026, 3, 9),
                 "cash_balance": Decimal("1000.00"),
+                "revenue": Decimal("100.00"),
+                "expenses": Decimal("50.00"),
+                "net_profit": Decimal("50.00"),
                 "revenue_mtd": Decimal("400.00"),
                 "expenses_mtd": Decimal("250.00"),
                 "net_profit_mtd": Decimal("150.00"),
                 "burn_rate_monthly": Decimal("50.00"),
                 "alerts_count_open": 1,
             },
-            "runway": {"monthly_burn": Decimal("50.00"), "runway_days": 600},
+            "runway": {"monthly_burn": Decimal("50.00"), "runway_days": 600, "status": "BURNING"},
             "alerts": [SimpleNamespace(severity="HIGH", title="Expense spike")],
             "forecast": [
                 SimpleNamespace(month=date(2026, 3, 1), revenue_pred=Decimal("420"), expense_pred=Decimal("260"))
             ],
+            "currency": "PKR",
             "ai_summary": SimpleNamespace(headline="Summary", highlights=["h1"], confidence="high"),
         }
 

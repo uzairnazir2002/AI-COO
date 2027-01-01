@@ -46,8 +46,10 @@ class OrgService:
             metadata_json=metadata_json or {},
         )
 
-    async def create_org(self, user_id: uuid.UUID, name: str):
-        org = await self.org_repo.create_org(name)
+    async def create_org(
+        self, user_id: uuid.UUID, name: str, *, currency: str | None = None, timezone: str | None = None
+    ):
+        org = await self.org_repo.create_org(name, currency=currency, timezone=timezone)
         await self.org_repo.add_membership(user_id, org.id, "OWNER")
         await self.audit_repo.log(user_id, org.id, "org.create", "organization", str(org.id), {"name": name})
         return org
@@ -117,6 +119,8 @@ class OrgService:
         settings = await self.get_settings(org_id)
         changed = {}
         for field in (
+            "currency",
+            "timezone",
             "starting_cash",
             "runway_alert_threshold_days",
             "vendor_concentration_threshold_pct",

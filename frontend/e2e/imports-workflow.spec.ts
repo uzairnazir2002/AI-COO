@@ -5,8 +5,8 @@ test("imports workflow: upload → map → preview → commit → import history
   await page.goto("/app/transactions", { waitUntil: "domcontentloaded" });
 
   // Open import wizard
-  await page.getByRole("button", { name: /Import CSV/i }).click();
-  await expect(page.getByText(/CSV import wizard/i)).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Import a file" }).click();
+  await expect(page.getByRole("heading", { name: "Import a file" })).toBeVisible({ timeout: 30_000 });
 
   const csv = [
     "Date,Amount,Type,Category,Vendor,Notes",
@@ -22,15 +22,14 @@ test("imports workflow: upload → map → preview → commit → import history
 
   // Required mappings should auto-detect from headers; preview should now be enabled.
   await page.getByTestId("csv-preview-button").click();
-  await expect(page.getByText(/Rows:\s*2/i)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/2 rows found/)).toBeVisible({ timeout: 30_000 });
 
   // Confirm import (commit)
   await page.getByTestId("csv-confirm-button").click();
-  await expect(page.getByText(/CSV imported/i)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("File imported")).toBeVisible({ timeout: 30_000 });
 
-  // Import history should reflect a new entry (right rail or imports tab)
-  await page.getByRole("tab", { name: "Imports" }).click();
-  await expect(page.getByText(/Import center/i)).toBeVisible();
-  await expect(page.getByText(/Latest imports/i)).toBeVisible();
+  // Import history should reflect a new entry 
+  await page.getByRole("tab", { name: "Imported files" }).click();
+  await expect(page.getByTestId("imported-file").first()).toContainText("e2e-import.csv");
 });
 

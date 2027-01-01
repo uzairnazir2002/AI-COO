@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { canEdit, isOwner } from "@/lib/auth/rbac";
-import { formatMonth, startOfMonthISO, todayISO } from "@/lib/utils/format";
+import { formatDate, formatMonth, startOfMonthISO, todayISO } from "@/lib/utils/format";
 import {
   useAllocateWorkforceLeaveBalance,
   useCreateWorkforceLeaveRequest,
@@ -72,10 +72,9 @@ export default function WorkforceLeavePage() {
   if (!orgId) {
     return (
       <EmptyState
-        eyebrow="Leave"
-        title="Select an organization to manage leave."
-        description="Leave is org-scoped. Choose an organization from the header to continue."
-        actions={[{ label: "Back to workforce", href: "/app/workforce" }]}
+        title="Add your business first"
+        description="Then you can plan days off here."
+        actions={[{ label: "Back to Team", href: "/app/workforce" }]}
       />
     );
   }
@@ -89,7 +88,7 @@ export default function WorkforceLeavePage() {
   if (topError) {
     return (
       <ErrorState
-        title="Leave failed to load"
+        title="Leave could not be loaded"
         description={topError}
         onRetry={() => {
           void employees.refetch();
@@ -107,11 +106,10 @@ export default function WorkforceLeavePage() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        eyebrow="Workforce"
         title="Leave"
-        description="Define leave types, allocate balances, request and approve leave, and view approved time off on the calendar."
+        description="Days off: ask for them, approve them, and see who is away."
         actions={
-          !canMutate ? <PermissionState message="Read-only access. Owners and editors can request and approve leave." /> : undefined
+          !canMutate ? <PermissionState message="You can look, but only an owner or editor can change this." /> : undefined
         }
       />
 
@@ -120,9 +118,9 @@ export default function WorkforceLeavePage() {
         onChange={setTab}
         items={[
           { id: "request", label: "Request" },
-          { id: "types", label: "Types" },
+          { id: "types", label: "Kinds" },
           { id: "approvals", label: "Approvals" },
-          { id: "balances", label: "Balances" },
+          { id: "balances", label: "Days left" },
           { id: "calendar", label: "Calendar" },
         ]}
         ariaLabel="Leave sections"
@@ -130,15 +128,14 @@ export default function WorkforceLeavePage() {
 
       {tab === "request" ? (
         loading ? (
-          <Skeleton className="h-64 w-full rounded-[28px]" />
+          <Skeleton className="h-64 w-full rounded-xl" />
         ) : (leaveTypes.data ?? []).filter((t) => t.is_active).length === 0 ? (
           <EmptyState
-            eyebrow="Request"
-            title="Create a leave type first"
-            description="Leave types (for example PTO or sick leave) are required before anyone can submit a request. Owners and editors can add types on the Types tab."
+            title="Add a kind of leave first"
+            description="For example holiday or sick leave. Then people can ask for days off."
             actions={[
-              { label: "Open Types", onClick: () => setTab("types") },
-              { label: "Back to workforce", href: "/app/workforce", variant: "outline" },
+              { label: "Add a kind", onClick: () => setTab("types") },
+              { label: "Back to Team", href: "/app/workforce", variant: "outline" },
             ]}
           />
         ) : (
@@ -153,7 +150,7 @@ export default function WorkforceLeavePage() {
                 setTab("approvals");
               } catch (err) {
                 toast({
-                  title: err instanceof Error ? err.message : "Could not submit leave request",
+                  title: err instanceof Error ? err.message : "The request could not be sent",
                   variant: "danger",
                 });
               }
@@ -164,7 +161,7 @@ export default function WorkforceLeavePage() {
 
       {tab === "types" ? (
         leaveTypes.isLoading ? (
-          <Skeleton className="h-64 w-full rounded-[28px]" />
+          <Skeleton className="h-64 w-full rounded-xl" />
         ) : (
           <LeaveTypesPanel
             canMutate={canMutate}
@@ -177,7 +174,7 @@ export default function WorkforceLeavePage() {
                 await createLeaveType.mutateAsync(payload);
               } catch (err) {
                 toast({
-                  title: err instanceof Error ? err.message : "Could not create leave type",
+                  title: err instanceof Error ? err.message : "It could not be added",
                   variant: "danger",
                 });
                 throw err;
@@ -188,7 +185,7 @@ export default function WorkforceLeavePage() {
                 await deactivateLeaveType.mutateAsync(id);
               } catch (err) {
                 toast({
-                  title: err instanceof Error ? err.message : "Could not deactivate leave type",
+                  title: err instanceof Error ? err.message : "It could not be switched off",
                   variant: "danger",
                 });
                 throw err;
@@ -200,9 +197,9 @@ export default function WorkforceLeavePage() {
 
       {tab === "approvals" ? (
         pending.isLoading ? (
-          <Skeleton className="h-64 w-full rounded-[28px]" />
+          <Skeleton className="h-64 w-full rounded-xl" />
         ) : (pending.data ?? []).length === 0 ? (
-          <EmptyState eyebrow="Approvals" title="No pending leave requests." description="Pending requests will show up here." />
+          <EmptyState title="Nothing to approve" description="New requests show up here." />
         ) : (
           <div className="grid gap-3">
             {(pending.data ?? []).map((r) => {
@@ -213,10 +210,10 @@ export default function WorkforceLeavePage() {
                   <CardHeader className="flex flex-row items-center justify-between gap-3">
                     <div className="min-w-0">
                       <CardTitle className="truncate">
-                        {emp ? `${emp.first_name} ${emp.last_name}` : r.employee_id} · {lt?.name ?? "Leave"}
+                        {emp ? `${emp.first_name} ${emp.last_name}` : "Somebody who left"}, {lt?.name ?? "Leave"}
                       </CardTitle>
                       <p className="mt-1 text-sm text-muted-foreground">
-                        {r.start_date} → {r.end_date} · {r.days} day(s)
+                        {formatDate(r.start_date)} to {formatDate(r.end_date)}, {Number(r.days)} {Number(r.days) === 1 ? "day" : "days"}
                       </p>
                       {r.reason ? <p className="mt-2 text-sm text-muted-foreground">{r.reason}</p> : null}
                     </div>
@@ -231,7 +228,7 @@ export default function WorkforceLeavePage() {
                               await decide.mutateAsync({ id: r.id, status: "APPROVED" });
                             } catch (err) {
                               toast({
-                                title: err instanceof Error ? err.message : "Approve failed",
+                                title: err instanceof Error ? err.message : "It could not be approved",
                                 variant: "danger",
                               });
                             }
@@ -248,7 +245,7 @@ export default function WorkforceLeavePage() {
                               await decide.mutateAsync({ id: r.id, status: "REJECTED" });
                             } catch (err) {
                               toast({
-                                title: err instanceof Error ? err.message : "Reject failed",
+                                title: err instanceof Error ? err.message : "It could not be rejected",
                                 variant: "danger",
                               });
                             }
@@ -268,13 +265,13 @@ export default function WorkforceLeavePage() {
 
       {tab === "balances" ? (
         balances.isLoading ? (
-          <Skeleton className="h-64 w-full rounded-[28px]" />
+          <Skeleton className="h-64 w-full rounded-xl" />
         ) : (
           <div className="space-y-4">
             <div className="flex flex-wrap items-end gap-3">
               <div className="grid gap-2">
                 <label htmlFor="leave-balance-year" className="text-sm font-medium">
-                  Balance year
+                  Year
                 </label>
                 <Input
                   id="leave-balance-year"
@@ -291,7 +288,7 @@ export default function WorkforceLeavePage() {
                 />
               </div>
               <p className="max-w-md pb-2 text-sm text-muted-foreground">
-                Allocations and the list below use this year. The calendar month control only affects the Calendar tab.
+                How many days each person has this year.
               </p>
             </div>
             <LeaveBalancesPanel
@@ -306,7 +303,7 @@ export default function WorkforceLeavePage() {
                   await allocate.mutateAsync(payload);
                 } catch (err) {
                   toast({
-                    title: err instanceof Error ? err.message : "Allocate failed",
+                    title: err instanceof Error ? err.message : "The days could not be saved",
                     variant: "danger",
                   });
                 }
@@ -321,7 +318,7 @@ export default function WorkforceLeavePage() {
           <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
             <div className="flex flex-wrap items-center gap-2">
               <Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="h-10 w-44" />
-              <p className="text-sm text-muted-foreground">Approved leave overlays.</p>
+              <p className="text-sm text-muted-foreground">Who is away on which day.</p>
             </div>
             <div className="flex gap-2">
               <Button asChild variant="outline" size="sm">
@@ -332,7 +329,7 @@ export default function WorkforceLeavePage() {
           </div>
 
           {history.isLoading ? (
-            <Skeleton className="h-64 w-full rounded-[28px]" />
+            <Skeleton className="h-64 w-full rounded-xl" />
           ) : (
             <LeaveCalendarGrid
               month={month}
@@ -372,12 +369,12 @@ function LeaveTypesPanel({
 
   return (
     <div className="space-y-6">
-      {!canMutate ? <PermissionState message="Read-only access. Owners and editors can manage leave types." /> : null}
+      {!canMutate ? <PermissionState message="You can look, but only an owner or editor can change this." /> : null}
 
       {canMutate ? (
         <Card>
           <CardHeader>
-            <CardTitle>Add leave type</CardTitle>
+            <CardTitle>Add a kind of leave</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4">
             <div className="grid gap-3 md:grid-cols-2">
@@ -385,7 +382,7 @@ function LeaveTypesPanel({
                 <label htmlFor={nameId} className="text-sm font-medium">
                   Name
                 </label>
-                <Input id={nameId} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Annual PTO" />
+                <Input id={nameId} value={name} onChange={(e) => setName(e.target.value)} placeholder="For example Holiday" />
               </div>
               <div className="grid gap-2">
                 <label htmlFor={codeId} className="text-sm font-medium">
@@ -395,7 +392,7 @@ function LeaveTypesPanel({
                   id={codeId}
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
-                  placeholder="Short code for reports"
+                  placeholder="For example HOL"
                   maxLength={40}
                 />
               </div>
@@ -420,8 +417,8 @@ function LeaveTypesPanel({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="approval">Requires approval</SelectItem>
-                    <SelectItem value="auto">Auto-approved</SelectItem>
+                    <SelectItem value="approval">Needs approval</SelectItem>
+                    <SelectItem value="auto">Approved by itself</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -444,7 +441,7 @@ function LeaveTypesPanel({
                   }
                 }}
               >
-                Create type
+                Add
               </Button>
             </div>
           </CardContent>
@@ -453,24 +450,24 @@ function LeaveTypesPanel({
 
       <Card>
         <CardHeader>
-          <CardTitle>Leave types</CardTitle>
+          <CardTitle>Kinds of leave</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           {types.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No leave types yet.</p>
+            <p className="text-sm text-muted-foreground">Nothing yet.</p>
           ) : (
             types.map((t) => (
               <div
                 key={t.id}
-                className="flex flex-col gap-3 rounded-[22px] border border-border/70 bg-card/60 p-4 md:flex-row md:items-center md:justify-between"
+                className="flex flex-col gap-3 rounded-xl border border-border/70 bg-card p-4 md:flex-row md:items-center md:justify-between"
               >
                 <div className="min-w-0">
                   <p className="font-medium">{t.name}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {t.code ? <Badge variant="secondary">{t.code}</Badge> : null}
                     <Badge variant={t.is_paid ? "success" : "outline"}>{t.is_paid ? "Paid" : "Unpaid"}</Badge>
-                    <Badge variant="outline">{t.requires_approval ? "Requires approval" : "Auto-approved"}</Badge>
-                    {!t.is_active ? <Badge variant="warning">Inactive</Badge> : null}
+                    <Badge variant="outline">{t.requires_approval ? "Needs approval" : "Approved by itself"}</Badge>
+                    {!t.is_active ? <Badge variant="warning">Off</Badge> : null}
                   </div>
                 </div>
                 {isOwnerRole && t.is_active ? (
@@ -486,7 +483,7 @@ function LeaveTypesPanel({
                       }
                     }}
                   >
-                    Deactivate
+                    Switch off
                   </Button>
                 ) : null}
               </div>
@@ -527,9 +524,9 @@ function RequestLeaveCard({
 
   return (
     <Card>
-      <CardHeader><CardTitle>Request leave</CardTitle></CardHeader>
+      <CardHeader><CardTitle>Ask for days off</CardTitle></CardHeader>
       <CardContent className="grid gap-4">
-        {!canMutate ? <PermissionState message="Read-only access. Owners and editors can request leave." /> : null}
+        {!canMutate ? <PermissionState message="You can look, but only an owner or editor can ask for leave." /> : null}
 
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <div className="grid gap-2">
@@ -538,7 +535,7 @@ function RequestLeaveCard({
             </label>
             <Select value={employeeId} onValueChange={setEmployeeId}>
               <SelectTrigger id={employeeSelectId}>
-                <SelectValue placeholder="Select employee" />
+                <SelectValue placeholder="Choose an employee" />
               </SelectTrigger>
               <SelectContent>
                 {employees.map((e) => (
@@ -555,7 +552,7 @@ function RequestLeaveCard({
             </label>
             <Select value={leaveTypeId} onValueChange={setLeaveTypeId}>
               <SelectTrigger id={leaveTypeSelectId}>
-                <SelectValue placeholder="Select leave type" />
+                <SelectValue placeholder="Choose the kind" />
               </SelectTrigger>
               <SelectContent>
                 {leaveTypes.filter((t) => t.is_active).map((t) => (
@@ -586,13 +583,13 @@ function RequestLeaveCard({
               Days
             </label>
             <Input id={daysId} value={days} onChange={(e) => setDays(e.target.value)} inputMode="decimal" />
-            <p className="text-xs text-muted-foreground">For multi-day ranges, set the intended total days (e.g. 2.5).</p>
+            <p className="text-xs text-muted-foreground">Leave out days nobody works. Half days are fine, for example 2.5.</p>
           </div>
           <div className="grid gap-2">
             <label htmlFor={reasonId} className="text-sm font-medium">
               Reason (optional)
             </label>
-            <Input id={reasonId} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Optional note" />
+            <Input id={reasonId} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="" />
           </div>
         </div>
 
@@ -610,7 +607,7 @@ function RequestLeaveCard({
               });
             }}
           >
-            Submit request
+            Send request
           </Button>
         </div>
       </CardContent>
@@ -646,7 +643,7 @@ function LeaveBalancesPanel({
     <div className="space-y-4">
       {canMutate ? (
         <Card>
-          <CardHeader><CardTitle>Allocate balance</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Give somebody days</CardTitle></CardHeader>
           <CardContent className="grid gap-3 md:grid-cols-4">
             <Select value={employeeId} onValueChange={setEmployeeId}>
               <SelectTrigger><SelectValue placeholder="Employee" /></SelectTrigger>
@@ -673,28 +670,28 @@ function LeaveBalancesPanel({
               disabled={allocating || !employeeId || !leaveTypeId}
               onClick={async () => onAllocate({ employee_id: employeeId, leave_type_id: leaveTypeId, year, allocated_days: allocatedDays })}
             >
-              Allocate
+              Save
             </Button>
           </CardContent>
         </Card>
       ) : (
-        <PermissionState message="Read-only access. Owners and editors can allocate balances." />
+        <PermissionState message="Only an owner or editor can change this." />
       )}
 
       <Card>
         <CardHeader><CardTitle>Balances ({year})</CardTitle></CardHeader>
         <CardContent className="space-y-2 text-sm">
-          {balances.length === 0 ? <p className="text-muted-foreground">No balances yet.</p> : null}
+          {balances.length === 0 ? <p className="text-muted-foreground">Nobody has days yet.</p> : null}
           {balances
             .filter((b) => b.year === year)
             .slice(0, 200)
             .map((b) => (
-              <div key={b.id} className="rounded-[22px] border border-border/70 bg-card/60 p-3">
+              <div key={b.id} className="rounded-xl border border-border/70 bg-card p-3">
                 <p className="font-medium">
                   {empIndex.get(b.employee_id) ?? b.employee_id} · {ltIndex.get(b.leave_type_id) ?? b.leave_type_id}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Allocated {b.allocated_days} · Used {b.used_days} · Pending {b.pending_days}
+                  {Number(b.allocated_days) - Number(b.used_days)} left of {Number(b.allocated_days)}{Number(b.pending_days) > 0 ? `, ${Number(b.pending_days)} waiting for approval` : ""}
                 </p>
               </div>
             ))}
@@ -732,7 +729,7 @@ function LeaveCalendarGrid({
   }, [month, requests]);
 
   if (daysInMonth <= 0) {
-    return <EmptyState eyebrow="Calendar" title="No calendar data." description="Pick a month to view leave overlays." />;
+    return <EmptyState title="Nothing for this month" description="Approved days off show up here." />;
   }
 
   const { from } = monthRange(month);
@@ -752,7 +749,7 @@ function LeaveCalendarGrid({
           <div
             key={d}
             className={[
-              "rounded-[22px] border border-border/70 bg-card/70 p-4",
+              "rounded-xl border border-border/70 bg-card p-4",
               highlight ? "ring-1 ring-primary/20" : "",
             ].join(" ")}
           >

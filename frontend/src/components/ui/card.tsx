@@ -3,7 +3,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils/cn";
 
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("glass-panel panel-edge rounded-[26px] border border-border/70 bg-card/80 shadow-xl shadow-black/5", className)} {...props} />;
+  return <div className={cn("rounded-2xl border border-border bg-card shadow-sm", className)} {...props} />;
 }
 
 export function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {

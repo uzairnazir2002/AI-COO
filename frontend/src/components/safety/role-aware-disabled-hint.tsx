@@ -5,7 +5,6 @@ import { Lock } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 
 export function RoleAwareDisabledHint({
-  role,
   requiredRole,
   className,
 }: {
@@ -16,7 +15,7 @@ export function RoleAwareDisabledHint({
   return (
     <p className={cn("inline-flex items-center gap-1.5 text-xs text-muted-foreground", className)}>
       <Lock className="h-3.5 w-3.5" />
-      Requires {requiredRole} role. Current role: {role ?? "unknown"}.
+      {requiredRole === "OWNER" ? "Only an owner can do this." : "Only an owner or editor can do this."}
     </p>
   );
 }

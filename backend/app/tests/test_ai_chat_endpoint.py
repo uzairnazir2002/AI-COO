@@ -29,6 +29,22 @@ class _FakeAuditRepo:
         return None
 
 
+class _FakeDailyUsage:
+    def __init__(self, _db):
+        pass
+
+    async def take_user_question(self, _user_id):
+        return None
+
+
+class _FakeActions:
+    def __init__(self, *_args):
+        pass
+
+    async def for_messages(self, _ids):
+        return {}
+
+
 class _FakeAIChatService:
     created_session = None
     listed_sessions = []
@@ -106,6 +122,8 @@ def _app(monkeypatch, module):
     monkeypatch.setattr(module, "get_org_context", fake_ctx)
     monkeypatch.setattr(module, "AIChatService", _FakeAIChatService)
     monkeypatch.setattr(module, "UsageService", _FakeUsageService)
+    monkeypatch.setattr(module, "AIUsageService", _FakeDailyUsage)
+    monkeypatch.setattr(module, "AIActionService", _FakeActions)
     monkeypatch.setattr(module, "AuditRepo", _FakeAuditRepo)
     monkeypatch.setattr(module, "AIChatRepo", lambda _db: object())
     monkeypatch.setattr(module, "AnalyticsRepo", lambda _db: object())
@@ -194,6 +212,8 @@ def test_ai_chat_get_session(ai_module, monkeypatch):
             content="Grounded answer",
             fallback_used=False,
             grounding_violations=[],
+            sources=[],
+            model=None,
             created_at=now,
         )
     ]
@@ -232,6 +252,8 @@ def test_ai_chat_send_message(ai_module, monkeypatch):
         content="Question: \"How is cash?\"",
         fallback_used=False,
         grounding_violations=[],
+        sources=[],
+        model=None,
         created_at=now,
     )
     app = _app(monkeypatch, ai_module)

@@ -1,8 +1,9 @@
-﻿import { Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Labeled } from "@/components/ui/labeled";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type NewTransactionDraft = {
@@ -38,7 +39,7 @@ export function CreateTransactionDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Add transaction</DialogTitle>
-          <DialogDescription>Fast keyboard-friendly manual entry.</DialogDescription>
+          <DialogDescription>Something that came in or went out.</DialogDescription>
         </DialogHeader>
         <form
           className="grid gap-3 md:grid-cols-2"
@@ -47,24 +48,36 @@ export function CreateTransactionDialog({
             await onSubmit();
           }}
         >
-          <Input type="date" value={draft.date} onChange={(e) => onDraftChange({ ...draft, date: e.target.value })} required />
-          <Input
-            placeholder="Amount"
-            inputMode="decimal"
-            value={draft.amount}
-            onChange={(e) => onDraftChange({ ...draft, amount: e.target.value })}
-            required
-          />
-          <Select value={draft.type} onValueChange={(value) => onDraftChange({ ...draft, type: value })}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="REVENUE">Revenue</SelectItem>
-              <SelectItem value="EXPENSE">Expense</SelectItem>
-            </SelectContent>
-          </Select>
-          <Input placeholder="Category" value={draft.category} onChange={(e) => onDraftChange({ ...draft, category: e.target.value })} required />
-          <Input placeholder="Vendor" value={draft.vendor} onChange={(e) => onDraftChange({ ...draft, vendor: e.target.value })} />
-          <Input placeholder="Notes" value={draft.notes} onChange={(e) => onDraftChange({ ...draft, notes: e.target.value })} />
+          <Labeled label="Came in or went out?">
+            <Select value={draft.type} onValueChange={(value) => onDraftChange({ ...draft, type: value })}>
+              <SelectTrigger aria-label="Came in or went out?"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="EXPENSE">Money out (expense)</SelectItem>
+                <SelectItem value="REVENUE">Money in (income)</SelectItem>
+              </SelectContent>
+            </Select>
+          </Labeled>
+          <Labeled label="Amount">
+            <Input
+              placeholder="0.00"
+              inputMode="decimal"
+              value={draft.amount}
+              onChange={(e) => onDraftChange({ ...draft, amount: e.target.value })}
+              required
+            />
+          </Labeled>
+          <Labeled label="Date">
+            <Input type="date" value={draft.date} onChange={(e) => onDraftChange({ ...draft, date: e.target.value })} required />
+          </Labeled>
+          <Labeled label="Category">
+            <Input placeholder="For example Rent" value={draft.category} onChange={(e) => onDraftChange({ ...draft, category: e.target.value })} required />
+          </Labeled>
+          <Labeled label="Who paid or was paid (optional)">
+            <Input placeholder="Customer or supplier" value={draft.vendor} onChange={(e) => onDraftChange({ ...draft, vendor: e.target.value })} />
+          </Labeled>
+          <Labeled label="Notes (optional)">
+            <Input value={draft.notes} onChange={(e) => onDraftChange({ ...draft, notes: e.target.value })} />
+          </Labeled>
           <div className="flex justify-end gap-2 md:col-span-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit">Add</Button>

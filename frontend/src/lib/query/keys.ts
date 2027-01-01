@@ -5,8 +5,7 @@ export const qk = {
     ["summary", orgId, from, to, locationId] as const,
   cashflow: (orgId: string, from: string, to: string, granularity: string, locationId: string = "") =>
     ["cashflow", orgId, from, to, granularity, locationId] as const,
-  runway: (orgId: string, lookback: number, conservative: boolean, locationId: string = "") =>
-    ["runway", orgId, lookback, conservative, locationId] as const,
+  runway: (orgId: string, locationId: string = "") => ["runway", orgId, locationId] as const,
   alerts: (orgId: string, status: string, assigneeUserId: string = "", locationId: string = "") =>
     ["alerts", orgId, status, assigneeUserId, locationId] as const,
   transactions: (params: Record<string, string | number | undefined>) => ["transactions", params] as const,
@@ -36,6 +35,7 @@ export const qk = {
   systemStatus: (orgId: string) => ["systemStatus", orgId] as const,
   notifications: (orgId: string, unreadOnly: boolean) => ["notifications", orgId, unreadOnly] as const,
   aiChatSessions: (orgId: string, mineOnly: boolean, limit: number) => ["aiChatSessions", orgId, mineOnly, limit] as const,
+  aiChatStatus: (orgId: string) => ["aiChatStatus", orgId] as const,
   aiChatSession: (orgId: string, sessionId: string) => ["aiChatSession", orgId, sessionId] as const,
   workforceEmployees: (orgId: string, params: Record<string, string | number | boolean | undefined>) =>
     ["workforceEmployees", orgId, params] as const,

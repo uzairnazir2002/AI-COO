@@ -28,12 +28,14 @@ from app.domain.schemas.analytics import (
     SummaryOut,
 )
 from app.domain.services.read_cache_service import analytics_summary_cache_key, cache_get_json, cache_set_json
+from app.jobs.dispatch import dispatch_after_commit
 from app.jobs.tasks.analytics import recompute_org_analytics
 from app.domain.services.analytics_service import AnalyticsService
 from app.domain.services.budget_service import BudgetService
 from app.domain.services.errors import NotFoundError
 from app.domain.services.idempotency_service import IdempotencyService
 from app.domain.services.location_service import LocationService
+from app.core.business_time import month_start, org_today
 from app.core.config import get_settings
 from app.utils.idempotency_request import request_hash
 
@@ -60,6 +62,8 @@ async def summary(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except NotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    if from_date > to_date:
+        raise HTTPException(status_code=422, detail="'from' must be before or equal to 'to'")
     settings = get_settings()
     cache_key = analytics_summary_cache_key(org_id, from_date, to_date, location_id)
     cached = await cache_get_json(cache_key)
@@ -135,7 +139,7 @@ async def budget_variance(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except NotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    period_month = parse_period_month_query(period) or date.today().replace(day=1)
+    period_month = parse_period_month_query(period) or month_start(await org_today(db, org_id))
     svc = BudgetService(BudgetRepo(db))
     try:
         out = await svc.budget_variance(
@@ -236,8 +240,9 @@ async def recompute(
         return response_body
 
     headers = {"x-request-id": getattr(request.state, "request_id", "")}
-    task = recompute_org_analytics.apply_async(args=[str(org_id), correlation_id], headers=headers)
-    task_id = str(task.id)
+    task_id = dispatch_after_commit(
+        db, recompute_org_analytics, args=[str(org_id), correlation_id], headers=headers
+    )
     await job_repo.upsert_pending(
         task_id=task_id,
         task_name="recompute_org_analytics",

@@ -1,39 +1,50 @@
 "use client";
 
 import { DetailDrawer } from "@/components/drawers/detail-drawer";
+import type { Explanation } from "@/lib/api/schemas";
+import { formatMoney } from "@/lib/utils/format";
+
+/** The rule and the amounts behind a number, as sent by the server that calculated it. */
+export function CalculationDetails({ explanation }: { explanation: Explanation }) {
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl border border-border/70 bg-card p-3">
+        <p className="text-xs text-muted-foreground">How it is calculated</p>
+        <p className="mt-2 text-sm font-medium leading-relaxed">{explanation.formula}</p>
+      </div>
+      {explanation.inputs.length > 0 ? (
+        <dl className="space-y-2">
+          {explanation.inputs.map((input) => (
+            <div
+              key={input.label}
+              className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-card px-3 py-2 text-sm"
+            >
+              <dt className="text-muted-foreground">{input.label}</dt>
+              <dd className="text-right font-medium">
+                {input.kind === "money" ? formatMoney(input.value) : input.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+    </div>
+  );
+}
 
 export function CalculationDrawer({
   open,
   onClose,
   metricLabel,
-  formula,
-  inputs,
+  explanation,
 }: {
   open: boolean;
   onClose: () => void;
   metricLabel: string;
-  formula: string;
-  inputs: Array<{ label: string; value: string; source?: string }>;
+  explanation: Explanation;
 }) {
   return (
-    <DetailDrawer open={open} onClose={onClose} title={`${metricLabel} calculation`}>
-      <div className="space-y-4">
-        <div className="rounded-xl border border-border/70 bg-card/70 p-3">
-          <p className="text-xs uppercase tracking-[0.12em] text-muted-foreground">Formula</p>
-          <p className="mt-2 text-sm font-medium">{formula}</p>
-        </div>
-        <div className="space-y-2">
-          {inputs.map((input) => (
-            <div key={input.label} className="rounded-xl border border-border/70 bg-card/70 px-3 py-2 text-sm">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-muted-foreground">{input.label}</span>
-                <span className="font-medium">{input.value}</span>
-              </div>
-              {input.source ? <p className="mt-1 text-[11px] text-muted-foreground">Source: {input.source}</p> : null}
-            </div>
-          ))}
-        </div>
-      </div>
+    <DetailDrawer open={open} onClose={onClose} title={metricLabel}>
+      <CalculationDetails explanation={explanation} />
     </DetailDrawer>
   );
 }

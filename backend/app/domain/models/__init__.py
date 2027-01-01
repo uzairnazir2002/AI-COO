@@ -1,5 +1,7 @@
 from app.domain.models.account_confirmation_token import AccountConfirmationToken
 from app.domain.models.alert import Alert
+from app.domain.models.ai_action import AIAction
+from app.domain.models.ai_daily_usage import AIDailyUsage
 from app.domain.models.ai_chat_message import AIChatMessage
 from app.domain.models.ai_chat_session import AIChatSession
 from app.domain.models.audit_log import AuditLog
@@ -65,6 +67,8 @@ from app.domain.models.workforce_checklist_item import WorkforceChecklistItem
 
 __all__ = [
     "User",
+    "AIAction",
+    "AIDailyUsage",
     "AIChatMessage",
     "AIChatSession",
     "AccountConfirmationToken",

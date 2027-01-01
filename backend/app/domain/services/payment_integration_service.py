@@ -8,6 +8,7 @@ from typing import Any
 
 import stripe
 
+from app.core.money import ZERO_DECIMAL_CURRENCIES
 from app.domain.repos.audit_repo import AuditRepo
 from app.domain.repos.payment_repo import PaymentRepo
 
@@ -246,13 +247,14 @@ class PaymentIntegrationService:
             return None
 
         direction, amount_minor, entry_type = mapped
-        amount = (Decimal(amount_minor) / Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        currency_code = str(obj.get("currency") or "USD").upper()
+        units = Decimal("1") if currency_code in ZERO_DECIMAL_CURRENCIES else Decimal("100")
+        amount = (Decimal(amount_minor) / units).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         created_unix = event.get("created") or obj.get("created")
         if isinstance(created_unix, int):
             occurred_at = datetime.fromtimestamp(created_unix, tz=timezone.utc)
         else:
             occurred_at = datetime.now(tz=timezone.utc)
-        currency_code = str(obj.get("currency") or "USD").upper()
         description = obj.get("description") or obj.get("statement_descriptor") or str(event.get("type") or "")
         return {
             "org_id": org_id,

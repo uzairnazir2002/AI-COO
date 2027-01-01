@@ -86,7 +86,7 @@ export function EmployeeDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>Keep it minimal now; you can enrich HR records in later workflows.</DialogDescription>
+          <DialogDescription>Only the name is needed now. You can add the rest later.</DialogDescription>
         </DialogHeader>
 
         <form
@@ -136,9 +136,9 @@ export function EmployeeDialog({
             </Select>
 
             <Select value={titleId} onValueChange={setTitleId}>
-              <SelectTrigger><SelectValue placeholder="Title" /></SelectTrigger>
+              <SelectTrigger><SelectValue placeholder="Job title" /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="__none__">No title</SelectItem>
+                <SelectItem value="__none__">No job title</SelectItem>
                 {titleOptions.map((t) => (
                   <SelectItem key={t.id} value={t.id}>
                     {t.name}{t.is_active ? "" : " (inactive)"}
@@ -178,12 +178,12 @@ export function EmployeeDialog({
               <SelectContent>
                 <SelectItem value="ACTIVE">Active</SelectItem>
                 <SelectItem value="ON_LEAVE">On leave</SelectItem>
-                <SelectItem value="OFFBOARDED">Offboarded</SelectItem>
-                <SelectItem value="TERMINATED">Terminated</SelectItem>
+                <SelectItem value="OFFBOARDED">Left</SelectItem>
+                <SelectItem value="TERMINATED">Dismissed</SelectItem>
               </SelectContent>
             </Select>
             <Select value={employmentType} onValueChange={setEmploymentType}>
-              <SelectTrigger><SelectValue placeholder="Employment type" /></SelectTrigger>
+              <SelectTrigger><SelectValue placeholder="Kind of contract" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="FULL_TIME">Full-time</SelectItem>
                 <SelectItem value="PART_TIME">Part-time</SelectItem>
@@ -192,23 +192,23 @@ export function EmployeeDialog({
               </SelectContent>
             </Select>
             <Select value={salaryType} onValueChange={setSalaryType}>
-              <SelectTrigger><SelectValue placeholder="Salary type" /></SelectTrigger>
+              <SelectTrigger><SelectValue placeholder="How are they paid?" /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="SALARIED">Salaried</SelectItem>
-                <SelectItem value="HOURLY">Hourly</SelectItem>
+                <SelectItem value="SALARIED">Fixed salary</SelectItem>
+                <SelectItem value="HOURLY">By the hour</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
           <div className="grid gap-3 md:grid-cols-2">
             <Input
-              placeholder="Base salary (e.g. 80000.00)"
+              placeholder="Salary for a year, for example 30000"
               value={baseSalary}
               onChange={(e) => setBaseSalary(e.target.value)}
               disabled={salaryType !== "SALARIED"}
             />
             <Input
-              placeholder="Hourly rate (e.g. 22.50)"
+              placeholder="Pay for one hour, for example 22.50"
               value={hourlyRate}
               onChange={(e) => setHourlyRate(e.target.value)}
               disabled={salaryType !== "HOURLY"}

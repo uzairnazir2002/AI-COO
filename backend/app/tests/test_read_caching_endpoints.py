@@ -179,7 +179,13 @@ def test_analytics_summary_uses_short_ttl_cache(monkeypatch):
             _ = location_id
             calls["summary"] += 1
             return {
+                "as_of": "2026-03-13",
                 "cash_balance": "1000.00",
+                "revenue": "500.00",
+                "expenses": "300.00",
+                "net_profit": "200.00",
+                "net_margin_pct": "40.0",
+                "explain": {},
                 "revenue_mtd": "500.00",
                 "expenses_mtd": "300.00",
                 "net_profit_mtd": "200.00",

@@ -47,7 +47,7 @@ export function TabNav({
       role="tablist"
       id={tablistId}
       aria-label={ariaLabel}
-      className={cn("flex flex-wrap items-center gap-2 rounded-2xl border border-border/70 bg-card/75 p-2", className)}
+      className={cn("flex gap-1 overflow-x-auto border-b border-border", className)}
     >
       {items.map((item, index) => (
         <button
@@ -64,8 +64,8 @@ export function TabNav({
           aria-controls={`${panelPrefix}-${item.id}`}
           tabIndex={active === item.id ? 0 : -1}
           className={cn(
-            "rounded-xl px-3 py-2 text-sm transition",
-            active === item.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            "-mb-px min-h-11 shrink-0 whitespace-nowrap border-b-2 px-3 text-sm transition-colors",
+            active === item.id ? "border-primary font-semibold text-primary" : "border-transparent text-muted-foreground hover:text-foreground",
           )}
         >
           {item.label}

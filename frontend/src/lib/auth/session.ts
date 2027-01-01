@@ -13,6 +13,7 @@ export function useSessionBootstrap(required = true) {
   const router = useRouter();
   const setSession = useAppStore((s) => s.setSession);
   const clearSession = useAppStore((s) => s.clearSession);
+  const stored = useAppStore((s) => s.user !== null);
 
   const query = useQuery({
     queryKey: qk.me,
@@ -46,10 +47,11 @@ export function useSessionBootstrap(required = true) {
 
   return useMemo(
     () => ({
-      loading: query.isLoading,
+      // Until the business is in the store, amounts would briefly show in the wrong currency.
+      loading: query.isLoading || (Boolean(query.data) && !stored),
       error: query.error,
       session: query.data,
     }),
-    [query.error, query.isLoading, query.data],
+    [query.error, query.isLoading, query.data, stored],
   );
 }

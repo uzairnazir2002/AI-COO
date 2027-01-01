@@ -18,7 +18,7 @@ export function RetryCard({
         <p className="text-sm text-muted-foreground">{message}</p>
         <Button variant="outline" onClick={onRetry}>
           <RefreshCcw className="mr-2 h-4 w-4" />
-          Retry
+          Try again
         </Button>
       </PanelBody>
     </Panel>

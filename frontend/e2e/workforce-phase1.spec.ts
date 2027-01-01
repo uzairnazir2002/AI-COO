@@ -59,11 +59,11 @@ test.describe("workforce phase 1: employees + org structure", () => {
 
     await page.goto("/app/workforce/employees");
     await expect(async () => {
-      await expect(page.getByRole("heading", { name: "Employees failed to load" })).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "Employees could not be loaded" })).toHaveCount(0);
       await expect(page.getByRole("heading", { name: "Employees", exact: true })).toBeVisible();
     }).toPass({ timeout: 120_000 });
 
-    await page.getByPlaceholder("Search name, email, or employee code").fill(`Emp-${suffix}`);
+    await page.getByPlaceholder("Search name, email or code").fill(`Emp-${suffix}`);
     await expect(page.getByText(`Emp-${suffix}`, { exact: false }).first()).toBeVisible({ timeout: 60_000 });
 
     // Filter by department (Radix Select renders a combobox button that contains the selected text).
@@ -77,8 +77,11 @@ test.describe("workforce phase 1: employees + org structure", () => {
     await expect(page.getByText(`Emp-${suffix}`, { exact: false }).first()).toBeVisible({ timeout: 30_000 });
 
     // Ensure employee detail loads
-    await page.getByText(`Emp-${suffix}`, { exact: false }).first().click();
-    await expect(page.getByText("Employee profile")).toBeVisible({ timeout: 60_000 });
+    await expect(async () => {
+      // The list may still be refreshing after the filter, which can swallow a click.
+      if (!/employees\/.+/.test(page.url())) await page.getByRole("link", { name: new RegExp(`Emp-${suffix}`) }).click();
+      await expect(page.getByRole("heading", { name: "Job and pay" })).toBeVisible();
+    }).toPass({ timeout: 60_000 });
 
     // Viewers should see redacted compensation; verify via API when viewer role.
     if (orgRole === "VIEWER") {

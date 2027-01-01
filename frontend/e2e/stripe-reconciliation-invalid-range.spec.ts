@@ -4,7 +4,7 @@ test("stripe reconciliation shows friendly invalid date range error", async ({ p
   await authenticatedPage;
 
   await page.goto("/app/settings", { waitUntil: "domcontentloaded" });
-  await page.getByRole("tab", { name: "Integrations" }).click();
+  await page.getByRole("tab", { name: "Connections" }).click();
 
   const card = page.getByTestId("stripe-reconciliation-card");
   await expect(card).toBeVisible({ timeout: 60_000 });
@@ -16,13 +16,13 @@ test("stripe reconciliation shows friendly invalid date range error", async ({ p
   await fromInput.fill("2026-04-10");
   await toInput.fill("2026-04-01");
 
-  await card.getByRole("button", { name: "Refresh" }).click();
+  await card.getByRole("button", { name: "Check again" }).click();
 
   await expect
     .poll(async () => {
       const text = await card.textContent();
       return text || "";
     })
-    .toContain("Invalid date range. Ensure “From” is earlier than “To”, then refresh.");
+    .toContain("The first date must be before the last date.");
 });
 

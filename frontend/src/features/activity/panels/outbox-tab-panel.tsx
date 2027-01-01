@@ -84,7 +84,7 @@ export function OutboxTabPanel({
               <p className="text-sm text-muted-foreground">No outbox events for the selected organization and filter.</p>
             ) : (
               outboxItems.map((event) => (
-                <div key={event.id} className="rounded-[22px] border border-border/70 bg-card/70 p-4">
+                <div key={event.id} className="rounded-xl border border-border/70 bg-card p-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <div className="rounded-xl bg-primary/10 p-2 text-primary">
@@ -101,7 +101,7 @@ export function OutboxTabPanel({
                       {event.status}
                     </Badge>
                   </div>
-                  <pre className="mt-4 overflow-auto rounded-[18px] border border-border/60 bg-background/65 p-3 text-xs">
+                  <pre className="mt-4 overflow-auto rounded-xl border border-border/60 bg-background p-3 text-xs">
                     {JSON.stringify(event.payload ?? {}, null, 2)}
                   </pre>
                   {event.last_error ? <p className="mt-3 text-xs text-danger">{event.last_error}</p> : null}
@@ -139,7 +139,7 @@ export function OutboxTabPanel({
           <CardContent className="space-y-4">
             <div className="space-y-3">
               {scheduler.map((entry) => (
-                <div key={entry.name} className="rounded-[22px] border border-border/70 bg-card/70 p-4">
+                <div key={entry.name} className="rounded-xl border border-border/70 bg-card p-4">
                   <div className="flex items-center justify-between gap-3">
                     <p className="font-medium">{entry.name}</p>
                     <Badge variant={entry.paused ? "warning" : "outline"}>{entry.paused ? "Paused" : "Scheduled"}</Badge>
@@ -164,14 +164,14 @@ export function OutboxTabPanel({
               ))}
             </div>
 
-            <div className="rounded-[22px] border border-border/70 bg-card/70 p-4">
+            <div className="rounded-xl border border-border/70 bg-card p-4">
               <p className="text-xs uppercase text-muted-foreground">Recent system jobs</p>
               <div className="mt-3 space-y-3">
                 {systemJobs.length === 0 ? (
                   <p className="text-sm text-muted-foreground">No system-scoped worker jobs tracked yet.</p>
                 ) : (
                   systemJobs.map((job) => (
-                    <div key={job.id} className="rounded-[18px] border border-border/60 bg-background/65 p-3">
+                    <div key={job.id} className="rounded-xl border border-border/60 bg-background p-3">
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-sm font-medium">{job.task_name}</p>
                         <Badge variant={job.status === "FAILED" ? "destructive" : job.status === "SUCCEEDED" ? "success" : "secondary"}>

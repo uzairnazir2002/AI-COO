@@ -7,22 +7,12 @@ test("reports workflow: generate and surface recent jobs", async ({ page, authen
   await page.goto("/app/reports", { waitUntil: "domcontentloaded" });
   await expect(page.locator("h1", { hasText: "Reports" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Generate report" }).first().click();
-  await expect(page.getByRole("heading", { name: "Generate weekly report" })).toBeVisible();
-  await page.getByRole("button", { name: /Generate \/ Regenerate/ }).click();
-
-  await expect
-    .poll(async () => {
-      const requested = await page.getByText("Report generation requested").count();
-      const reused = await page.getByText("Report already available").count();
-      return requested + reused;
-    })
-    .toBeGreaterThan(0);
-
-  const toggle = page.getByRole("button", { name: /Show generation details|Hide generation details/i });
-  if (await toggle.count()) {
-    await toggle.first().click();
-  }
-  await expect(page.getByRole("heading", { name: "Recent report jobs" })).toBeVisible();
+  await page.getByRole("button", { name: "Make a report" }).first().click();
+  await expect(page.getByRole("heading", { name: "Make a weekly report" })).toBeVisible();
+  await page.getByRole("button", { name: "Make report", exact: true }).click();
+  const report = page.getByTestId("report-row").first();
+  await expect(report).toBeVisible({ timeout: 90_000 });
+  const download = page.waitForResponse((res) => res.url().includes("/download") && res.request().method() === "GET");
+  await report.getByRole("button", { name: /Open/ }).click();
+  expect((await download).ok()).toBeTruthy();
 });
-

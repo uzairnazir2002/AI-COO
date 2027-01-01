@@ -42,7 +42,7 @@ export function SecurityOpsTabPanel({
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 xl:grid-cols-2">
-          <div className="rounded-[22px] border border-border/70 bg-card/70 p-4 space-y-3">
+          <div className="rounded-xl border border-border/70 bg-card p-4 space-y-3">
             <p className="text-sm font-medium">Audit export</p>
             <p className="text-xs text-muted-foreground">
               Download NDJSON audit logs for an org-scoped time range. Export includes integrity checksum headers.
@@ -56,7 +56,7 @@ export function SecurityOpsTabPanel({
             </Button>
           </div>
 
-          <div className="rounded-[22px] border border-danger/30 bg-danger/5 p-4 space-y-3">
+          <div className="rounded-xl border border-danger/30 bg-danger/5 p-4 space-y-3">
             <p className="text-sm font-medium text-danger">PII key rotation</p>
             <p className="text-xs text-muted-foreground">
               Re-encrypts org-scoped sensitive values with the active key set and writes a security audit event.
@@ -66,7 +66,7 @@ export function SecurityOpsTabPanel({
             </Button>
           </div>
 
-          <div className="xl:col-span-2 rounded-[22px] border border-border/70 bg-card/70 p-4 space-y-3">
+          <div className="xl:col-span-2 rounded-xl border border-border/70 bg-card p-4 space-y-3">
             <p className="text-sm font-medium">Deletion request lifecycle</p>
             <p className="text-xs text-muted-foreground">
               Track organization deletion workflow state and purge completion timestamps.
@@ -76,7 +76,7 @@ export function SecurityOpsTabPanel({
             ) : (
               <div className="space-y-2">
                 {deletionRequests.map((item) => (
-                  <div key={item.id} className="rounded-[18px] border border-border/60 bg-background/65 p-3">
+                  <div key={item.id} className="rounded-xl border border-border/60 bg-background p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-sm font-medium">{item.scope} request</p>
                       <Badge variant={item.status === "PROCESSED" ? "success" : item.status === "PENDING" ? "warning" : "secondary"}>

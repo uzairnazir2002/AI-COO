@@ -3,9 +3,10 @@ from __future__ import annotations
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from decimal import Decimal, ROUND_HALF_UP
 
+from app.core.business_time import org_timezone, today_in
 from app.domain.models.workforce_attendance_correction import WorkforceAttendanceCorrection
 from app.domain.models.workforce_attendance_record import WorkforceAttendanceRecord
 from app.domain.repos.workforce_attendance_repo import WorkforceAttendanceRepo
@@ -49,9 +50,9 @@ class WorkforceAttendanceService:
         self.employee_repo = employee_repo
         self.shift_repo = shift_repo
 
-    @staticmethod
-    def _work_date_for(at: datetime) -> date:
-        return at.astimezone(timezone.utc).date()
+    async def _timezone(self, org_id: uuid.UUID) -> tzinfo:
+        """Shift times and work days are the business's local time, not the server's."""
+        return await org_timezone(self.attendance_repo.db, org_id)
 
     @staticmethod
     def _normalize_status(status: str) -> str:
@@ -125,13 +126,14 @@ class WorkforceAttendanceService:
         if emp is None or not emp.is_active:
             raise ValueError("Employee not found")
         ts = (at or datetime.now(tz=timezone.utc)).astimezone(timezone.utc)
-        work_date = self._work_date_for(ts)
+        tz = await self._timezone(org_id)
+        work_date = today_in(tz, ts)
         shift_id, assignment_id, start_time, _end_time, grace = await self._resolve_shift_for_date(
             org_id=org_id, employee_id=employee_id, work_date=work_date
         )
         expected_start = None
         if start_time is not None:
-            expected_start = datetime.combine(work_date, start_time, tzinfo=timezone.utc)
+            expected_start = datetime.combine(work_date, start_time, tzinfo=tz)
         row = await self.attendance_repo.get_record_for_date(org_id=org_id, employee_id=employee_id, work_date=work_date)
         if row is None:
             row = WorkforceAttendanceRecord(
@@ -180,7 +182,8 @@ class WorkforceAttendanceService:
         if emp is None or not emp.is_active:
             raise ValueError("Employee not found")
         ts = (at or datetime.now(tz=timezone.utc)).astimezone(timezone.utc)
-        work_date = self._work_date_for(ts)
+        tz = await self._timezone(org_id)
+        work_date = today_in(tz, ts)
         row = await self.attendance_repo.get_record_for_date(org_id=org_id, employee_id=employee_id, work_date=work_date)
         if row is None or row.clock_in_at is None:
             raise ValueError("Cannot clock out without a clock-in for this date")
@@ -190,7 +193,7 @@ class WorkforceAttendanceService:
         shift_id, assignment_id, start_time, _end_time, grace = await self._resolve_shift_for_date(
             org_id=org_id, employee_id=employee_id, work_date=work_date
         )
-        expected_start = datetime.combine(work_date, start_time, tzinfo=timezone.utc) if start_time else None
+        expected_start = datetime.combine(work_date, start_time, tzinfo=tz) if start_time else None
         if shift_id:
             row.shift_id = shift_id
             row.shift_assignment_id = assignment_id
@@ -227,6 +230,7 @@ class WorkforceAttendanceService:
         if emp is None or not emp.is_active:
             raise ValueError("Employee not found")
         normalized_status = self._normalize_status(status)
+        tz = await self._timezone(org_id)
         if clock_in_at is not None:
             clock_in_at = clock_in_at.astimezone(timezone.utc)
         if clock_out_at is not None:
@@ -236,7 +240,7 @@ class WorkforceAttendanceService:
         shift_id, assignment_id, start_time, _end_time, grace = await self._resolve_shift_for_date(
             org_id=org_id, employee_id=employee_id, work_date=work_date
         )
-        expected_start = datetime.combine(work_date, start_time, tzinfo=timezone.utc) if start_time else None
+        expected_start = datetime.combine(work_date, start_time, tzinfo=tz) if start_time else None
         row = await self.attendance_repo.get_record_for_date(org_id=org_id, employee_id=employee_id, work_date=work_date)
         if row is None:
             row = WorkforceAttendanceRecord(
@@ -385,7 +389,8 @@ class WorkforceAttendanceService:
             shift_id, assignment_id, start_time, _end_time, grace = await self._resolve_shift_for_date(
                 org_id=org_id, employee_id=record.employee_id, work_date=record.work_date
             )
-            expected_start = datetime.combine(record.work_date, start_time, tzinfo=timezone.utc) if start_time else None
+            tz = await self._timezone(org_id)
+            expected_start = datetime.combine(record.work_date, start_time, tzinfo=tz) if start_time else None
             record.shift_id = shift_id
             record.shift_assignment_id = assignment_id
             derived = self._derive(

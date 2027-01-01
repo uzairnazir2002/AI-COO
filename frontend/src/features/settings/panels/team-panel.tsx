@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { roleLabel } from "@/lib/ux/labels";
 import type { Role } from "@/types/domain";
 
 type MemberView = {
@@ -40,9 +41,9 @@ export function TeamPanel({
   return (
     <section id="settings-team" className="space-y-4">
       <Card>
-        <CardHeader><CardTitle>Members</CardTitle></CardHeader>
+        <CardHeader><CardTitle>People who can sign in</CardTitle></CardHeader>
         <CardContent className="space-y-4">
-          {!owner ? <PermissionState message="Only owners can view and invite members." /> : null}
+          {!owner ? <PermissionState message="Only an owner can see and invite people." /> : null}
 
           {owner ? (
             <form
@@ -54,7 +55,7 @@ export function TeamPanel({
             >
               <Input
                 type="email"
-                placeholder="member@example.com"
+                aria-label="Email address" placeholder="name@example.com"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 required
@@ -62,7 +63,7 @@ export function TeamPanel({
               />
               <div className="w-40">
                 <Select value={inviteRole} onValueChange={(value) => setInviteRole(value as Role)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Role"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="VIEWER">Viewer</SelectItem>
                     <SelectItem value="EDITOR">Editor</SelectItem>
@@ -74,14 +75,28 @@ export function TeamPanel({
             </form>
           ) : null}
 
+          {owner ? (
+            <details className="text-sm">
+              <summary className="cursor-pointer text-muted-foreground">What can each role do?</summary>
+              <dl className="mt-2 space-y-2">
+                {(Object.keys(roleDescriptions) as Role[]).map((item) => (
+                  <div key={item}>
+                    <dt className="font-medium">{roleLabel(item).split(" (")[0]}</dt>
+                    <dd className="text-muted-foreground">{roleDescriptions[item]}</dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
+          ) : null}
+
           <div className="space-y-2">
             {members.map((member) => (
-              <div key={member.user_id} className="flex items-center justify-between rounded-[22px] border border-border/70 bg-card/70 p-4">
+              <div key={member.user_id} className="flex items-center justify-between rounded-xl border border-border/70 bg-card p-4">
                 <div>
                   <p className="font-medium">{member.email}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{roleDescriptions[member.role]}</p>
                 </div>
-                <Badge>{member.role}</Badge>
+                <Badge variant="secondary">{roleLabel(member.role).split(" (")[0]}</Badge>
               </div>
             ))}
           </div>

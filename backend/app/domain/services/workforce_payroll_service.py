@@ -7,9 +7,13 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
 
+from app.core.business_time import org_today
+from app.domain.models.transaction import Transaction
 from app.domain.models.workforce_payroll_adjustment import WorkforcePayrollAdjustment
 from app.domain.models.workforce_payroll_entry import WorkforcePayrollEntry
 from app.domain.models.workforce_payroll_period import WorkforcePayrollPeriod
+from app.domain.repos.audit_repo import AuditRepo
+from app.domain.repos.transaction_repo import TransactionRepo
 from app.domain.repos.workforce_attendance_repo import WorkforceAttendanceRepo
 from app.domain.repos.workforce_employee_repo import WorkforceEmployeeRepo
 from app.domain.repos.workforce_leave_request_repo import WorkforceLeaveRequestRepo
@@ -22,6 +26,7 @@ from app.domain.services.workforce_announcement_automation import (
 )
 
 
+PAYROLL_CATEGORY = "Payroll"
 VALID_PERIOD_STATUSES = {"DRAFT", "APPROVED", "PAID"}
 VALID_ADJUSTMENT_KINDS = {"BONUS", "DEDUCTION", "ADVANCE", "REIMBURSEMENT"}
 
@@ -300,8 +305,20 @@ class WorkforcePayrollService:
         )
         return period
 
-    async def mark_paid(self, *, org_id: uuid.UUID, actor_user_id: uuid.UUID, payroll_period_id: uuid.UUID) -> WorkforcePayrollPeriod:
-        period = await self.payroll_repo.get_period(org_id=org_id, period_id=payroll_period_id)
+    async def mark_paid(
+        self,
+        *,
+        org_id: uuid.UUID,
+        actor_user_id: uuid.UUID,
+        payroll_period_id: uuid.UUID,
+        record_expense: bool = True,
+    ) -> WorkforcePayrollPeriod:
+        """Mark a period paid and, unless told otherwise, record what was paid as one expense.
+
+        Without that expense, cash, burn rate and forecasts would ignore what is usually the largest cost.
+        """
+        # Locked, so two clicks at once cannot record the same payroll twice.
+        period = await self.payroll_repo.get_period(org_id=org_id, period_id=payroll_period_id, lock=True)
         if period is None:
             raise NotFoundError("Payroll period not found")
         if period.status != "APPROVED":
@@ -315,6 +332,9 @@ class WorkforcePayrollService:
             e.status = "PAID"
             e.is_locked = True
             await self.payroll_repo.upsert_entry(e)
+        total = sum((e.net_pay for e in entries), Decimal("0"))
+        if record_expense and total > 0:
+            await self._record_expense(period, amount=total, actor_user_id=actor_user_id)
         await try_emit_automation_announcement(
             self.payroll_repo.db,
             org_id=org_id,
@@ -328,6 +348,36 @@ class WorkforcePayrollService:
             },
         )
         return period
+
+    async def _record_expense(
+        self, period: WorkforcePayrollPeriod, *, amount: Decimal, actor_user_id: uuid.UUID
+    ) -> None:
+        db = self.payroll_repo.db
+        paid_on = await org_today(db, period.org_id)
+        tx_repo = TransactionRepo(db)
+        # One total, without names: everyone who can see transactions sees this.
+        tx = await tx_repo.create(
+            Transaction(
+                org_id=period.org_id,
+                date=paid_on,
+                amount=_q2(amount),
+                type="EXPENSE",
+                category=PAYROLL_CATEGORY,
+                notes=f"Payroll {period.start_date} to {period.end_date} (net pay)",
+                created_by=actor_user_id,
+            )
+        )
+        await tx_repo.upsert_monthly_aggregate(period.org_id, paid_on)
+        period.expense_transaction_id = tx.id
+        await self.payroll_repo.update_period(period)
+        await AuditRepo(db).log(
+            actor_user_id,
+            period.org_id,
+            "transaction.create",
+            "transaction",
+            str(tx.id),
+            {"source": "payroll", "payroll_period_id": str(period.id)},
+        )
 
     async def export_csv(self, *, org_id: uuid.UUID, payroll_period_id: uuid.UUID, redact_amounts: bool = False) -> str:
         entries = await self.list_entries(org_id=org_id, payroll_period_id=payroll_period_id)

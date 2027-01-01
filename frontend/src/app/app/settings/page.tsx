@@ -3,14 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
+import { ErrorState } from "@/components/common/error-state";
 import { SectionHeader } from "@/components/common/section-header";
 import { useToast } from "@/components/common/use-toast";
 import { TabNav } from "@/components/layout/tab-nav";
-import { InlineErrorBanner } from "@/components/states/inline-error-banner";
-import { RetryCard } from "@/components/states/retry-card";
 import { SkeletonPanel } from "@/components/states/skeleton-panel";
 import { SuccessStateCard } from "@/components/states/success-state-card";
-import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/client";
 import {
   useAuthReauth,
@@ -49,22 +47,22 @@ import {
 } from "@/features/locations/hooks";
 import { BillingPanel } from "@/features/settings/panels/billing-panel";
 import { CompliancePanel } from "@/features/settings/panels/compliance-panel";
-import { DangerPanel } from "@/features/settings/panels/danger-panel";
 import { GeneralPanel } from "@/features/settings/panels/general-panel";
 import { IntegrationsPanel } from "@/features/settings/panels/integrations-panel";
 import { SecurityPanel } from "@/features/settings/panels/security-panel";
 import { TeamPanel } from "@/features/settings/panels/team-panel";
 import { useSettingsServiceAdapter } from "@/features/settings/services/use-settings-service-adapter";
 import { WorkforceSettingsPanel } from "@/features/workforce/panels/workforce-settings-panel";
+import { shiftDaysISO, todayISO } from "@/lib/utils/format";
 import { useAppStore } from "@/store/appStore";
 import type { PlaidLinkHandler } from "@/types/plaid-link";
 import type { Role } from "@/types/domain";
 
 const roleDescriptions: Record<Role, string> = {
-  OWNER: "Full access, including invites, org settings, billing, reports, and transactions.",
-  EDITOR: "Can manage transactions, settings, and reports but cannot invite members or manage billing ownership.",
-  MANAGER: "Can manage assigned team operations and approvals within scope but cannot access owner-only organization controls.",
-  VIEWER: "Read-only access to dashboards, alerts, forecasts, reports, and transaction history.",
+  OWNER: "Can do everything, including inviting people and paying for the plan.",
+  EDITOR: "Can add and change money, budgets, reports and settings. Cannot invite people.",
+  MANAGER: "Runs their own team: work times, leave and approvals.",
+  VIEWER: "Can look at everything, but not change it.",
 };
 
 const plaidScriptUrl = process.env.NEXT_PUBLIC_PLAID_LINK_SCRIPT_URL || "https://cdn.plaid.com/link/v2/stable/link-initialize.js";
@@ -74,7 +72,7 @@ const MFA_ACTION_PASSWORD_MIN = 8;
 
 function ensurePlaidScript(): Promise<void> {
   if (typeof window === "undefined") {
-    return Promise.reject(new Error("Plaid Link is only available in the browser."));
+    return Promise.reject(new Error("The bank connection works only in a browser."));
   }
   if (window.Plaid) return Promise.resolve();
   if (plaidScriptPromise) return plaidScriptPromise;
@@ -83,7 +81,7 @@ function ensurePlaidScript(): Promise<void> {
     const existing = document.querySelector<HTMLScriptElement>("script[data-plaid-link='1']");
     if (existing) {
       existing.addEventListener("load", () => resolve(), { once: true });
-      existing.addEventListener("error", () => reject(new Error("Failed to load Plaid Link script.")), { once: true });
+      existing.addEventListener("error", () => reject(new Error("The bank connection could not be loaded. Check your internet and try again.")), { once: true });
       return;
     }
     const script = document.createElement("script");
@@ -92,7 +90,7 @@ function ensurePlaidScript(): Promise<void> {
     script.defer = true;
     script.dataset.plaidLink = "1";
     script.onload = () => resolve();
-    script.onerror = () => reject(new Error("Failed to load Plaid Link script."));
+    script.onerror = () => reject(new Error("The bank connection could not be loaded. Check your internet and try again."));
     document.head.appendChild(script);
   });
 
@@ -102,7 +100,6 @@ function ensurePlaidScript(): Promise<void> {
 export default function SettingsPage() {
   const searchParams = useSearchParams();
   const selectedOrg = useAppStore((s) => s.orgs.find((o) => o.org_id === s.selectedOrgId));
-  const experienceTier = useAppStore((s) => s.experienceTier);
   const role = selectedOrg?.role;
   const toast = useToast();
   const settingsServices = useSettingsServiceAdapter();
@@ -154,7 +151,6 @@ export default function SettingsPage() {
   const [reauthExpiresAt, setReauthExpiresAt] = useState<string | null>(null);
   const [plaidPublicToken, setPlaidPublicToken] = useState("");
   const [plaidInstitutionName, setPlaidInstitutionName] = useState("");
-  const [lastLinkToken, setLastLinkToken] = useState<string | null>(null);
   const [isPlaidOpening, setIsPlaidOpening] = useState(false);
   const [plaidDegradedMessage, setPlaidDegradedMessage] = useState<string | null>(null);
   const [bankAction, setBankAction] = useState<{ type: "sync" | "revoke"; id: string } | null>(null);
@@ -163,9 +159,8 @@ export default function SettingsPage() {
   const [locationName, setLocationName] = useState("");
   const [locationCode, setLocationCode] = useState("");
   const [activeTab, setActiveTab] = useState("general");
-  const [showAdvancedTabs, setShowAdvancedTabs] = useState(experienceTier === "advanced");
-  const [reconFrom, setReconFrom] = useState(() => new Date(Date.now() - 29 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10));
-  const [reconTo, setReconTo] = useState(() => new Date().toISOString().slice(0, 10));
+  const [reconFrom, setReconFrom] = useState(() => shiftDaysISO(todayISO(), -29));
+  const [reconTo, setReconTo] = useState(() => todayISO());
   const paymentReconciliation = usePaymentReconciliation({ dateFrom: reconFrom, dateTo: reconTo });
   const plaidHandlerRef = useRef<PlaidLinkHandler | null>(null);
   const bankConnectionsError = bankConnections.error instanceof Error ? bankConnections.error.message : null;
@@ -178,31 +173,20 @@ export default function SettingsPage() {
           const msg = billing.error.message || "";
           const normalized = msg.toLowerCase();
           if (billing.error.status === 409 && normalized.includes("not configured")) {
-            return "Stripe billing is not configured on this backend. You can still view usage, but checkout/portal actions will be unavailable until Stripe keys are set.";
+            return "Paid plans are not set up for this app yet. You can still see what you have used.";
           }
           if (billing.error.status === 401) {
-            return "Your session is not authorized to load billing. Sign in again and retry.";
+            return "Please sign in again to see your plan.";
           }
           if (billing.error.status === 403) {
-            return "You do not have permission to access billing for this organization.";
+            return "Only an owner can see the plan.";
           }
           if (billing.error.status >= 500) {
-            return "Billing is temporarily unavailable due to a backend error. Retry in a moment or check server logs.";
+            return "Your plan cannot be shown right now. Please try again in a moment.";
           }
           return null;
         })()
       : null;
-
-  useEffect(() => {
-    if (experienceTier === "advanced") setShowAdvancedTabs(true);
-  }, [experienceTier]);
-
-  useEffect(() => {
-    if (showAdvancedTabs) return;
-    if (activeTab === "compliance" || activeTab === "danger") {
-      setActiveTab("general");
-    }
-  }, [activeTab, showAdvancedTabs]);
 
   useEffect(() => {
     setPlaidDegradedMessage(null);
@@ -210,7 +194,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     const tab = searchParams.get("tab");
-    if (tab) setActiveTab(tab);
+    if (tab) setActiveTab(tab === "danger" ? "compliance" : tab);
   }, [searchParams]);
 
   function handleReauthRequired(err: unknown): boolean {
@@ -219,8 +203,8 @@ export default function SettingsPage() {
     if (message.toLowerCase().includes("re-authentication is required")) {
       setActiveTab("security");
       toast.toast({
-        title: "Re-authentication required",
-        description: "Go to Security → Sensitive action re-auth, authorize, then retry the action.",
+        title: "Please confirm your password",
+        description: "Enter it under Confirm your password, then try again.",
         variant: "danger",
       });
       return true;
@@ -234,13 +218,13 @@ export default function SettingsPage() {
     const normalized = message.toLowerCase();
     if (normalized.includes("plaid") && normalized.includes("not configured")) {
       setPlaidDegradedMessage(
-        "Backend Plaid credentials are not configured. Connections and syncing are unavailable until keys are set.",
+        "Bank connections are not set up for this app yet.",
       );
       return;
     }
     if (normalized.includes("plaid api error")) {
       setPlaidDegradedMessage(
-        "Plaid returned an API error. Verify Plaid environment, products, and webhook configuration on the backend.",
+        "The bank service gave an error. Please try again later.",
       );
     }
   }
@@ -288,10 +272,9 @@ export default function SettingsPage() {
     try {
       setIsPlaidOpening(true);
       const out = await plaidLinkToken.mutateAsync();
-      setLastLinkToken(out.link_token);
       await ensurePlaidScript();
       if (!window.Plaid?.create) {
-        throw new Error("Plaid Link is unavailable. Verify script loading and CSP settings.");
+        throw new Error("The bank connection could not be loaded. Please try again.");
       }
       try {
         plaidHandlerRef.current?.destroy();
@@ -307,10 +290,10 @@ export default function SettingsPage() {
               institutionName: metadata.institution?.name || undefined,
             });
             setPlaidDegradedMessage(null);
-            toast.toast({ title: "Bank connection added", variant: "success" });
+            toast.toast({ title: "Bank connected", variant: "success" });
           } catch (err) {
             maybeSetPlaidDegraded(err);
-            toast.toast({ title: err instanceof Error ? err.message : "Bank connection failed", variant: "danger" });
+            toast.toast({ title: err instanceof Error ? err.message : "The bank could not be connected", variant: "danger" });
           } finally {
             setIsPlaidOpening(false);
           }
@@ -318,7 +301,7 @@ export default function SettingsPage() {
         onExit: (error) => {
           if (error?.display_message || error?.error_message) {
             toast.toast({
-              title: error.display_message || error.error_message || "Plaid Link exited",
+              title: error.display_message || error.error_message || "The bank connection was closed",
               variant: "danger",
             });
           }
@@ -329,7 +312,7 @@ export default function SettingsPage() {
     } catch (err) {
       setIsPlaidOpening(false);
       maybeSetPlaidDegraded(err);
-      toast.toast({ title: err instanceof Error ? err.message : "Failed to open Plaid Link", variant: "danger" });
+      toast.toast({ title: err instanceof Error ? err.message : "The bank connection could not be opened", variant: "danger" });
     }
   }
 
@@ -337,12 +320,7 @@ export default function SettingsPage() {
     <div className="space-y-4">
       <SectionHeader
         title="Settings"
-        description="Organization controls, usage visibility, member invitations, and clear RBAC behavior."
-        actions={(
-          <Button variant="outline" size="sm" onClick={() => setShowAdvancedTabs((value) => !value)}>
-            {showAdvancedTabs ? "Hide advanced tabs" : "Show advanced tabs"}
-          </Button>
-        )}
+        description="Your business, the people who can sign in, and your connections."
       />
 
       <TabNav
@@ -350,12 +328,12 @@ export default function SettingsPage() {
         onChange={setActiveTab}
         items={[
           { id: "general", label: "Business" },
-          { id: "workforce", label: "Workforce" },
-          { id: "team", label: "Team" },
+          { id: "workforce", label: "Departments" },
+          { id: "team", label: "Who can sign in" },
           { id: "security", label: "Security" },
-          { id: "integrations", label: "Integrations" },
-          { id: "billing", label: "Billing" },
-          ...(showAdvancedTabs ? [{ id: "compliance", label: "Compliance" }, { id: "danger", label: "Danger Zone" }] : []),
+          { id: "integrations", label: "Connections" },
+          { id: "billing", label: "Plan" },
+          { id: "compliance", label: "Delete data" },
         ]}
       />
 
@@ -363,9 +341,9 @@ export default function SettingsPage() {
 
       {tabError ? (
         <div className="space-y-3">
-          <InlineErrorBanner message={tabError} />
-          <RetryCard
-            message="Retry loading this settings tab."
+          <ErrorState
+            title="This page could not be loaded"
+            description={tabError}
             onRetry={() => {
               if (activeTab === "general") {
                 void settings.refetch();
@@ -404,20 +382,20 @@ export default function SettingsPage() {
 
       {reauthToken ? (
         <SuccessStateCard
-          title="Sensitive action authorization active"
-          description={`Token expires at ${reauthExpiresAt ?? "soon"}.`}
+          title="Your password is confirmed"
+          description="You can now make the change you wanted."
         />
       ) : null}
 
       {activeTab === "general" ? (
         <GeneralPanel
           role={role}
-          selectedOrgName={selectedOrg?.name}
-          roleDescriptions={roleDescriptions}
           settingsData={settings.data}
           onSaveSettings={async (formData) => {
             try {
               await updateSettings.mutateAsync({
+                currency: String(formData.get("currency")),
+                timezone: String(formData.get("timezone")),
                 starting_cash: String(formData.get("starting_cash")),
                 runway_alert_threshold_days: Number(formData.get("runway_alert_threshold_days")),
                 vendor_concentration_threshold_pct: String(formData.get("vendor_concentration_threshold_pct")),
@@ -426,9 +404,9 @@ export default function SettingsPage() {
                 anomaly_spike_multiplier: String(formData.get("anomaly_spike_multiplier")),
                 reauthToken: reauthToken || undefined,
               });
-              toast.toast({ title: "Settings updated" });
+              toast.toast({ title: "Settings saved" });
             } catch (err) {
-              toast.toast({ title: err instanceof Error ? err.message : "Update failed", variant: "danger" });
+              toast.toast({ title: err instanceof Error ? err.message : "The settings could not be saved", variant: "danger" });
             }
           }}
           locationName={locationName}
@@ -444,9 +422,9 @@ export default function SettingsPage() {
               });
               setLocationName("");
               setLocationCode("");
-              toast.toast({ title: "Location created", variant: "success" });
+              toast.toast({ title: "Location added", variant: "success" });
             } catch (err) {
-              toast.toast({ title: err instanceof Error ? err.message : "Failed to create location", variant: "danger" });
+              toast.toast({ title: err instanceof Error ? err.message : "The location could not be added", variant: "danger" });
             }
           }}
           createLocationPending={createLocation.isPending}
@@ -454,17 +432,17 @@ export default function SettingsPage() {
           onArchiveLocation={async (id) => {
             try {
               await deactivateLocation.mutateAsync(id);
-              toast.toast({ title: "Location archived", variant: "success" });
+              toast.toast({ title: "Location switched off", variant: "success" });
             } catch (err) {
-              toast.toast({ title: err instanceof Error ? err.message : "Failed to archive location", variant: "danger" });
+              toast.toast({ title: err instanceof Error ? err.message : "The location could not be switched off", variant: "danger" });
             }
           }}
           onActivateLocation={async (id) => {
             try {
               await updateLocation.mutateAsync({ id, is_active: true });
-              toast.toast({ title: "Location reactivated", variant: "success" });
+              toast.toast({ title: "Location switched on", variant: "success" });
             } catch (err) {
-              toast.toast({ title: err instanceof Error ? err.message : "Failed to update location", variant: "danger" });
+              toast.toast({ title: err instanceof Error ? err.message : "The location could not be switched on", variant: "danger" });
             }
           }}
         />
@@ -482,9 +460,9 @@ export default function SettingsPage() {
                 sensitive_action_reauth_minutes: Number(formData.get("sensitive_action_reauth_minutes")),
                 reauthToken: reauthToken || undefined,
               });
-              toast.toast({ title: "Owner policy updated", variant: "success" });
+              toast.toast({ title: "Security rules saved", variant: "success" });
             } catch (err) {
-              toast.toast({ title: err instanceof Error ? err.message : "Policy update failed", variant: "danger" });
+              toast.toast({ title: err instanceof Error ? err.message : "The security rules could not be saved", variant: "danger" });
             }
           }}
           reauthPassword={reauthPassword}
@@ -501,9 +479,9 @@ export default function SettingsPage() {
               });
               setReauthToken(out.token);
               setReauthExpiresAt(new Date(Date.now() + out.expires_in * 1000).toISOString());
-              toast.toast({ title: "Sensitive action authorization active", variant: "success" });
+              toast.toast({ title: "Your password is confirmed", variant: "success" });
             } catch (err) {
-              toast.toast({ title: err instanceof Error ? err.message : "Re-auth failed", variant: "danger" });
+              toast.toast({ title: err instanceof Error ? err.message : "Your password could not be confirmed", variant: "danger" });
             }
           }}
           onClearReauth={() => {
@@ -531,9 +509,9 @@ export default function SettingsPage() {
               const result = await mfaSetup.mutateAsync({ password: mfaPassword });
               setSetupSecret(result.secret);
               setSetupUri(result.otpauth_url);
-              toast.toast({ title: "MFA secret generated" });
+              toast.toast({ title: "Now add the key to your authenticator app" });
             } catch (err) {
-              toast.toast({ title: err instanceof Error ? err.message : "MFA setup failed", variant: "danger" });
+              toast.toast({ title: err instanceof Error ? err.message : "Two-step sign-in could not be started", variant: "danger" });
             }
           }}
           onEnableMfa={async () => {
@@ -543,9 +521,9 @@ export default function SettingsPage() {
               setMfaCode("");
               setSetupSecret("");
               setSetupUri("");
-              toast.toast({ title: "MFA enabled" });
+              toast.toast({ title: "Two-step sign-in is on" });
             } catch (err) {
-              toast.toast({ title: err instanceof Error ? err.message : "MFA enable failed", variant: "danger" });
+              toast.toast({ title: err instanceof Error ? err.message : "Two-step sign-in could not be switched on", variant: "danger" });
             }
           }}
           onDisableMfa={async () => {
@@ -559,9 +537,9 @@ export default function SettingsPage() {
             try {
               await mfaDisable.mutateAsync({ password: mfaPassword, code: mfaCode });
               setMfaCode("");
-              toast.toast({ title: "MFA disabled", variant: "warning" });
+              toast.toast({ title: "Two-step sign-in is off", variant: "warning" });
             } catch (err) {
-              toast.toast({ title: err instanceof Error ? err.message : "MFA disable failed", variant: "danger" });
+              toast.toast({ title: err instanceof Error ? err.message : "Two-step sign-in could not be switched off", variant: "danger" });
             }
           }}
           onRegenerateRecoveryCodes={async () => {
@@ -575,26 +553,26 @@ export default function SettingsPage() {
             try {
               const result = await mfaRegenerateRecoveryCodes.mutateAsync({ password: mfaPassword, code: mfaCode });
               setRecoveryCodes(result.recovery_codes || []);
-              toast.toast({ title: "Recovery codes regenerated" });
+              toast.toast({ title: "New backup codes are ready" });
             } catch (err) {
-              toast.toast({ title: err instanceof Error ? err.message : "Regeneration failed", variant: "danger" });
+              toast.toast({ title: err instanceof Error ? err.message : "New backup codes could not be made", variant: "danger" });
             }
           }}
           sessions={sessions.data ?? []}
           onRevokeOtherSessions={async () => {
             try {
               const result = await revokeOtherSessions.mutateAsync();
-              toast.toast({ title: `Revoked ${result.revoked} sessions` });
+              toast.toast({ title: `Signed out ${result.revoked} other ${result.revoked === 1 ? "device" : "devices"}` });
             } catch (err) {
-              toast.toast({ title: err instanceof Error ? err.message : "Failed to revoke sessions", variant: "danger" });
+              toast.toast({ title: err instanceof Error ? err.message : "The other devices could not be signed out", variant: "danger" });
             }
           }}
           onRevokeSession={async (sessionId) => {
             try {
               await revokeSession.mutateAsync(sessionId);
-              toast.toast({ title: "Session revoked" });
+              toast.toast({ title: "Device signed out" });
             } catch (err) {
-              toast.toast({ title: err instanceof Error ? err.message : "Revoke failed", variant: "danger" });
+              toast.toast({ title: err instanceof Error ? err.message : "It could not be disconnected", variant: "danger" });
             }
           }}
         />
@@ -615,10 +593,10 @@ export default function SettingsPage() {
                 invoice_enabled: String(formData.get("invoice_enabled")) === "on",
                 reauthToken: reauthToken || undefined,
               });
-              toast.toast({ title: "Billing settings updated" });
+              toast.toast({ title: "Plan details saved" });
             } catch (err) {
               if (handleReauthRequired(err)) return;
-              toast.toast({ title: err instanceof Error ? err.message : "Billing update failed", variant: "danger" });
+              toast.toast({ title: err instanceof Error ? err.message : "The plan details could not be saved", variant: "danger" });
             }
           }}
           onStartCheckout={async () => {
@@ -633,7 +611,7 @@ export default function SettingsPage() {
               window.location.href = result.url;
             } catch (err) {
               if (handleReauthRequired(err)) return;
-              toast.toast({ title: err instanceof Error ? err.message : "Checkout failed", variant: "danger" });
+              toast.toast({ title: err instanceof Error ? err.message : "The payment page could not be opened", variant: "danger" });
             }
           }}
           onOpenPortal={async () => {
@@ -645,7 +623,7 @@ export default function SettingsPage() {
               window.location.href = result.url;
             } catch (err) {
               if (handleReauthRequired(err)) return;
-              toast.toast({ title: err instanceof Error ? err.message : "Portal failed", variant: "danger" });
+              toast.toast({ title: err instanceof Error ? err.message : "Your invoices could not be opened", variant: "danger" });
             }
           }}
         />
@@ -659,7 +637,6 @@ export default function SettingsPage() {
           plaidLinkTokenPending={plaidLinkToken.isPending}
           plaidExchangePending={plaidExchange.isPending}
           onOpenPlaidLink={openPlaidLink}
-          lastLinkToken={lastLinkToken}
           plaidPublicToken={plaidPublicToken}
           setPlaidPublicToken={setPlaidPublicToken}
           plaidInstitutionName={plaidInstitutionName}
@@ -673,10 +650,10 @@ export default function SettingsPage() {
               setPlaidPublicToken("");
               setPlaidInstitutionName("");
               setPlaidDegradedMessage(null);
-              toast.toast({ title: "Bank connection added", variant: "success" });
+              toast.toast({ title: "Bank connected", variant: "success" });
             } catch (err) {
               maybeSetPlaidDegraded(err);
-              toast.toast({ title: err instanceof Error ? err.message : "Bank connection failed", variant: "danger" });
+              toast.toast({ title: err instanceof Error ? err.message : "The bank could not be connected", variant: "danger" });
             }
           }}
           bankConnectionsLoading={bankConnections.isLoading}
@@ -688,10 +665,10 @@ export default function SettingsPage() {
           onSyncConnection={async (id) => {
             setBankAction({ type: "sync", id });
             try {
-              const out = await syncBankConnection.mutateAsync(id);
-              toast.toast({ title: `Sync enqueued (${out.status})`, description: out.job_id, variant: "success" });
+              await syncBankConnection.mutateAsync(id);
+              toast.toast({ title: "Getting the newest payments", description: "They appear under Money in a few minutes.", variant: "success" });
             } catch (err) {
-              toast.toast({ title: err instanceof Error ? err.message : "Sync enqueue failed", variant: "danger" });
+              toast.toast({ title: err instanceof Error ? err.message : "The newest payments could not be fetched", variant: "danger" });
             } finally {
               setBankAction((current) => (current?.type === "sync" && current.id === id ? null : current));
             }
@@ -700,9 +677,9 @@ export default function SettingsPage() {
             setBankAction({ type: "revoke", id });
             try {
               await deleteBankConnection.mutateAsync(id);
-              toast.toast({ title: "Connection revoked", variant: "warning" });
+              toast.toast({ title: "Bank disconnected", variant: "warning" });
             } catch (err) {
-              toast.toast({ title: err instanceof Error ? err.message : "Revoke failed", variant: "danger" });
+              toast.toast({ title: err instanceof Error ? err.message : "It could not be disconnected", variant: "danger" });
             } finally {
               setBankAction((current) => (current?.type === "revoke" && current.id === id ? null : current));
             }
@@ -719,35 +696,35 @@ export default function SettingsPage() {
                 accountLabel: stripeAccountLabel.trim() || undefined,
               });
               toast.toast({
-                title: "Stripe connection saved",
-                description: out.connection.provider_account_id || "Platform account",
+                title: "Stripe connected",
+                description: out.connection.provider_account_id || "Main account",
                 variant: "success",
               });
             } catch (err) {
               if (handleReauthRequired(err)) return;
               if (err instanceof ApiError) {
                 if (err.status === 401) {
-                  toast.toast({ title: "Session expired. Sign in again and retry.", variant: "danger" });
+                  toast.toast({ title: "Please sign in again and try once more.", variant: "danger" });
                   return;
                 }
                 if (err.status === 403) {
-                  toast.toast({ title: "You don’t have permission to connect Stripe for this org.", variant: "danger" });
+                  toast.toast({ title: "You are not allowed to connect Stripe for this business.", variant: "danger" });
                   return;
                 }
                 if (err.status === 0) {
-                  toast.toast({ title: "Network request failed. Check API availability and retry.", variant: "danger" });
+                  toast.toast({ title: "No connection to the app. Check your internet and try again.", variant: "danger" });
                   return;
                 }
                 if (err.status >= 500) {
                   toast.toast({
-                    title: "Stripe connection failed due to a backend error.",
-                    description: "Retry in a moment or check server logs.",
+                    title: "Stripe could not be connected",
+                    description: "Please try again in a moment.",
                     variant: "danger",
                   });
                   return;
                 }
               }
-              toast.toast({ title: err instanceof Error ? err.message : "Stripe connect failed", variant: "danger" });
+              toast.toast({ title: err instanceof Error ? err.message : "Stripe could not be connected", variant: "danger" });
             }
           }}
           paymentConnectionsLoading={paymentConnections.isLoading}
@@ -782,7 +759,7 @@ export default function SettingsPage() {
               setEmail("");
             } catch (err) {
               if (handleReauthRequired(err)) return;
-              toast.toast({ title: err instanceof Error ? err.message : "Invite failed", variant: "danger" });
+              toast.toast({ title: err instanceof Error ? err.message : "The invitation could not be sent", variant: "danger" });
             }
           }}
           members={members.data ?? []}
@@ -804,7 +781,7 @@ export default function SettingsPage() {
               setAccountDeleteReason("");
             } catch (err) {
               if (handleReauthRequired(err)) return;
-              toast.toast({ title: err instanceof Error ? err.message : "Account deletion request failed", variant: "danger" });
+              toast.toast({ title: err instanceof Error ? err.message : "Your account could not be marked for deletion", variant: "danger" });
             }
           }}
           latestAccountDeletion={myDeletionRequests.data?.items[0]}
@@ -820,14 +797,13 @@ export default function SettingsPage() {
               setConfirmPhrase("");
             } catch (err) {
               if (handleReauthRequired(err)) return;
-              toast.toast({ title: err instanceof Error ? err.message : "Organization deletion request failed", variant: "danger" });
+              toast.toast({ title: err instanceof Error ? err.message : "The business could not be marked for deletion", variant: "danger" });
             }
           }}
           latestOrgDeletion={orgDeletionRequests.data?.items[0]}
         />
       ) : null}
 
-      {activeTab === "danger" ? <DangerPanel /> : null}
     </div>
   );
 }

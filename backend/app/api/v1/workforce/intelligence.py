@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, get_org_context, resolve_workforce_org_id_from_request
+from app.core.business_time import org_today
 from app.db.session import get_db
 from app.domain.models.user import User
 from app.domain.schemas.workforce_intelligence import WorkforceDashboardIntelOut, WorkforceReportsSummaryOut
@@ -24,7 +25,7 @@ async def workforce_dashboard_intel(
 ):
     resolved_org_id = await resolve_workforce_org_id_from_request(org_id, request, db)
     await get_org_context(org_id=resolved_org_id, user=user, db=db)
-    d = as_of or date.today()
+    d = as_of or await org_today(db, resolved_org_id)
     return await WorkforceIntelligenceService(db).dashboard_intelligence(org_id=resolved_org_id, as_of=d)
 
 

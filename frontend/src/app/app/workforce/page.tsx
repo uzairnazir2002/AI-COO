@@ -1,175 +1,57 @@
 "use client";
 
+import { CalendarDays, ChevronRight, ClipboardList, CreditCard, Megaphone, Plane, Settings2, Users } from "lucide-react";
 import Link from "next/link";
-import { BarChart3, Building2, CalendarDays, ClipboardList, CreditCard, Megaphone, Plane, Users } from "lucide-react";
 
 import { EmptyState } from "@/components/common/empty-state";
 import { SectionHeader } from "@/components/common/section-header";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Panel } from "@/components/layout/panel";
 import { useAppStore } from "@/store/appStore";
 
-export default function WorkforceLandingPage() {
+const pages = [
+  { href: "/app/workforce/employees", icon: Users, title: "Employees", text: "Who works for you, and their details" },
+  { href: "/app/workforce/attendance", icon: CalendarDays, title: "Attendance", text: "Who is in today, work times and shifts" },
+  { href: "/app/workforce/leave", icon: Plane, title: "Leave", text: "Ask for days off, and approve them" },
+  { href: "/app/workforce/payroll", icon: CreditCard, title: "Payroll", text: "Work out what to pay, and payslips" },
+  { href: "/app/workforce/communications", icon: Megaphone, title: "Announcements", text: "Tell everyone something, and see who read it" },
+  { href: "/app/workforce/hr", icon: ClipboardList, title: "HR", text: "Rules, documents and checklists for people who join or leave" },
+  { href: "/app/settings?tab=workforce", icon: Settings2, title: "Departments and job titles", text: "How your team is organised" },
+];
+
+export default function TeamPage() {
   const orgId = useAppStore((s) => s.selectedOrgId);
 
   if (!orgId) {
     return (
       <EmptyState
-        eyebrow="Workforce"
-        title="Select an organization to manage workforce."
-        description="Workforce is fully org-scoped. Choose an organization from the header to view employees, departments, and job titles."
-        actions={[{ label: "Go to organizations", href: "/app/orgs" }]}
+        title="Add your business first"
+        description="Then you can add the people who work for you."
+        actions={[{ label: "Add a business", href: "/app/orgs" }]}
       />
     );
   }
 
   return (
     <div className="space-y-6">
-      <SectionHeader
-        eyebrow="Workforce"
-        title="Workforce operations"
-        description="Employee directory and org structure in one place."
-      />
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Link href="/app/dashboard" className="group">
-          <Card className="h-full transition hover:border-primary/30 hover:shadow-md">
-            <CardHeader className="flex flex-row items-center gap-3">
-              <div className="rounded-2xl bg-primary/10 p-2 text-primary">
-                <BarChart3 className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <CardTitle>Intelligence snapshot</CardTitle>
-                <p className="mt-1 text-sm text-muted-foreground">Cross-cutting workforce signals on the executive dashboard.</p>
-              </div>
-            </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">
-              Today&apos;s attendance, leave backlog, payroll due, contract/probation windows, and announcement ack gaps—the
-              same signals the AI assistant grounds on. For a downloadable range summary, open Reports and use the Workforce
-              intelligence section (<span className="font-mono text-xs text-foreground">#workforce-summary</span>).
-            </CardContent>
-          </Card>
-        </Link>
-
-        <Link href="/app/workforce/employees" className="group">
-          <Card className="h-full transition hover:border-primary/30 hover:shadow-md">
-            <CardHeader className="flex flex-row items-center gap-3">
-              <div className="rounded-2xl bg-primary/10 p-2 text-primary">
-                <Users className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <CardTitle>Employees</CardTitle>
-                <p className="mt-1 text-sm text-muted-foreground">Search, view, and manage employees.</p>
-              </div>
-            </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">
-              Directory, profiles, manager relationships, and basic compensation fields (role-safe).
-            </CardContent>
-          </Card>
-        </Link>
-
-        <Link href="/app/settings?tab=workforce" className="group">
-          <Card className="h-full transition hover:border-primary/30 hover:shadow-md">
-            <CardHeader className="flex flex-row items-center gap-3">
-              <div className="rounded-2xl bg-primary/10 p-2 text-primary">
-                <Building2 className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <CardTitle>Departments & titles</CardTitle>
-                <p className="mt-1 text-sm text-muted-foreground">Maintain org structure.</p>
-              </div>
-            </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">
-              Configure departments and job titles used across workforce workflows.
-            </CardContent>
-          </Card>
-        </Link>
-
-        <Link href="/app/workforce/attendance" className="group">
-          <Card className="h-full transition hover:border-primary/30 hover:shadow-md">
-            <CardHeader className="flex flex-row items-center gap-3">
-              <div className="rounded-2xl bg-primary/10 p-2 text-primary">
-                <CalendarDays className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <CardTitle>Attendance</CardTitle>
-                <p className="mt-1 text-sm text-muted-foreground">Daily log, calendar, shifts, and corrections.</p>
-              </div>
-            </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">
-              Clock in/out, manual attendance entries, lateness detection, and correction approvals.
-            </CardContent>
-          </Card>
-        </Link>
-
-        <Link href="/app/workforce/leave" className="group">
-          <Card className="h-full transition hover:border-primary/30 hover:shadow-md">
-            <CardHeader className="flex flex-row items-center gap-3">
-              <div className="rounded-2xl bg-primary/10 p-2 text-primary">
-                <Plane className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <CardTitle>Leave</CardTitle>
-                <p className="mt-1 text-sm text-muted-foreground">Requests, approvals, balances, and calendar.</p>
-              </div>
-            </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">
-              Track leave types and balances, approve requests, and keep attendance aligned with leave days.
-            </CardContent>
-          </Card>
-        </Link>
-
-        <Link href="/app/workforce/communications" className="group">
-          <Card className="h-full transition hover:border-primary/30 hover:shadow-md">
-            <CardHeader className="flex flex-row items-center gap-3">
-              <div className="rounded-2xl bg-primary/10 p-2 text-primary">
-                <Megaphone className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <CardTitle>Communications</CardTitle>
-                <p className="mt-1 text-sm text-muted-foreground">Announcements and org messaging.</p>
-              </div>
-            </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">
-              Announcements, delivery log, and optional payroll/leave automations. Manage reusable titles and bodies in the template library.
-            </CardContent>
-          </Card>
-        </Link>
-
-        <Link href="/app/workforce/payroll" className="group">
-          <Card className="h-full transition hover:border-primary/30 hover:shadow-md">
-            <CardHeader className="flex flex-row items-center gap-3">
-              <div className="rounded-2xl bg-primary/10 p-2 text-primary">
-                <CreditCard className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <CardTitle>Payroll</CardTitle>
-                <p className="mt-1 text-sm text-muted-foreground">Periods, drafts, approvals, payslips, exports.</p>
-              </div>
-            </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">
-              Drafts from attendance, salaried unpaid-leave deduction, adjustments, CSV/PDF export, approve; owners mark paid.
-            </CardContent>
-          </Card>
-        </Link>
-
-        <Link href="/app/workforce/hr" className="group">
-          <Card className="h-full transition hover:border-primary/30 hover:shadow-md">
-            <CardHeader className="flex flex-row items-center gap-3">
-              <div className="rounded-2xl bg-primary/10 p-2 text-primary">
-                <ClipboardList className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <CardTitle>HR admin</CardTitle>
-                <p className="mt-1 text-sm text-muted-foreground">Onboarding, policies, documents.</p>
-              </div>
-            </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">
-              Checklists for onboarding/offboarding, policy acknowledgements, and employee documents.
-            </CardContent>
-          </Card>
-        </Link>
-      </div>
+      <SectionHeader title="Team" description="The people who work for you, their time and their pay." />
+      <Panel className="overflow-hidden">
+        <ul className="divide-y divide-border">
+          {pages.map((page) => (
+            <li key={page.href}>
+              <Link href={page.href} className="flex items-center gap-4 px-5 py-4 hover:bg-muted/40">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <page.icon aria-hidden className="h-5 w-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">{page.title}</span>
+                  <span className="block text-sm text-muted-foreground">{page.text}</span>
+                </span>
+                <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Panel>
     </div>
   );
 }
-

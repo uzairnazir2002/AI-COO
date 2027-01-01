@@ -80,13 +80,13 @@ test.describe("Stripe integration flow", () => {
     void authenticatedPage;
 
     await page.goto("/app/settings");
-    await page.getByRole("tab", { name: "Integrations", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Payment integrations (Stripe)" })).toBeVisible();
+    await page.getByRole("tab", { name: "Connections", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Card payments (Stripe)" })).toBeVisible();
 
     const label = `E2E Stripe ${authSession.namespace}`;
-    await page.getByPlaceholder("Account label (optional)").fill(label);
+    await page.getByPlaceholder("Name (optional)").fill(label);
     await page.getByTestId("stripe-connect-submit").click();
-    await expect(page.getByText("Stripe connection saved")).toBeVisible();
+    await expect(page.getByText("Stripe connected")).toBeVisible();
 
     const charge = await createLiveCharge(authSession.orgId);
     expect(charge?.id).toBeTruthy();
@@ -132,7 +132,7 @@ test.describe("Stripe integration flow", () => {
     }
     expect(Number(reconJson?.processor?.entry_count || 0)).toBeGreaterThan(0);
 
-    await page.getByTestId("stripe-reconciliation-card").getByRole("button", { name: "Refresh" }).click();
-    await expect(page.getByTestId("stripe-reconciliation-card")).toContainText("Processor Net");
+    await page.getByTestId("stripe-reconciliation-card").getByRole("button", { name: "Check again" }).click();
+    await expect(page.getByTestId("stripe-reconciliation-card")).toContainText("Stripe says");
   });
 });

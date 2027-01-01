@@ -15,13 +15,13 @@ test("registration routes to confirmation page", async ({ page }) => {
   let lastSnippet = "";
   for (let attempt = 1; attempt <= registrationRetryAttempts; attempt += 1) {
     await page.goto("/auth/register");
-    await page.getByPlaceholder("Email").fill(`confirm_${namespace}_${attempt}@example.com`);
-    await page.getByPlaceholder("Password (min 8 chars)").fill("Password123!");
+    await page.getByLabel("Email").fill(`confirm_${namespace}_${attempt}@example.com`);
+    await page.getByPlaceholder("At least 8 characters").fill("Password123!");
     await page.getByRole("button", { name: /Create account/i }).click();
 
     try {
       await page.waitForURL(/\/auth\/confirm\?email=/, { timeout: 30_000 });
-      await expect(page.getByRole("heading", { name: "Activate your access" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
       return;
     } catch {
       lastSnippet = (await page.locator("body").innerText()).slice(0, 260).replace(/\s+/g, " ").trim();
@@ -35,8 +35,9 @@ test("registration routes to confirmation page", async ({ page }) => {
 
 test("confirmation page shows backend failure for invalid token", async ({ page }) => {
   await page.goto("/auth/confirm");
-  await page.getByPlaceholder("Confirmation token").fill("invalid-token");
-  await page.getByRole("button", { name: /Confirm account/i }).click();
+  await page.getByText("I have a long code from a link").click();
+  await page.getByLabel("Code from the link").fill("invalid-token");
+  await page.getByRole("button", { name: "Confirm", exact: true }).click();
   await expect(page.getByText(/invalid|expired/i)).toBeVisible();
 });
 
@@ -75,9 +76,9 @@ test("invite acceptance flow creates a usable account", async ({ page, authSessi
 
   const invitePage = await page.context().newPage();
   await invitePage.goto(`/auth/register?invite_token=${inviteJson.invite_token}`);
-  await expect(invitePage.getByRole("heading", { name: "Join your organization" })).toBeVisible();
-  await invitePage.getByPlaceholder("Password (min 8 chars)").fill(invitePassword);
-  await invitePage.getByRole("button", { name: /Accept invite/i }).click();
+  await expect(invitePage.getByRole("heading", { name: "Join your team" })).toBeVisible();
+  await invitePage.getByPlaceholder("At least 8 characters").fill(invitePassword);
+  await invitePage.getByRole("button", { name: "Accept invitation" }).click();
   await invitePage.waitForURL(/\/auth\/login/);
   await invitePage.getByLabel("Email").fill(inviteEmail);
   await invitePage.getByLabel("Password").fill(invitePassword);
@@ -88,9 +89,9 @@ test("invite acceptance flow creates a usable account", async ({ page, authSessi
 test("operations and admin console surfaces handle role-aware tooling", async ({ page, authenticatedPage }) => {
   await authenticatedPage;
   await page.goto("/app/activity");
-  await expect(page.getByRole("heading", { name: "Activity", exact: true })).toBeVisible();
-  await expect(page.getByText(/Inventory snapshot/i)).toBeVisible();
-  await page.getByRole("link", { name: /Open admin console/i }).click();
+  await expect(page.getByRole("heading", { name: "System", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Last jobs" })).toBeVisible();
+  await page.getByRole("link", { name: /Open the admin console/i }).click();
   await expect(page).toHaveURL(/\/app\/admin-console/);
   await expect(page.getByRole("tablist", { name: "Section tabs" })).toBeVisible();
   await page.getByRole("tab", { name: "Security Ops", exact: true }).click();
@@ -114,21 +115,16 @@ test("settings page exposes deletion request controls", async ({ page, authentic
   await page.goto("/app/settings");
   await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
   await expect(page.getByRole("tablist", { name: "Section tabs" })).toBeVisible();
-  const showAdvancedTabs = page.getByRole("button", { name: "Show advanced tabs" });
-  if (await showAdvancedTabs.count()) {
-    await showAdvancedTabs.click();
-  }
-  await page.getByRole("tab", { name: "Compliance", exact: true }).click();
-  await expect(page.getByText("Data & compliance actions")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Request account deletion" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Request organization deletion" })).toBeVisible();
+  await page.getByRole("tab", { name: "Delete data", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Delete my account" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Delete this business" })).toBeVisible();
   await page.getByRole("tab", { name: "Security", exact: true }).click();
-  const ownerPolicyVisible = (await page.getByText("Owner security policy").count()) > 0;
+  const ownerPolicyVisible = (await page.getByText("Security rules for owners").count()) > 0;
   if (ownerPolicyVisible) {
-    await expect(page.getByText("Owner security policy")).toBeVisible();
-    await expect(page.getByLabel("Require MFA for all owners")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Save owner policy" })).toBeVisible();
-    await expect(page.getByText("Sensitive action re-auth")).toBeVisible();
+    await expect(page.getByText("Security rules for owners")).toBeVisible();
+    await expect(page.getByLabel("Owners must use two-step sign-in")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save rules" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Confirm your password" })).toBeVisible();
   }
 });
 
@@ -136,7 +132,7 @@ test("top-level protected aliases render without redirect-only route loss", asyn
   await authenticatedPage;
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/dashboard/);
-  await expect(page.getByRole("heading", { name: /Executive dashboard|Business health/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
 
   await page.goto("/activity");
   await expect(page).toHaveURL(/\/activity/);

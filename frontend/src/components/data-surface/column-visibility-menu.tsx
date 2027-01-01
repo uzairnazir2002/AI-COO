@@ -20,7 +20,7 @@ export function ColumnVisibilityMenu({
 }) {
   return (
     <details className={cn("relative", className)} data-testid="column-visibility-menu">
-      <summary aria-label="Toggle visible columns" className="h-8 cursor-pointer rounded-md border border-border/70 px-3 py-1 text-sm text-muted-foreground">
+      <summary aria-label="Choose columns" className="flex h-9 cursor-pointer list-none items-center rounded-xl px-3 text-sm text-muted-foreground hover:bg-muted">
         Columns
       </summary>
       <div className="absolute right-0 z-20 mt-2 w-56 space-y-2 rounded-xl border border-border/80 bg-background p-3 shadow-lg">

@@ -9,25 +9,25 @@ test("transactions workflow: create → edit → bulk delete", async ({ page, au
   // Create (scope to dialog — page can expose multiple "Add transaction" triggers)
   await page.getByRole("button", { name: /Add transaction/i }).first().click();
   const createDialog = page.getByRole("dialog");
-  await createDialog.getByPlaceholder("Amount").fill("12.34");
-  await createDialog.getByPlaceholder("Category").fill("e2e-workflow");
-  await createDialog.getByPlaceholder("Vendor").fill(vendor);
+  await createDialog.getByPlaceholder("0.00").fill("12.34");
+  await createDialog.getByPlaceholder("For example Rent").fill("e2e-workflow");
+  await createDialog.getByPlaceholder("Customer or supplier").fill(vendor);
   await createDialog.getByRole("button", { name: /^Add$/ }).click();
   await expect(page.getByText(/Transaction added/i)).toBeVisible({ timeout: 30_000 });
 
   // Filter down to the created row
-  await page.getByPlaceholder("Search vendor/notes").fill(vendor);
-  await expect(page.getByText(/1 records|1 record/i)).toBeVisible({ timeout: 30_000 });
+  await page.getByPlaceholder("Search names and notes").fill(vendor);
+  await expect(page.getByText("1 to 1 of 1")).toBeVisible({ timeout: 30_000 });
 
   // Open detail drawer by clicking the row (click the vendor cell text)
   await page.getByText(vendor, { exact: true }).first().click();
   await expect(page.getByText(/Transaction detail/i)).toBeVisible({ timeout: 30_000 });
 
-  // Edit via quick edit
-  await page.getByRole("button", { name: /Quick edit/i }).click();
+  // Edit from the side panel
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.locator("input[name='amount']").fill("23.45");
   await page.getByRole("button", { name: /^Save$/ }).click();
-  await expect(page.getByText(/^Updated$/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/^Saved$/)).toBeVisible({ timeout: 30_000 });
 
   await page.getByTestId("detail-drawer").getByRole("button", { name: "Close" }).first().click();
   await expect(page.getByTestId("detail-drawer")).toBeHidden({ timeout: 15_000 });

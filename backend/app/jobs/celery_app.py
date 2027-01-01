@@ -34,6 +34,11 @@ celery_app.conf.update(
             "task": "app.jobs.tasks.outbox.process_outbox",
             "schedule": crontab(minute="*"),
         },
+        # Some alerts depend on the date (payroll due, contracts ending), not on a new transaction.
+        "alerts-refresh": {
+            "task": "app.jobs.tasks.alerts.recalc_all_alerts",
+            "schedule": crontab(minute=15, hour="*/6"),
+        },
         "deletion-purge": {
             "task": "app.jobs.tasks.privacy.purge_deletion_requests",
             "schedule": crontab(minute=30, hour=2),

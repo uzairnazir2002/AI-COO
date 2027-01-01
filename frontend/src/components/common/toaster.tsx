@@ -38,7 +38,7 @@ export function Toaster() {
               initial={{ opacity: 0, y: 16, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 12, scale: 0.98 }}
-              className="pointer-events-auto rounded-[22px] border border-border/70 bg-card/95 p-4 shadow-2xl backdrop-blur-xl"
+              className="pointer-events-auto rounded-xl border border-border/70 bg-card p-4 shadow-2xl backdrop-blur-xl"
             >
               <div className="flex items-start gap-3">
                 <div className="mt-0.5 rounded-xl bg-primary/10 p-2 text-primary">

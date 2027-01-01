@@ -1,77 +1,35 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { motion, useReducedMotion } from "framer-motion";
-import {
-  Activity as ActivityIcon,
-  AlertTriangle,
-  ChevronsLeftRightEllipsis,
-  FileText,
-  Home,
-  Landmark,
-  Menu,
-  X,
-  LineChart,
-  MessageSquare,
-  Settings2,
-  ShieldCheck,
-  Users,
-  Wallet,
-} from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 
-import { StatusStrip, type StatusItem } from "@/components/layout/status-strip";
 import { PageContainer } from "@/components/layout/page-container";
-import { Breadcrumbs } from "@/components/shell/breadcrumbs";
 import { CommandPalette } from "@/components/shell/command-palette";
 import { DateRangeControl } from "@/components/shell/date-range-control";
+import { navGroups, systemItem } from "@/components/shell/nav-items";
 import { NotificationCenter } from "@/components/shell/notification-center";
-import { OnboardingProgressRail } from "@/components/shell/onboarding-progress-rail";
-import { PrimaryNav } from "@/components/shell/primary-nav";
+import { PhoneNav } from "@/components/shell/phone-nav";
 import { ProfileMenu } from "@/components/shell/profile-menu";
 import { QuickCreateMenu } from "@/components/shell/quick-create-menu";
-import { SecondaryNav } from "@/components/shell/secondary-nav";
-import { TopBar } from "@/components/shell/top-bar";
+import { SideNav } from "@/components/shell/side-nav";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useLocations } from "@/features/locations/hooks";
-import { useOnboardingProgress } from "@/features/onboarding/hooks";
 import { useOrgEventFeed } from "@/features/notifications/hooks";
 import { logout } from "@/lib/api/client";
-import { canAccessAdvancedNav } from "@/lib/ux/experience";
+import { canEdit } from "@/lib/auth/rbac";
+import { canSeeSystem } from "@/lib/ux/experience";
 import { cn } from "@/lib/utils/cn";
 import { useIsMdUp } from "@/lib/utils/use-is-md-up";
 import { useAppStore } from "@/store/appStore";
 
-type NavItem = {
-  href: string;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-};
-
-const primaryNav: NavItem[] = [
-  { href: "/app/dashboard", label: "Home", icon: Home },
-  { href: "/app/transactions", label: "Money", icon: Wallet },
-  { href: "/app/workforce", label: "Workforce", icon: Users },
-  { href: "/app/forecast", label: "Forecast", icon: LineChart },
-  { href: "/app/reports", label: "Reports", icon: FileText },
-  { href: "/app/assistant", label: "AI COO", icon: MessageSquare },
-];
-
-const secondaryNav: NavItem[] = [
-  { href: "/app/alerts", label: "Alerts", icon: AlertTriangle },
-  { href: "/app/activity", label: "Operations", icon: ActivityIcon },
-  { href: "/app/settings", label: "Settings", icon: Settings2 },
-];
-
-const advancedNav: NavItem[] = [{ href: "/app/admin-console", label: "Admin Console", icon: ShieldCheck }];
-
-function streamStatusValue(value: "idle" | "connecting" | "live" | "error" | "fallback_polling") {
-  if (value === "fallback_polling") return "fallback polling";
-  return value;
-}
+/** The pages whose figures follow the chosen dates. Elsewhere the date picker would do nothing. */
+const pagesWithDates = ["/app/dashboard", "/app/assistant", "/app/reports"];
+/** Settings, the team pages, the forecast and the assistant always show the whole business. */
+const pagesWithLocation = ["/app/dashboard", "/app/alerts", "/app/transactions", "/app/budgets", "/app/inventory", "/app/reports"];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -89,284 +47,171 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const experienceTier = useAppStore((s) => s.experienceTier);
   const setExperienceTier = useAppStore((s) => s.setExperienceTier);
   const streamStatus = useOrgEventFeed();
-  const locationsQuery = useLocations();
-  const onboardingProgress = useOnboardingProgress();
-  const showOnboardingRail =
-    Boolean(onboardingProgress.orgId) && !onboardingProgress.isComplete && !pathname.startsWith("/app/onboarding");
-  const reduceMotion = useReducedMotion();
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const locations = useLocations().data ?? [];
+  const [menuOpen, setMenuOpen] = useState(false);
   const isMdUp = useIsMdUp();
 
-  const selectedOrg = orgs.find((org) => org.org_id === selectedOrgId);
-  const showAdvancedNav = canAccessAdvancedNav(selectedOrg?.role, experienceTier);
-  /** When the mobile drawer is open, always show nav labels (sidebar may be icon-only when `collapsed`). */
-  const navCollapsed = collapsed && !mobileNavOpen;
+  const role = orgs.find((org) => org.org_id === selectedOrgId)?.role;
+  const groups = canSeeSystem(experienceTier) ? [...navGroups, { label: "Advanced", items: [systemItem] }] : navGroups;
+  // On a phone the menu always shows its words.
+  const iconsOnly = collapsed && isMdUp;
+  const showDates = pagesWithDates.some((page) => pathname === page);
+  const showLocation = locations.length > 0 && pagesWithLocation.includes(pathname);
 
   useEffect(() => {
-    if (!selectedOrgId || typeof document === "undefined") return;
+    if (!selectedOrgId) return;
     document.cookie = `ai_coo_selected_org=${selectedOrgId}; path=/; max-age=31536000; SameSite=Lax`;
   }, [selectedOrgId]);
 
   useEffect(() => {
-    setMobileNavOpen(false);
+    setMenuOpen(false);
   }, [pathname]);
 
-  const statusItems: StatusItem[] = useMemo(() => {
-    return [
-      {
-        label: "Stream",
-        value: streamStatusValue(streamStatus),
-        tone: streamStatus === "live" ? "live" : streamStatus === "fallback_polling" ? "warning" : "neutral",
-      },
-      {
-        label: "Org scope",
-        value: selectedOrg?.name || "not selected",
-        tone: selectedOrg ? "neutral" : "warning",
-      },
-      {
-        label: "Location",
-        value: selectedLocationId ? "filtered" : "all",
-        tone: "neutral",
-      },
-      {
-        label: "Mode",
-        value: experienceTier,
-        tone: experienceTier === "advanced" ? "warning" : "neutral",
-      },
-    ];
-  }, [streamStatus, selectedLocationId, selectedOrg, experienceTier]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("keydown", onEscape);
+    return () => document.removeEventListener("keydown", onEscape);
+  }, [menuOpen]);
 
   return (
     <div
       className={cn("min-h-screen", isMdUp && "grid h-dvh overflow-hidden")}
-      style={
-        isMdUp ? { gridTemplateColumns: collapsed ? "100px 1fr" : "300px 1fr" } : undefined
-      }
+      style={isMdUp ? { gridTemplateColumns: collapsed ? "72px minmax(0,1fr)" : "232px minmax(0,1fr)" } : undefined}
     >
-      {!isMdUp ? (
-        <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-border/70 bg-background/95 px-3 py-2 backdrop-blur-md">
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="shrink-0 rounded-xl"
-            aria-label="Open navigation menu"
-            aria-expanded={mobileNavOpen}
-            onClick={() => setMobileNavOpen(true)}
-          >
-            <Menu className="h-5 w-5" />
-          </Button>
-          <Link href="/app/dashboard" className="min-w-0 truncate text-sm font-semibold">
-            AI COO
-          </Link>
-        </div>
-      ) : null}
-
-      {mobileNavOpen && !isMdUp ? (
+      {menuOpen && !isMdUp ? (
         <button
           type="button"
-          className="fixed inset-0 z-40 bg-background/60 backdrop-blur-sm"
+          className="fixed inset-0 z-40 bg-foreground/30"
           aria-label="Close navigation menu"
-          onClick={() => setMobileNavOpen(false)}
+          onClick={() => setMenuOpen(false)}
         />
       ) : null}
 
       <aside
         className={cn(
-          "flex h-dvh flex-col border-r border-border/70 bg-card/95 px-3 py-4 backdrop-blur-md transition-transform duration-200 ease-out",
-          isMdUp
-            ? "static z-auto w-auto translate-x-0 overflow-y-auto"
-            : cn(
-                "fixed inset-y-0 left-0 z-50 w-[min(100%,320px)]",
-                mobileNavOpen ? "translate-x-0" : "-translate-x-full",
-              ),
+          "flex h-dvh flex-col gap-5 overflow-y-auto border-r border-border bg-card px-3 py-4",
+          !isMdUp && "fixed inset-y-0 left-0 z-50 w-[min(85%,300px)] transition-[transform,visibility] duration-200 ease-out",
+          !isMdUp && (menuOpen ? "translate-x-0" : "invisible -translate-x-full"),
         )}
       >
-        <div className="flex items-center justify-between px-2">
-          <Link
-            href="/app/dashboard"
-            className={cn("flex min-w-0 items-center gap-3 rounded-2xl px-3 py-3", navCollapsed && "justify-center")}
-            onClick={() => setMobileNavOpen(false)}
-          >
-            <div className="rounded-2xl bg-primary/12 p-2 text-primary">
-              <Landmark className="h-5 w-5" />
-            </div>
-            {!navCollapsed ? (
-              <div className="min-w-0">
-                <p className="text-sm font-semibold uppercase tracking-[0.22em] text-primary">AI COO</p>
-                <p className="text-xs text-muted-foreground">Executive operating system</p>
-              </div>
-            ) : null}
+        <div className={cn("flex items-center justify-between", iconsOnly && "flex-col gap-3")}>
+          <Link href="/app/dashboard" className="flex items-center gap-2.5 rounded-xl px-2 py-1" aria-label="AI COO, go to Today">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
+              AI
+            </span>
+            {!iconsOnly ? <span className="font-semibold">AI COO</span> : null}
           </Link>
-          <div className="flex shrink-0 items-center gap-1">
+          {isMdUp ? (
             <Button
               variant="ghost"
               size="icon"
-              className={cn(!isMdUp ? "inline-flex" : "hidden")}
-              onClick={() => setMobileNavOpen(false)}
-              aria-label="Close sidebar"
-            >
-              <X className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className={cn(isMdUp ? "inline-flex" : "hidden")}
               onClick={() => setCollapsed(!collapsed)}
-              aria-label="Toggle sidebar"
+              aria-label={collapsed ? "Show the full menu" : "Make the menu smaller"}
             >
-              <ChevronsLeftRightEllipsis className="h-4 w-4" />
+              {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
             </Button>
-          </div>
+          ) : (
+            <Button variant="ghost" size="icon" onClick={() => setMenuOpen(false)} aria-label="Close menu">
+              <X className="h-5 w-5" />
+            </Button>
+          )}
         </div>
-
-        <div className="mt-6 space-y-5">
-          <PrimaryNav items={primaryNav} pathname={pathname} collapsed={navCollapsed} />
-          <SecondaryNav items={secondaryNav} pathname={pathname} collapsed={navCollapsed} />
-          {showAdvancedNav ? (
-            <div className="space-y-1">
-              {!navCollapsed ? <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Advanced</p> : null}
-              <nav className="space-y-1">
-                {advancedNav.map((item) => {
-                  const Icon = item.icon;
-                  const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={cn(
-                        "flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm transition",
-                        navCollapsed && "justify-center px-0",
-                        active
-                          ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
-                          : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                      )}
-                      aria-current={active ? "page" : undefined}
-                    >
-                      <Icon className="h-4 w-4" />
-                      {!collapsed ? <span>{item.label}</span> : null}
-                    </Link>
-                  );
-                })}
-              </nav>
-            </div>
-          ) : null}
-        </div>
+        <SideNav groups={groups} pathname={pathname} collapsed={iconsOnly} />
       </aside>
 
       <div className={cn("min-w-0", isMdUp && "h-dvh overflow-y-auto")}>
-        <header className="sticky top-0 z-20 border-b border-border/70 bg-background/92 backdrop-blur-xl">
-          <PageContainer className="flex flex-col gap-3 py-4">
-            <TopBar>
-              <div className={cn("min-w-[220px] flex-1", isMdUp && "max-w-sm")}>
-                <Select
-                  value={selectedOrgId || orgs[0]?.org_id || "__none__"}
-                  onValueChange={(value) => {
-                    if (value === "__none__") return;
-                    setSelectedOrgId(value);
-                    queryClient.invalidateQueries();
-                    if (typeof document !== "undefined") {
-                      document.cookie = `ai_coo_selected_org=${value}; path=/; max-age=31536000; SameSite=Lax`;
-                    }
-                    router.refresh();
-                  }}
-                >
-                  <SelectTrigger aria-label="Organization switcher" className="h-11 rounded-2xl bg-card/85">
-                    <SelectValue placeholder="Select organization" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {orgs.length === 0 ? <SelectItem value="__none__">No organizations</SelectItem> : null}
-                    {orgs.map((org) => (
-                      <SelectItem key={org.org_id} value={org.org_id}>
-                        {org.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className={cn("min-w-[200px]", isMdUp && "max-w-xs")}>
-                <Select
-                  value={selectedLocationId || "__all__"}
-                  onValueChange={(value) => {
-                    const next = value === "__all__" ? null : value;
-                    setSelectedLocationId(next);
-                    queryClient.invalidateQueries({ queryKey: ["summary"] });
-                    queryClient.invalidateQueries({ queryKey: ["cashflow"] });
-                    queryClient.invalidateQueries({ queryKey: ["runway"] });
-                    queryClient.invalidateQueries({ queryKey: ["budgetVariance"] });
-                    queryClient.invalidateQueries({ queryKey: ["reports"] });
-                    queryClient.invalidateQueries({ queryKey: ["transactions"] });
-                  }}
-                  disabled={!selectedOrgId}
-                >
-                  <SelectTrigger aria-label="Location scope switcher" className="h-11 rounded-2xl bg-card/85">
-                    <SelectValue placeholder="All locations" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__all__">All locations</SelectItem>
-                    {(locationsQuery.data || []).map((location) => (
-                      <SelectItem key={location.id} value={location.id}>
-                        {location.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <DateRangeControl />
-              <div className="ml-auto flex flex-wrap items-center gap-2">
-                <CommandPalette
-                  onAddTransaction={() => router.push("/app/transactions?action=compose")}
-                  onOpenInventory={() => router.push("/app/inventory")}
-                  onImportCsv={() => router.push("/app/transactions?action=import")}
-                  onGenerateReport={() => router.push("/app/reports?action=generate")}
-                />
-                <NotificationCenter streamStatus={streamStatus} />
+        <header className="sticky top-0 z-20 border-b border-border bg-background">
+          <div className="mx-auto flex w-full max-w-[1400px] flex-wrap items-center gap-2 px-4 py-2.5 md:px-6">
+            <div className="min-w-0 flex-1 md:max-w-56 md:flex-none">
+              <Select
+                value={selectedOrgId || orgs[0]?.org_id || "__none__"}
+                onValueChange={(value) => {
+                  if (value === "__none__") return;
+                  setSelectedOrgId(value);
+                  queryClient.invalidateQueries();
+                  router.refresh();
+                }}
+              >
+                <SelectTrigger aria-label="Organization switcher" className="h-10 border-transparent bg-transparent px-2 text-left font-semibold hover:bg-muted [&>span]:truncate">
+                  <SelectValue placeholder="Choose a business" />
+                </SelectTrigger>
+                <SelectContent>
+                  {orgs.length === 0 ? <SelectItem value="__none__">No business yet</SelectItem> : null}
+                  {orgs.map((org) => (
+                    <SelectItem key={org.org_id} value={org.org_id}>
+                      {org.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="order-last flex w-full items-center gap-2 empty:hidden lg:order-none lg:w-auto">
+              {showDates ? <DateRangeControl /> : null}
+              {showLocation ? (
+                <div className="min-w-0 flex-1 md:w-44 md:flex-none">
+                  <Select
+                    value={selectedLocationId || "__all__"}
+                    onValueChange={(value) => {
+                      setSelectedLocationId(value === "__all__" ? null : value);
+                      for (const key of ["summary", "cashflow", "runway", "budgetVariance", "reports", "transactions"]) {
+                        queryClient.invalidateQueries({ queryKey: [key] });
+                      }
+                    }}
+                  >
+                    <SelectTrigger aria-label="Location" className="h-10">
+                      <SelectValue placeholder="All locations" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__all__">All locations</SelectItem>
+                      {locations.map((location) => (
+                        <SelectItem key={location.id} value={location.id}>
+                          {location.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : null}
+            </div>
+
+            <div className="ml-auto flex items-center gap-1">
+              <CommandPalette
+                onAddTransaction={() => router.push("/app/transactions?action=compose")}
+                onImportCsv={() => router.push("/app/transactions?action=import")}
+                onGenerateReport={() => router.push("/app/reports?action=generate")}
+              />
+              {canEdit(role) ? (
                 <QuickCreateMenu
                   onAddTransaction={() => router.push("/app/transactions?action=compose")}
                   onImportCsv={() => router.push("/app/transactions?action=import")}
                   onGenerateReport={() => router.push("/app/reports?action=generate")}
                 />
-                <ProfileMenu
-                  email={user?.email}
-                  role={selectedOrg?.role}
-                  experienceTier={experienceTier}
-                  onExperienceTierChange={setExperienceTier}
-                  onLogout={async () => {
-                    await logout();
-                    clearSession();
-                    router.replace("/auth/login");
-                  }}
-                />
-              </div>
-            </TopBar>
-            <div className="flex flex-col gap-2">
-              <Breadcrumbs />
-              <StatusStrip items={statusItems} />
-            </div>
-            {showOnboardingRail ? (
-              <OnboardingProgressRail
-                orgName={onboardingProgress.orgName}
-                completedCount={onboardingProgress.completedCount}
-                totalSteps={onboardingProgress.steps.length}
-                progressPercent={onboardingProgress.progressPercent}
-                nextStep={onboardingProgress.nextStep}
+              ) : null}
+              <NotificationCenter streamStatus={streamStatus} />
+              <ProfileMenu
+                email={user?.email}
+                role={role}
+                experienceTier={experienceTier}
+                onExperienceTierChange={setExperienceTier}
+                onLogout={async () => {
+                  await logout();
+                  clearSession();
+                  router.replace("/auth/login");
+                }}
               />
-            ) : null}
-          </PageContainer>
+            </div>
+          </div>
         </header>
-        <main>
-          <PageContainer>
-            <motion.div
-              initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
-              animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
-              transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: "easeOut" }}
-              className="min-w-0 pb-4"
-            >
-              {children}
-            </motion.div>
-          </PageContainer>
+        <main className={cn(!isMdUp && "pb-20")}>
+          <PageContainer>{children}</PageContainer>
         </main>
       </div>
+
+      {!isMdUp ? <PhoneNav pathname={pathname} menuOpen={menuOpen} onOpenMenu={() => setMenuOpen(true)} /> : null}
     </div>
   );
 }

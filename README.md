@@ -4,8 +4,8 @@ One place for a small business to see its cash, people and stock, and what needs
 
 AI COO is a multi-tenant web app. Each organization gets its own data, members and roles.
 
-> **Status:** in active development. The assistant currently returns a general summary rather than answering
-> specific questions, and forecasts are simple averages. Not yet recommended for managing real money.
+> **Status:** in active development. Forecasts are simple averages of past months. Not yet recommended for managing
+> real money.
 
 ## What it does
 
@@ -14,7 +14,7 @@ AI COO is a multi-tenant web app. Each organization gets its own data, members a
 | Money | Transactions, CSV import, budgets, cash runway, forecasts, bank and Stripe connections |
 | People | Employees, attendance, leave, payroll with payslips, HR policies and announcements |
 | Stock | Items, movements, purchase orders and stock-out risk |
-| Attention | Alerts, weekly PDF reports, notifications and AI summaries |
+| Attention | Alerts, weekly PDF reports, notifications, and an AI assistant that answers from real data, shows its sources and asks before it changes anything |
 | Control | Owner, editor, manager and viewer roles, MFA, audit log, encrypted personal data |
 
 ## Run it
@@ -31,8 +31,8 @@ docker compose up --build
 Open <http://localhost:3000> and create an account.
 
 Emails are not sent in development. To confirm a new account, open
-`http://localhost:8000/api/v1/auth/dev/confirmation-token?email=YOUR_EMAIL`, copy the token and paste it into the
-confirmation page.
+`http://localhost:8000/api/v1/auth/dev/confirmation-token?email=YOUR_EMAIL`, copy the token, and on the
+confirmation page paste it under "I have a long code from a link".
 
 **Port already in use?** Change the ports at the top of `.env`, then run the last command again.
 

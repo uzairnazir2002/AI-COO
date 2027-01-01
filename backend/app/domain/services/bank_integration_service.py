@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 from app.core.config import get_settings
+from app.core.money import org_currency
 from app.core.secret_crypto import decrypt_secret, encrypt_secret
 from app.domain.models.bank_account import BankAccount
 from app.domain.models.bank_connection import BankConnection
@@ -25,6 +26,7 @@ class BankSyncStats:
     duplicate_count: int
     cursor_before: str | None
     cursor_after: str | None
+    other_currency_count: int = 0
 
 
 class BankIntegrationService:
@@ -121,7 +123,9 @@ class BankIntegrationService:
         fetched_count = 0
         inserted_count = 0
         duplicate_count = 0
+        other_currency_count = 0
         cursor = cursor_before
+        currency = await org_currency(self.repo.db, org_id)
 
         try:
             access_token = decrypt_secret(connection.access_token_ref)
@@ -139,6 +143,10 @@ class BankIntegrationService:
                 for row in rows:
                     if row.external_transaction_id in existing_ids:
                         duplicate_count += 1
+                        continue
+                    if row.currency_code and row.currency_code.upper() != currency:
+                        # Adding 100 EUR to a USD total as if it were 100 USD would make every number wrong.
+                        other_currency_count += 1
                         continue
                     tx_type = "EXPENSE" if row.amount >= 0 else "REVENUE"
                     tx_amount = abs(Decimal(row.amount))
@@ -174,6 +182,10 @@ class BankIntegrationService:
             run.fetched_count = fetched_count
             run.inserted_count = inserted_count
             run.duplicate_count = duplicate_count
+            if other_currency_count:
+                run.error_message = (
+                    f"{other_currency_count} transactions were not imported because they are not in {currency}."
+                )
             await self.repo.save_sync_run(run)
             await self.audit_repo.log(
                 actor_user_id,
@@ -185,6 +197,7 @@ class BankIntegrationService:
                     "fetched_count": fetched_count,
                     "inserted_count": inserted_count,
                     "duplicate_count": duplicate_count,
+                    "other_currency_count": other_currency_count,
                     "cursor_after": cursor,
                 },
             )
@@ -194,6 +207,7 @@ class BankIntegrationService:
                 duplicate_count=duplicate_count,
                 cursor_before=cursor_before,
                 cursor_after=cursor,
+                other_currency_count=other_currency_count,
             )
         except Exception as exc:
             run.status = "FAILED"

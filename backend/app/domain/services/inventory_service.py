@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 
+from app.core.business_time import org_today
 from app.domain.models.inventory_item import InventoryItem
 from app.domain.models.inventory_purchase_order import InventoryPurchaseOrder
 from app.domain.models.inventory_stock_event import InventoryStockEvent
@@ -217,10 +218,11 @@ class InventoryService:
             raise ValueError("horizon_days must be between 1 and 365")
 
         now = datetime.now(tz=timezone.utc)
+        today = await org_today(self.repo.db, org_id)
         basis_start_dt = now - timedelta(days=lookback_days)
-        basis_start_date = basis_start_dt.date()
-        basis_end_date = now.date()
-        horizon_date = now.date() + timedelta(days=horizon_days)
+        basis_start_date = today - timedelta(days=lookback_days)
+        basis_end_date = today
+        horizon_date = today + timedelta(days=horizon_days)
 
         rows = await self.repo.list_items(org_id=org_id, include_inactive=False, location_id=location_id)
         lines: list[ForecastLine] = []

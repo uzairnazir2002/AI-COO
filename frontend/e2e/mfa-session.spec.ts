@@ -57,8 +57,8 @@ test("mfa and session API smoke", async ({ page, authSession, authenticatedPage 
   await authenticatedPage;
   await page.goto("/app/settings");
   await page.getByRole("tab", { name: "Security", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Multi-factor authentication" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Session management" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Two-step sign-in" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Where you are signed in" })).toBeVisible();
 
   const headers = authSession.authMode === "bearer" && authSession.accessToken
     ? { Authorization: `Bearer ${authSession.accessToken}` }
