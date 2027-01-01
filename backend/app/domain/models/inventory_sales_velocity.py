@@ -1,5 +1,5 @@
 import uuid
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from sqlalchemy import Date, DateTime, ForeignKey, Index, Integer, Numeric, UniqueConstraint
@@ -37,5 +37,5 @@ class InventorySalesVelocity(Base, UUIDPrimaryKeyMixin):
     basis_start: Mapped[date] = mapped_column(Date, nullable=False)
     basis_end: Mapped[date] = mapped_column(Date, nullable=False)
     calculated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(tz=timezone.utc)
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(tz=UTC)
     )

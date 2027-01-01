@@ -99,11 +99,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
       >
         <div className={cn("flex items-center justify-between", iconsOnly && "flex-col gap-3")}>
-          <Link href="/app/dashboard" className="flex items-center gap-2.5 rounded-xl px-2 py-1" aria-label="AI COO, go to Today">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
+          <Link href="/app/dashboard" className="flex items-center gap-2.5 rounded-xl px-2 py-1">
+            <span aria-hidden className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
               AI
             </span>
-            {!iconsOnly ? <span className="font-semibold">AI COO</span> : null}
+            <span className={iconsOnly ? "sr-only" : "font-semibold"}>AI COO</span>
           </Link>
           {isMdUp ? (
             <Button

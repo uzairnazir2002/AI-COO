@@ -3,7 +3,6 @@ from datetime import date
 
 from pydantic import BaseModel, Field
 
-
 PAYROLL_LINE_PREFIX = "Payroll: "
 
 

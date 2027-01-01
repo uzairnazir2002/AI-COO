@@ -317,7 +317,7 @@ export default function WorkforceLeavePage() {
         <div className="space-y-4">
           <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
             <div className="flex flex-wrap items-center gap-2">
-              <Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="h-10 w-44" />
+              <Input aria-label="Month" type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="h-10 w-44" />
               <p className="text-sm text-muted-foreground">Who is away on which day.</p>
             </div>
             <div className="flex gap-2">
@@ -401,7 +401,7 @@ function LeaveTypesPanel({
               <div className="grid gap-2">
                 <span className="text-sm font-medium">Pay</span>
                 <Select value={payKind} onValueChange={(v) => setPayKind(v as "paid" | "unpaid")}>
-                  <SelectTrigger>
+                  <SelectTrigger aria-label="Pay">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -413,7 +413,7 @@ function LeaveTypesPanel({
               <div className="grid gap-2">
                 <span className="text-sm font-medium">Approval</span>
                 <Select value={approvalKind} onValueChange={(v) => setApprovalKind(v as "approval" | "auto")}>
-                  <SelectTrigger>
+                  <SelectTrigger aria-label="Approval">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -646,7 +646,7 @@ function LeaveBalancesPanel({
           <CardHeader><CardTitle>Give somebody days</CardTitle></CardHeader>
           <CardContent className="grid gap-3 md:grid-cols-4">
             <Select value={employeeId} onValueChange={setEmployeeId}>
-              <SelectTrigger><SelectValue placeholder="Employee" /></SelectTrigger>
+              <SelectTrigger aria-label="Employee"><SelectValue placeholder="Employee" /></SelectTrigger>
               <SelectContent>
                 {employees.map((e) => (
                   <SelectItem key={e.id} value={e.id}>
@@ -656,7 +656,7 @@ function LeaveBalancesPanel({
               </SelectContent>
             </Select>
             <Select value={leaveTypeId} onValueChange={setLeaveTypeId}>
-              <SelectTrigger><SelectValue placeholder="Leave type" /></SelectTrigger>
+              <SelectTrigger aria-label="Leave type"><SelectValue placeholder="Leave type" /></SelectTrigger>
               <SelectContent>
                 {leaveTypes.filter((t) => t.is_active).map((t) => (
                   <SelectItem key={t.id} value={t.id}>
@@ -665,7 +665,7 @@ function LeaveBalancesPanel({
                 ))}
               </SelectContent>
             </Select>
-            <Input value={allocatedDays} onChange={(e) => setAllocatedDays(e.target.value)} inputMode="decimal" />
+            <Input aria-label="Days" value={allocatedDays} onChange={(e) => setAllocatedDays(e.target.value)} inputMode="decimal" />
             <Button
               disabled={allocating || !employeeId || !leaveTypeId}
               onClick={async () => onAllocate({ employee_id: employeeId, leave_type_id: leaveTypeId, year, allocated_days: allocatedDays })}

@@ -79,6 +79,8 @@ class Settings(BaseSettings):
     ai_country_header: str = Field(default="", alias="AI_COUNTRY_HEADER")
     ai_daily_questions_per_user: int = Field(default=20, ge=0, alias="AI_DAILY_QUESTIONS_PER_USER")
     ai_daily_questions_total: int = Field(default=150, ge=0, alias="AI_DAILY_QUESTIONS_TOTAL")
+    # People who may pause or start the background jobs that serve every business, by email, separated by commas.
+    server_admin_emails: str = Field(default="", alias="SERVER_ADMIN_EMAILS")
     # One-click demo: each visitor gets a private copy of a made-up business that is deleted when its time is up.
     demo_enabled: bool = Field(default=False, alias="DEMO_ENABLED")
     demo_hours: int = Field(default=24, ge=1, alias="DEMO_HOURS")

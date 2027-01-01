@@ -10,6 +10,7 @@ def events_module(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://u:p@localhost:5432/db")
     monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
     from importlib import reload
+
     import app.api.v1.events as events
 
     return reload(events)

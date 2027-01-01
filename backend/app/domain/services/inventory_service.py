@@ -3,8 +3,8 @@ from __future__ import annotations
 import math
 import uuid
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal, ROUND_HALF_UP
+from datetime import UTC, date, datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 
 from app.core.business_time import org_today
 from app.domain.models.inventory_item import InventoryItem
@@ -12,7 +12,6 @@ from app.domain.models.inventory_purchase_order import InventoryPurchaseOrder
 from app.domain.models.inventory_stock_event import InventoryStockEvent
 from app.domain.repos.inventory_repo import InventoryRepo
 from app.domain.services.errors import NotFoundError
-
 
 VALID_EVENT_TYPES = {"INBOUND", "OUTBOUND", "ADJUSTMENT"}
 VALID_PO_STATUSES = {"OPEN", "PARTIAL", "RECEIVED", "CANCELLED"}
@@ -156,7 +155,7 @@ class InventoryService:
                 quantity=Decimal(quantity).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP),
                 delta_qty=delta_qty,
                 unit_cost=normalized_unit_cost,
-                occurred_at=occurred_at or datetime.now(tz=timezone.utc),
+                occurred_at=occurred_at or datetime.now(tz=UTC),
                 reference=reference.strip() if isinstance(reference, str) and reference.strip() else None,
                 notes=notes.strip() if isinstance(notes, str) and notes.strip() else None,
             )
@@ -217,7 +216,7 @@ class InventoryService:
         if horizon_days <= 0 or horizon_days > 365:
             raise ValueError("horizon_days must be between 1 and 365")
 
-        now = datetime.now(tz=timezone.utc)
+        now = datetime.now(tz=UTC)
         today = await org_today(self.repo.db, org_id)
         basis_start_dt = now - timedelta(days=lookback_days)
         basis_start_date = today - timedelta(days=lookback_days)

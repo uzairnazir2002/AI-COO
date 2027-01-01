@@ -7,9 +7,8 @@ Create Date: 2026-03-25 00:20:00
 
 from collections.abc import Sequence
 
-from alembic import op
 import sqlalchemy as sa
-
+from alembic import op
 
 revision: str = "0018_owner_security_policy"
 down_revision: str | None = "0017_idempotency_keys"

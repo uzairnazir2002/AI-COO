@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 from app.domain.models.workforce_checklist_item import WorkforceChecklistItem
 from app.domain.models.workforce_document import WorkforceDocument
@@ -10,7 +10,6 @@ from app.domain.models.workforce_policy_ack import WorkforcePolicyAcknowledgemen
 from app.domain.repos.workforce_employee_repo import WorkforceEmployeeRepo
 from app.domain.repos.workforce_hr_repo import WorkforceHrRepo
 from app.domain.services.errors import NotFoundError
-
 
 VALID_CHECKLIST_KINDS = {"ONBOARDING", "OFFBOARDING"}
 
@@ -73,7 +72,7 @@ class WorkforceHrService:
             version=1,
             requires_ack=bool(requires_ack),
             is_active=bool(is_active),
-            published_at=(datetime.now(tz=timezone.utc) if publish_now else None),
+            published_at=(datetime.now(tz=UTC) if publish_now else None),
         )
         return await self.hr_repo.create_policy(row)
 
@@ -83,7 +82,7 @@ class WorkforceHrService:
             raise NotFoundError("Policy not found")
         if not row.is_active:
             raise ValueError("Cannot publish an inactive policy")
-        row.published_at = datetime.now(tz=timezone.utc)
+        row.published_at = datetime.now(tz=UTC)
         row.version = int(row.version) + 1
         await self.hr_repo.db.flush()
         return row
@@ -102,7 +101,7 @@ class WorkforceHrService:
             policy_id=policy_id,
             employee_id=employee_id,
             acknowledged_by_user_id=actor_user_id,
-            acknowledged_at=datetime.now(tz=timezone.utc),
+            acknowledged_at=datetime.now(tz=UTC),
         )
         return await self.hr_repo.upsert_ack(ack)
 
@@ -255,7 +254,7 @@ class WorkforceHrService:
     async def set_checklist_done(
         self, *, org_id: uuid.UUID, item_id: uuid.UUID, done: bool, actor_user_id: uuid.UUID
     ) -> WorkforceChecklistItem:
-        now = datetime.now(tz=timezone.utc)
+        now = datetime.now(tz=UTC)
         row = await self.hr_repo.set_checklist_done(
             org_id=org_id,
             item_id=item_id,

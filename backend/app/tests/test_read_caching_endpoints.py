@@ -1,7 +1,7 @@
-from datetime import date, datetime, timezone
+import uuid
+from datetime import UTC, date, datetime
 from importlib import reload
 from types import SimpleNamespace
-import uuid
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -72,7 +72,7 @@ def test_alerts_list_uses_short_ttl_cache(monkeypatch):
                     description="Detected",
                     meta={},
                     status="OPEN",
-                    created_at=datetime.now(timezone.utc),
+                    created_at=datetime.now(UTC),
                 )
             ]
 
@@ -131,7 +131,7 @@ def test_transactions_list_uses_short_ttl_cache(monkeypatch):
                     vendor="seed-load-vendor",
                     notes="seed-load",
                     created_by=uuid.uuid4(),
-                    created_at=datetime.now(timezone.utc),
+                    created_at=datetime.now(UTC),
                 )
             ], 1
 

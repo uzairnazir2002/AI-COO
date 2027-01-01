@@ -5,9 +5,9 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.repos.dead_letter_repo import DeadLetterRepo
 from app.domain.models.organization import Organization
 from app.domain.models.outbox_event import OutboxEvent
+from app.domain.repos.dead_letter_repo import DeadLetterRepo
 from app.utils.time import utc_now
 
 

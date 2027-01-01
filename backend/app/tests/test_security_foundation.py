@@ -100,6 +100,24 @@ async def test_auth_limit_still_applies_without_redis(monkeypatch):
     assert exc.value.status_code == 429
 
 
+@pytest.mark.parametrize(("env", "blocked"), [("development", False), ("production", True)])
+async def test_raised_limit_lifts_the_strict_ones_only_in_development(monkeypatch, env, blocked):
+    class _DownRedis:
+        async def incr(self, _key):
+            raise ConnectionError
+
+    monkeypatch.setattr(rate_limit, "redis_client", _DownRedis())
+    monkeypatch.setattr(rate_limit, "_local_counts", {})
+    monkeypatch.setattr(rate_limit, "get_settings", lambda: SimpleNamespace(env=env, rate_limit_per_minute=1000))
+    request = SimpleNamespace(client=SimpleNamespace(host="10.0.0.2"))
+    try:
+        for _ in range(4):
+            await rate_limit.enforce_auth_rate_limit(request, "login", per_minute=3)
+        assert not blocked
+    except HTTPException as exc:
+        assert blocked and exc.status_code == 429
+
+
 async def test_redis_outage_fails_fast_then_recovers(monkeypatch):
     from app.infra import cache
 

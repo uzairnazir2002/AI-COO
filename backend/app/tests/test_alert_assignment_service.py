@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -18,7 +18,7 @@ async def test_assign_sets_assignment_and_clears_acknowledged_at():
         assigned_to_user_id=None,
         assigned_by_user_id=None,
         assigned_at=None,
-        acknowledged_at=datetime.now(timezone.utc),
+        acknowledged_at=datetime.now(UTC),
     )
     assignee = uuid4()
     actor = uuid4()

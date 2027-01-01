@@ -7,10 +7,9 @@ Create Date: 2026-04-10 00:00:00
 
 from collections.abc import Sequence
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects import postgresql
-
 
 revision: str = "0032_workforce_payroll"
 down_revision: str | None = "0031_workforce_leave"

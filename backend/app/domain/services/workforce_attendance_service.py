@@ -3,8 +3,8 @@ from __future__ import annotations
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta, timezone, tzinfo
-from decimal import Decimal, ROUND_HALF_UP
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
+from decimal import ROUND_HALF_UP, Decimal
 
 from app.core.business_time import org_timezone, today_in
 from app.domain.models.workforce_attendance_correction import WorkforceAttendanceCorrection
@@ -13,7 +13,6 @@ from app.domain.repos.workforce_attendance_repo import WorkforceAttendanceRepo
 from app.domain.repos.workforce_employee_repo import WorkforceEmployeeRepo
 from app.domain.repos.workforce_shift_repo import WorkforceShiftRepo
 from app.domain.services.errors import NotFoundError
-
 
 VALID_STATUSES = {
     "PRESENT",
@@ -125,7 +124,7 @@ class WorkforceAttendanceService:
         emp = await self.employee_repo.get_by_id(org_id=org_id, employee_id=employee_id)
         if emp is None or not emp.is_active:
             raise ValueError("Employee not found")
-        ts = (at or datetime.now(tz=timezone.utc)).astimezone(timezone.utc)
+        ts = (at or datetime.now(tz=UTC)).astimezone(UTC)
         tz = await self._timezone(org_id)
         work_date = today_in(tz, ts)
         shift_id, assignment_id, start_time, _end_time, grace = await self._resolve_shift_for_date(
@@ -181,7 +180,7 @@ class WorkforceAttendanceService:
         emp = await self.employee_repo.get_by_id(org_id=org_id, employee_id=employee_id)
         if emp is None or not emp.is_active:
             raise ValueError("Employee not found")
-        ts = (at or datetime.now(tz=timezone.utc)).astimezone(timezone.utc)
+        ts = (at or datetime.now(tz=UTC)).astimezone(UTC)
         tz = await self._timezone(org_id)
         work_date = today_in(tz, ts)
         row = await self.attendance_repo.get_record_for_date(org_id=org_id, employee_id=employee_id, work_date=work_date)
@@ -232,9 +231,9 @@ class WorkforceAttendanceService:
         normalized_status = self._normalize_status(status)
         tz = await self._timezone(org_id)
         if clock_in_at is not None:
-            clock_in_at = clock_in_at.astimezone(timezone.utc)
+            clock_in_at = clock_in_at.astimezone(UTC)
         if clock_out_at is not None:
-            clock_out_at = clock_out_at.astimezone(timezone.utc)
+            clock_out_at = clock_out_at.astimezone(UTC)
         if clock_in_at and clock_out_at and clock_out_at < clock_in_at:
             raise ValueError("clock_out_at cannot be before clock_in_at")
         shift_id, assignment_id, start_time, _end_time, grace = await self._resolve_shift_for_date(
@@ -331,9 +330,9 @@ class WorkforceAttendanceService:
         if proposed_status is not None:
             proposed_status = self._normalize_status(proposed_status)
         if proposed_clock_in_at is not None:
-            proposed_clock_in_at = proposed_clock_in_at.astimezone(timezone.utc)
+            proposed_clock_in_at = proposed_clock_in_at.astimezone(UTC)
         if proposed_clock_out_at is not None:
-            proposed_clock_out_at = proposed_clock_out_at.astimezone(timezone.utc)
+            proposed_clock_out_at = proposed_clock_out_at.astimezone(UTC)
         if proposed_clock_in_at and proposed_clock_out_at and proposed_clock_out_at < proposed_clock_in_at:
             raise ValueError("proposed_clock_out_at cannot be before proposed_clock_in_at")
         normalized_reason = reason.strip()
@@ -372,7 +371,7 @@ class WorkforceAttendanceService:
             raise ValueError("Correction is already reviewed")
         corr.status = normalized
         corr.reviewed_by_user_id = actor_user_id
-        corr.reviewed_at = datetime.now(tz=timezone.utc)
+        corr.reviewed_at = datetime.now(tz=UTC)
         corr.reviewer_note = reviewer_note.strip() if isinstance(reviewer_note, str) and reviewer_note.strip() else None
         if normalized == "APPROVED":
             record = await self.attendance_repo.get_record(org_id=org_id, record_id=corr.attendance_record_id)

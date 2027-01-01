@@ -1,7 +1,7 @@
-from datetime import date, datetime, time, timezone
+import uuid
+from datetime import UTC, date, datetime
 from importlib import reload
 from types import SimpleNamespace
-import uuid
 
 import pytest
 from fastapi import FastAPI
@@ -179,7 +179,7 @@ def test_clock_out_requires_clock_in(monkeypatch, attendance_modules):
 def test_daily_view_returns_items(monkeypatch, attendance_modules):
     org_id = uuid.uuid4()
     employee_id = uuid.uuid4()
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
     d = date(2026, 4, 10)
     _FakeAttendanceService.daily_items = [_attendance_row(org_id, employee_id, d, now)]
     app = _build_app(monkeypatch=monkeypatch, attendance_modules=attendance_modules, role="OWNER")

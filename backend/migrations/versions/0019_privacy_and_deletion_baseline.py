@@ -7,10 +7,9 @@ Create Date: 2026-03-25 01:20:00
 
 from collections.abc import Sequence
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects import postgresql
-
 
 revision: str = "0019_privacy_and_deletion_baseline"
 down_revision: str | None = "0018_owner_security_policy"

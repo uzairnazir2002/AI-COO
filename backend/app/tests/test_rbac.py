@@ -1,7 +1,7 @@
 ﻿import pytest
 
-from app.domain.services.org_service import require_role
 from app.domain.services.errors import ForbiddenError
+from app.domain.services.org_service import require_role
 
 
 def test_viewer_cannot_edit():

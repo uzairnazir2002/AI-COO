@@ -113,7 +113,7 @@ export function JobsTabPanel({
             <div className="space-y-1">
               <p className="text-xs uppercase text-muted-foreground">Status</p>
               <Select value={status} onValueChange={setStatus}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="Status">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -128,7 +128,7 @@ export function JobsTabPanel({
             </div>
             <div className="space-y-1">
               <p className="text-xs uppercase text-muted-foreground">Task name</p>
-              <Input value={taskName} onChange={(event) => setTaskName(event.target.value)} placeholder="recompute_alerts" />
+              <Input aria-label="Task name" value={taskName} onChange={(event) => setTaskName(event.target.value)} placeholder="recompute_alerts" />
             </div>
           </CardContent>
         </Card>

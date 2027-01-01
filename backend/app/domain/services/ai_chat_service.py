@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -51,7 +51,7 @@ class AIChatService:
                 org_id=org_id,
                 created_by_user_id=actor_user_id,
                 title=normalized_title,
-                last_activity_at=datetime.now(tz=timezone.utc),
+                last_activity_at=datetime.now(tz=UTC),
             )
         )
 
@@ -117,7 +117,7 @@ class AIChatService:
         )
         if session.title == DEFAULT_TITLE:
             session.title = question.splitlines()[0][:80]
-        await self.chat_repo.touch_session(session=session, at=datetime.now(tz=timezone.utc))
+        await self.chat_repo.touch_session(session=session, at=datetime.now(tz=UTC))
 
         lookups = AILookups(
             self.db,

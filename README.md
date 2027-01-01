@@ -1,6 +1,12 @@
 # AI COO
 
+[![CI](https://github.com/uzairnazir2002/AI-COO/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/uzairnazir2002/AI-COO/actions/workflows/ci.yml)
+
 One place for a small business to see its cash, people and stock, and what needs attention next.
+
+![A walk through the demo: today's numbers, a problem found, a question answered from real records, and the months ahead](docs/images/demo.webp)
+
+**[Watch the video](docs/images/demo.mp4)** or [run it yourself](#run-it) and press **Try the live demo**.
 
 AI COO is a multi-tenant web app. Each organization gets its own data, members and roles.
 
@@ -17,6 +23,12 @@ AI COO is a multi-tenant web app. Each organization gets its own data, members a
 | Attention | Alerts, weekly PDF reports, notifications, and an AI assistant that answers from real data, shows its sources and asks before it changes anything |
 | Demo | One click opens a private made-up business that deletes itself after a day ([how it works](docs/operations/demo.md)) |
 | Control | Owner, editor, manager and viewer roles, MFA, audit log, encrypted personal data |
+
+| Today | Ask in your own words |
+| --- | --- |
+| ![The Today page with cash, problems and a chart](docs/images/today.webp) | ![An answer with its sources](docs/images/assistant.webp) |
+| **Months ahead** | **Dark mode, on a phone** |
+| ![The forecast page with two charts](docs/images/forecast.webp) | ![The Today page on a phone in dark mode](docs/images/phone.webp) |
 
 ## Run it
 
@@ -42,15 +54,26 @@ confirmation page paste it under "I have a long code from a link".
 
 ```mermaid
 flowchart LR
-    Browser --> Web[Next.js]
-    Browser --> API[FastAPI]
+    Browser --> Web[Website<br/>Next.js]
+    Browser --> API[API<br/>FastAPI]
     API --> DB[(PostgreSQL)]
-    API --> Redis[(Redis)]
-    API --> Files[(MinIO)]
-    Redis --> Worker[Celery worker]
-    Worker --> DB
-    Worker --> Files
+    API -->|limits, live updates| Redis[(Redis)]
+    DB -->|saved tasks| Worker[Background worker<br/>Celery]
+    Redis --> Worker
+    Worker -->|reports| Files[(File storage<br/>MinIO)]
+    Worker --> Mail[Email]
+    API -->|only the facts needed| AI[AI service<br/>Gemini, then Groq]
+    API & Worker <--> Outside[Banks and Stripe]
 ```
+
+Three choices worth knowing:
+
+- **Every number can explain itself.** Money is calculated in the database, never by the AI. Each figure shows its formula
+  and the records behind it.
+- **The AI can't invent figures.** It reads real records through fixed, permission-checked tools. Numbers in its answer are
+  compared with those records, and it asks before it changes anything.
+- **Background work isn't lost.** A task is saved together with the change that caused it, then retried until it succeeds or
+  is set aside for a person to check.
 
 | Folder | Contents |
 | --- | --- |
@@ -81,6 +104,16 @@ npm run check
 
 Package versions are locked. After changing `backend/pyproject.toml`, run `make lock`
 (needs [uv](https://docs.astral.sh/uv/)).
+
+## How it is checked
+
+Every pull request must pass these on GitHub ([details](docs/operations/ci_env_gated_lanes.md)):
+
+- Server tests against a real PostgreSQL and Redis
+- Browser tests of the full app, including sign-in, the demo, payroll and leave
+- Accessibility rules (WCAG 2.2 AA) on 20 pages, in light and dark
+- Saved pictures of the main pages, to catch design mistakes
+- Database changes applied, undone and applied again
 
 ## Deploying
 

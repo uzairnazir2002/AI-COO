@@ -1,8 +1,8 @@
-from datetime import date, datetime, timezone
+import uuid
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from importlib import reload
 from types import SimpleNamespace
-import uuid
 
 import pytest
 from fastapi import FastAPI
@@ -20,7 +20,7 @@ class _FakeAuditRepo:
 
 
 def _entry_row(*, gross_pay: Decimal = Decimal("100.00")):
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
     return SimpleNamespace(
         id=uuid.uuid4(),
         org_id=uuid.uuid4(),
@@ -195,7 +195,7 @@ def test_payroll_mark_paid_forbidden_for_editor(monkeypatch, payroll_module):
 
 
 def test_payroll_mark_paid_ok_for_owner(monkeypatch, payroll_module):
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
     _FakePayrollService.period_row = SimpleNamespace(
         id=uuid.uuid4(),
         org_id=uuid.uuid4(),
@@ -223,7 +223,7 @@ def test_payroll_payslip_pdf_returns_pdf_bytes(monkeypatch, payroll_module):
     eid = uuid.uuid4()
     pid = uuid.uuid4()
     entry_id = uuid.uuid4()
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
 
     entry = SimpleNamespace(
         id=entry_id,
@@ -295,7 +295,7 @@ def test_payroll_payslip_pdf_allowed_for_viewer(monkeypatch, payroll_module):
     eid = uuid.uuid4()
     pid = uuid.uuid4()
     entry_id = uuid.uuid4()
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
 
     entry = SimpleNamespace(
         id=entry_id,

@@ -10,7 +10,6 @@ import httpx
 import pytest
 import stripe
 
-
 pytestmark = pytest.mark.integration
 
 
@@ -23,7 +22,7 @@ def _required_env(name: str) -> str:
 
 def _sign(payload: str, secret: str) -> str:
     ts = int(time.time())
-    message = f"{ts}.{payload}".encode("utf-8")
+    message = f"{ts}.{payload}".encode()
     digest = hmac.new(secret.encode("utf-8"), message, hashlib.sha256).hexdigest()
     return f"t={ts},v1={digest}"
 

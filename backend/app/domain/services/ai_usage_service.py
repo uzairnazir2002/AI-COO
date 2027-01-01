@@ -1,6 +1,6 @@
 """Daily question limits. They protect the free AI allowance: one visitor can't use up everyone's day."""
 import uuid
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -24,7 +24,7 @@ class AIUsageService:
 
     @staticmethod
     def _today() -> date:
-        return datetime.now(tz=timezone.utc).date()
+        return datetime.now(tz=UTC).date()
 
     async def _take(self, scope: str, limit: int) -> bool:
         """Count one more, in a single statement, so that questions sent at the same moment can't pass the limit."""

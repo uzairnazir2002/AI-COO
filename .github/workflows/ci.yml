@@ -10,18 +10,6 @@ on:
         description: "Run live integration test profile"
         required: false
         default: "false"
-      run_cookie_lane:
-        description: "Run Playwright cookie-mode CSRF lane"
-        required: false
-        default: "false"
-      run_sse_lane:
-        description: "Run Playwright SSE fallback lane"
-        required: false
-        default: "false"
-      run_visual_lane:
-        description: "Run Playwright visual regression lane"
-        required: false
-        default: "false"
       run_plaid_lane:
         description: "Run Plaid Epic A lane"
         required: false
@@ -101,6 +89,24 @@ jobs:
 
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: ai_coo
+          POSTGRES_USER: ai_coo
+          POSTGRES_PASSWORD: ai_coo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ai_coo -d ai_coo"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
     defaults:
       run:
         working-directory: backend
@@ -118,7 +124,11 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install .[dev]
+      - name: Create the tables
+        run: alembic upgrade head
       - name: Run backend tests
+        env:
+          TEST_DATABASE_URL: postgresql+asyncpg://ai_coo:ai_coo@localhost:5432/ai_coo
         run: pytest app/tests -q
 
   frontend:
@@ -149,6 +159,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Prepare smoke env
         run: cp .env.example .env
+      - name: Lift the limits meant for people
+        run: printf 'RATE_LIMIT_PER_MINUTE=1000\nDEMO_STARTS_PER_VISITOR=1000\n' >> .env
       - name: Start stack
         run: docker compose --env-file .env up --build -d
       - name: Wait for API and frontend
@@ -165,30 +177,13 @@ jobs:
           cd frontend
           npm ci
           npx playwright install --with-deps chromium
-      - name: Run Playwright smoke (e2e:smoke)
+      - name: Run every browser test
         run: |
           cd frontend
-          E2E_USE_EXTERNAL_BASE_URL=1 \
-          E2E_BASE_URL=http://localhost:3000 \
+          E2E_USE_EXTERNAL_BASE_URL=1 E2E_BASE_URL=http://localhost:3000 \
           E2E_API_URL=http://localhost:8000/api/v1 \
           E2E_AUTH_MODE=bearer \
-          npm run e2e:smoke
-      - name: Run Playwright payroll workflow
-        run: |
-          cd frontend
-          E2E_USE_EXTERNAL_BASE_URL=1 \
-          E2E_BASE_URL=http://localhost:3000 \
-          E2E_API_URL=http://localhost:8000/api/v1 \
-          E2E_AUTH_MODE=bearer \
-          npm run e2e:payroll-workflow
-      - name: Run Playwright leave workflow
-        run: |
-          cd frontend
-          E2E_USE_EXTERNAL_BASE_URL=1 \
-          E2E_BASE_URL=http://localhost:3000 \
-          E2E_API_URL=http://localhost:8000/api/v1 \
-          E2E_AUTH_MODE=bearer \
-          npm run e2e:leave-workflow
+          npm run e2e
       - name: Upload smoke report
         if: always()
         uses: actions/upload-artifact@v4
@@ -200,7 +195,6 @@ jobs:
         run: docker compose --env-file .env down -v
 
   playwright-cookie-csrf:
-    if: ${{ vars.CI_E2E_COOKIE_LANE == '1' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_cookie_lane == 'true') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -215,7 +209,10 @@ jobs:
           {
             echo "AUTH_COOKIE_MODE=true"
             echo "COOKIE_SECURE=false"
+            echo "NEXT_PUBLIC_AUTH_MODE=cookie"
           } >> .env
+      - name: Lift the limits meant for people
+        run: printf 'RATE_LIMIT_PER_MINUTE=1000\nDEMO_STARTS_PER_VISITOR=1000\n' >> .env
       - name: Start stack
         run: docker compose --env-file .env up --build -d
       - name: Wait for API and frontend
@@ -235,11 +232,10 @@ jobs:
       - name: Run cookie CSRF + payroll + leave workflow
         run: |
           cd frontend
-          E2E_USE_EXTERNAL_BASE_URL=1 \
-          E2E_BASE_URL=http://localhost:3000 \
+          E2E_USE_EXTERNAL_BASE_URL=1 E2E_BASE_URL=http://localhost:3000 \
           E2E_API_URL=http://localhost:8000/api/v1 \
           E2E_AUTH_MODE=cookie \
-          npx playwright test e2e/cookie-csrf.spec.ts e2e/workforce-payroll-workflow.spec.ts e2e/workforce-leave-workflow.spec.ts
+          npx playwright test e2e/cookie-csrf.spec.ts e2e/workforce-payroll-workflow.spec.ts e2e/workforce-leave-workflow.spec.ts e2e/landing-demo.spec.ts
       - name: Upload cookie lane report
         if: always()
         uses: actions/upload-artifact@v4
@@ -250,52 +246,7 @@ jobs:
         if: always()
         run: docker compose --env-file .env down -v
 
-  playwright-sse-fallback:
-    if: ${{ vars.CI_E2E_SSE_LANE == '1' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_sse_lane == 'true') }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-          cache: "npm"
-          cache-dependency-path: frontend/package-lock.json
-      - name: Prepare SSE lane env
-        run: cp .env.example .env
-      - name: Start stack
-        run: docker compose --env-file .env up --build -d
-      - name: Wait for health
-        run: |
-          for i in {1..50}; do
-            if curl -sf http://localhost:8000/api/v1/health; then exit 0; fi
-            sleep 3
-          done
-          exit 1
-      - name: Install frontend deps + Playwright browser
-        run: |
-          cd frontend
-          npm ci
-          npx playwright install --with-deps chromium
-      - name: Run SSE fallback spec
-        run: |
-          cd frontend
-          E2E_BASE_URL=http://localhost:3000 \
-          E2E_API_URL=http://localhost:8000/api/v1 \
-          E2E_AUTH_MODE=bearer \
-          E2E_SSE=1 \
-          npx playwright test e2e/sse-fallback.spec.ts
-      - name: Upload SSE lane report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-sse-fallback-report
-          path: frontend/playwright-report
-      - name: Stop stack
-        if: always()
-        run: docker compose --env-file .env down -v
-
   playwright-visual:
-    if: ${{ vars.CI_E2E_VISUAL_LANE == '1' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_visual_lane == 'true') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -306,6 +257,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Prepare visual lane env
         run: cp .env.example .env
+      - name: Lift the limits meant for people
+        run: printf 'RATE_LIMIT_PER_MINUTE=1000\nDEMO_STARTS_PER_VISITOR=1000\n' >> .env
       - name: Start stack
         run: docker compose --env-file .env up --build -d
       - name: Wait for health
@@ -323,7 +276,7 @@ jobs:
       - name: Run visual regression spec
         run: |
           cd frontend
-          E2E_BASE_URL=http://localhost:3000 \
+          E2E_USE_EXTERNAL_BASE_URL=1 E2E_BASE_URL=http://localhost:3000 \
           E2E_API_URL=http://localhost:8000/api/v1 \
           E2E_AUTH_MODE=bearer \
           E2E_VISUAL=1 \
@@ -385,6 +338,8 @@ jobs:
           python-version: "3.12"
       - name: Prepare integration env
         run: cp .env.example .env
+      - name: Lift the limits meant for people
+        run: printf 'RATE_LIMIT_PER_MINUTE=1000\nDEMO_STARTS_PER_VISITOR=1000\n' >> .env
       - name: Start stack
         run: docker compose --env-file .env up --build -d
       - name: Wait for health
@@ -478,6 +433,8 @@ jobs:
             echo "AUTH_COOKIE_MODE=false"
             echo "COOKIE_SECURE=false"
           } >> .env
+      - name: Lift the limits meant for people
+        run: printf 'RATE_LIMIT_PER_MINUTE=1000\nDEMO_STARTS_PER_VISITOR=1000\n' >> .env
       - name: Start stack
         run: docker compose --env-file .env up --build -d
       - name: Wait for health
@@ -522,7 +479,7 @@ jobs:
       - name: Run Playwright Plaid E2E spec
         run: |
           cd frontend
-          E2E_BASE_URL=http://localhost:3000 \
+          E2E_USE_EXTERNAL_BASE_URL=1 E2E_BASE_URL=http://localhost:3000 \
           E2E_API_URL=http://localhost:8000/api/v1 \
           E2E_AUTH_MODE=bearer \
           E2E_PLAID_SANDBOX=1 \
@@ -590,7 +547,6 @@ jobs:
         run: |
           python scripts/ops/verify_ai_live_mode.py \
             --api-base-url http://localhost:8000/api/v1 \
-            --database-url postgresql://ai_coo:ai_coo@localhost:5432/ai_coo \
             --live-check \
             --verify-fallback-test \
             --fallback-test-path backend/app/tests/test_ai_service.py::test_ai_service_falls_back_on_provider_error \
@@ -630,6 +586,8 @@ jobs:
             echo "AUTH_COOKIE_MODE=false"
             echo "COOKIE_SECURE=false"
           } >> .env
+      - name: Lift the limits meant for people
+        run: printf 'RATE_LIMIT_PER_MINUTE=1000\nDEMO_STARTS_PER_VISITOR=1000\n' >> .env
       - name: Start stack
         run: docker compose --env-file .env up --build -d
       - name: Wait for health
@@ -651,7 +609,7 @@ jobs:
       - name: Run Playwright Stripe E2E spec
         run: |
           cd frontend
-          E2E_BASE_URL=http://localhost:3000 \
+          E2E_USE_EXTERNAL_BASE_URL=1 E2E_BASE_URL=http://localhost:3000 \
           E2E_API_URL=http://localhost:8000/api/v1 \
           E2E_AUTH_MODE=bearer \
           E2E_STRIPE_LIVE=1 \

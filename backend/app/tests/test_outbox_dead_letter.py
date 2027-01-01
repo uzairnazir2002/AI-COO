@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
@@ -34,7 +34,7 @@ async def test_outbox_terminal_failure_records_dead_letter(monkeypatch):
         max_attempts=5,
         status="RETRYING",
         last_error=None,
-        available_at=datetime.now(timezone.utc),
+        available_at=datetime.now(UTC),
     )
 
     await repo.mark_retry_or_failed(event, "smtp timeout")

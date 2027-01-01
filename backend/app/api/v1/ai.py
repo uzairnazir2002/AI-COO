@@ -34,6 +34,7 @@ from app.domain.services.ai_chat_service import AIChatService
 from app.domain.services.ai_service import AIService
 from app.domain.services.ai_usage_service import AIUsageService
 from app.domain.services.analytics_service import AnalyticsService, kpis_for_ai
+from app.domain.services.errors import NotFoundError
 from app.domain.services.read_cache_service import (
     ai_summary_cache_key,
     alerts_cache_prefix,
@@ -42,10 +43,9 @@ from app.domain.services.read_cache_service import (
     cache_get_json,
     cache_set_json,
 )
+from app.domain.services.usage_service import METRIC_AI_SUMMARIES, UsageService
 from app.domain.services.workforce_access_policy import can_view_pay
 from app.domain.services.workforce_intelligence_service import WorkforceIntelligenceService
-from app.domain.services.errors import NotFoundError
-from app.domain.services.usage_service import METRIC_AI_SUMMARIES, UsageService
 from app.infra.ai_client import generate_summary_stub, get_ai_provider_health
 from app.infra.ai_providers import available_providers
 

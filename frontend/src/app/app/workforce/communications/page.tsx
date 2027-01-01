@@ -422,8 +422,8 @@ export default function WorkforceCommunicationsPage() {
               }
             }}
           >
-            <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" required />
-            <textarea
+            <Input aria-label="Title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" required />
+            <textarea aria-label="Message"
               className="min-h-[120px] w-full rounded-xl border border-input bg-card px-3 py-2 text-sm"
               value={body}
               onChange={(e) => setBody(e.target.value)}
@@ -433,7 +433,7 @@ export default function WorkforceCommunicationsPage() {
             <div className="grid gap-2">
               <span className="text-sm font-medium">Who gets it?</span>
               <Select value={audienceKind} onValueChange={setAudienceKind}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="Who gets it?">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -505,7 +505,7 @@ export default function WorkforceCommunicationsPage() {
             <div className="grid gap-2">
               <span className="text-sm font-medium">How important is it?</span>
               <Select value={priority} onValueChange={setPriority}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="How important is it?">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -529,11 +529,11 @@ export default function WorkforceCommunicationsPage() {
             </label>
             <div className="grid gap-2">
               <span className="text-sm font-medium">Publish later (optional)</span>
-              <Input type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} />
+              <Input aria-label="Publish later" type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} />
             </div>
             <div className="grid gap-2">
               <span className="text-sm font-medium">Show until (optional)</span>
-              <Input type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
+              <Input aria-label="Show until" type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
             </div>
             <div className="grid gap-2">
               <span className="text-sm font-medium">Files</span>
@@ -626,8 +626,8 @@ export default function WorkforceCommunicationsPage() {
                 {canMutate && detail.data.status === "DRAFT" ? (
                   <div className="space-y-3 rounded-2xl border border-border/60 p-3">
                     <p className="text-xs font-medium">Edit draft</p>
-                    <Input value={draftTitle} onChange={(e) => setDraftTitle(e.target.value)} />
-                    <textarea
+                    <Input aria-label="Title" value={draftTitle} onChange={(e) => setDraftTitle(e.target.value)} />
+                    <textarea aria-label="Message"
                       className="min-h-[100px] w-full rounded-xl border border-input bg-card px-3 py-2 text-sm"
                       value={draftBody}
                       onChange={(e) => setDraftBody(e.target.value)}
@@ -638,12 +638,12 @@ export default function WorkforceCommunicationsPage() {
                     </label>
                     <div className="grid gap-1">
                       <span className="text-xs font-medium">Publish later</span>
-                      <Input type="datetime-local" value={draftScheduled} onChange={(e) => setDraftScheduled(e.target.value)} />
+                      <Input aria-label="Publish later" type="datetime-local" value={draftScheduled} onChange={(e) => setDraftScheduled(e.target.value)} />
                     </div>
                     <div className="grid gap-1">
                       <span className="text-xs font-medium">Who gets it?</span>
                       <Select value={draftAudience} onValueChange={setDraftAudience}>
-                        <SelectTrigger>
+                        <SelectTrigger aria-label="Who gets it?">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -768,7 +768,7 @@ export default function WorkforceCommunicationsPage() {
                       <p className="text-xs font-medium">Emails sent</p>
                       <div className="flex flex-wrap items-center gap-2">
                         <Select value={deliveryStatus} onValueChange={(v) => { setDeliveryStatus(v); setDeliveryPage(1); }}>
-                          <SelectTrigger className="h-8 w-full sm:w-[140px] text-xs">
+                          <SelectTrigger aria-label="Status" className="h-8 w-full sm:w-[140px] text-xs">
                             <SelectValue placeholder="Status" />
                           </SelectTrigger>
                           <SelectContent>

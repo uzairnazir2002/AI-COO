@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -28,9 +27,7 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <motion.section
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
+    <section
       className={cn("rounded-2xl border border-dashed border-border bg-card p-6 md:p-8", className)}
     >
       <div>
@@ -55,6 +52,6 @@ export function EmptyState({
           </div>
         ) : null}
       </div>
-    </motion.section>
+    </section>
   );
 }

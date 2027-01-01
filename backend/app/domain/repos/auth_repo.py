@@ -4,11 +4,11 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.pii_crypto import pii_encrypt
 from app.domain.models.account_confirmation_token import AccountConfirmationToken
 from app.domain.models.membership import Membership
 from app.domain.models.token_session import TokenSession
 from app.domain.models.user import User
-from app.core.pii_crypto import pii_encrypt
 from app.utils.time import utc_now
 
 

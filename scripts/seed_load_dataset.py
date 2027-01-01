@@ -58,9 +58,9 @@ def _load_org_ids(args: argparse.Namespace) -> list[uuid.UUID]:
 async def main() -> None:
     args = parse_args()
 
-    from app.db.session import SessionLocal  # noqa: E402
-    from app.domain.models.transaction import Transaction  # noqa: E402
-    from app.domain.repos.transaction_repo import TransactionRepo  # noqa: E402
+    from app.db.session import SessionLocal
+    from app.domain.models.transaction import Transaction
+    from app.domain.repos.transaction_repo import TransactionRepo
 
     random.seed(args.seed)
 

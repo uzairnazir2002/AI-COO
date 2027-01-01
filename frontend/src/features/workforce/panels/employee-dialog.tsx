@@ -112,19 +112,19 @@ export function EmployeeDialog({
           }}
         >
           <div className="grid gap-3 md:grid-cols-3">
-            <Input placeholder="Employee code (optional)" value={employeeCode} onChange={(e) => setEmployeeCode(e.target.value)} />
-            <Input placeholder="First name" value={firstName} onChange={(e) => setFirstName(e.target.value)} required />
-            <Input placeholder="Last name" value={lastName} onChange={(e) => setLastName(e.target.value)} required />
+            <Input aria-label="Employee code" placeholder="Employee code (optional)" value={employeeCode} onChange={(e) => setEmployeeCode(e.target.value)} />
+            <Input aria-label="First name" placeholder="First name" value={firstName} onChange={(e) => setFirstName(e.target.value)} required />
+            <Input aria-label="Last name" placeholder="Last name" value={lastName} onChange={(e) => setLastName(e.target.value)} required />
           </div>
 
           <div className="grid gap-3 md:grid-cols-2">
-            <Input placeholder="Email (optional)" value={email} onChange={(e) => setEmail(e.target.value)} />
-            <Input placeholder="Phone (optional)" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <Input aria-label="Email" placeholder="Email (optional)" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <Input aria-label="Phone" placeholder="Phone (optional)" value={phone} onChange={(e) => setPhone(e.target.value)} />
           </div>
 
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
             <Select value={departmentId} onValueChange={setDepartmentId}>
-              <SelectTrigger><SelectValue placeholder="Department" /></SelectTrigger>
+              <SelectTrigger aria-label="Department"><SelectValue placeholder="Department" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="__none__">No department</SelectItem>
                 {deptOptions.map((d) => (
@@ -136,7 +136,7 @@ export function EmployeeDialog({
             </Select>
 
             <Select value={titleId} onValueChange={setTitleId}>
-              <SelectTrigger><SelectValue placeholder="Job title" /></SelectTrigger>
+              <SelectTrigger aria-label="Job title"><SelectValue placeholder="Job title" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="__none__">No job title</SelectItem>
                 {titleOptions.map((t) => (
@@ -148,7 +148,7 @@ export function EmployeeDialog({
             </Select>
 
             <Select value={managerId} onValueChange={setManagerId}>
-              <SelectTrigger><SelectValue placeholder="Manager" /></SelectTrigger>
+              <SelectTrigger aria-label="Manager"><SelectValue placeholder="Manager" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="__none__">No manager</SelectItem>
                 {mgrOptions.map((e) => (
@@ -160,7 +160,7 @@ export function EmployeeDialog({
             </Select>
 
             <Select value={locationId} onValueChange={setLocationId}>
-              <SelectTrigger><SelectValue placeholder="Location" /></SelectTrigger>
+              <SelectTrigger aria-label="Location"><SelectValue placeholder="Location" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="__none__">All locations</SelectItem>
                 {locationOptions.map((l) => (
@@ -174,7 +174,7 @@ export function EmployeeDialog({
 
           <div className="grid gap-3 md:grid-cols-3">
             <Select value={employmentStatus} onValueChange={setEmploymentStatus}>
-              <SelectTrigger><SelectValue placeholder="Status" /></SelectTrigger>
+              <SelectTrigger aria-label="Status"><SelectValue placeholder="Status" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="ACTIVE">Active</SelectItem>
                 <SelectItem value="ON_LEAVE">On leave</SelectItem>
@@ -183,7 +183,7 @@ export function EmployeeDialog({
               </SelectContent>
             </Select>
             <Select value={employmentType} onValueChange={setEmploymentType}>
-              <SelectTrigger><SelectValue placeholder="Kind of contract" /></SelectTrigger>
+              <SelectTrigger aria-label="Kind of contract"><SelectValue placeholder="Kind of contract" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="FULL_TIME">Full-time</SelectItem>
                 <SelectItem value="PART_TIME">Part-time</SelectItem>
@@ -192,7 +192,7 @@ export function EmployeeDialog({
               </SelectContent>
             </Select>
             <Select value={salaryType} onValueChange={setSalaryType}>
-              <SelectTrigger><SelectValue placeholder="How are they paid?" /></SelectTrigger>
+              <SelectTrigger aria-label="How are they paid?"><SelectValue placeholder="How are they paid?" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="SALARIED">Fixed salary</SelectItem>
                 <SelectItem value="HOURLY">By the hour</SelectItem>
@@ -201,13 +201,13 @@ export function EmployeeDialog({
           </div>
 
           <div className="grid gap-3 md:grid-cols-2">
-            <Input
+            <Input aria-label="Salary for a year, for example 30000"
               placeholder="Salary for a year, for example 30000"
               value={baseSalary}
               onChange={(e) => setBaseSalary(e.target.value)}
               disabled={salaryType !== "SALARIED"}
             />
-            <Input
+            <Input aria-label="Pay for one hour, for example 22.50"
               placeholder="Pay for one hour, for example 22.50"
               value={hourlyRate}
               onChange={(e) => setHourlyRate(e.target.value)}

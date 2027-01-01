@@ -6,7 +6,12 @@ from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, Reques
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user, get_org_context, require_sensitive_reauth, resolve_workforce_org_id_from_request
+from app.api.deps import (
+    get_current_user,
+    get_org_context,
+    require_sensitive_reauth,
+    resolve_workforce_org_id_from_request,
+)
 from app.core.config import get_settings
 from app.db.session import get_db
 from app.domain.models.outbox_event import OutboxEvent

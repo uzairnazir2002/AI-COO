@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 from sqlalchemy import desc, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -110,7 +110,7 @@ class WorkforceAnnouncementRepo:
 
     async def upsert_receipt_read(self, *, announcement_id: uuid.UUID, user_id: uuid.UUID) -> WorkforceAnnouncementReceipt:
         row = await self.get_receipt(announcement_id=announcement_id, user_id=user_id)
-        now = datetime.now(tz=timezone.utc)
+        now = datetime.now(tz=UTC)
         if row is None:
             row = WorkforceAnnouncementReceipt(
                 announcement_id=announcement_id,
@@ -126,7 +126,7 @@ class WorkforceAnnouncementRepo:
 
     async def upsert_receipt_ack(self, *, announcement_id: uuid.UUID, user_id: uuid.UUID) -> WorkforceAnnouncementReceipt:
         row = await self.get_receipt(announcement_id=announcement_id, user_id=user_id)
-        now = datetime.now(tz=timezone.utc)
+        now = datetime.now(tz=UTC)
         if row is None:
             row = WorkforceAnnouncementReceipt(
                 announcement_id=announcement_id,

@@ -1,6 +1,6 @@
-from datetime import datetime, timedelta, timezone
-from types import SimpleNamespace
 import uuid
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -18,7 +18,7 @@ class _FakeRepo:
 
 @pytest.mark.asyncio
 async def test_alerts_are_ranked_by_severity_then_impact_then_recency():
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     low_high_impact = SimpleNamespace(
         severity="LOW",
         meta={"impact": "900.00"},

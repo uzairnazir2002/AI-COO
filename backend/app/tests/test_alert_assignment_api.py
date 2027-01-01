@@ -1,12 +1,12 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from uuid import uuid4
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.api import deps as shared_deps
 import app.api.v1.alerts as alerts_module
+from app.api import deps as shared_deps
 
 
 class _FakeDb:
@@ -29,7 +29,7 @@ class _FakeAlertRepo:
             assigned_by_user_id=None,
             assigned_at=None,
             acknowledged_at=None,
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
         )
 
     async def get(self, _alert_id, org_id):
@@ -51,7 +51,7 @@ class _FakeAuditRepo:
                 action="alert.assign",
                 actor_user_id=uuid4(),
                 metadata_json={"assigned_to_user_id": str(uuid4())},
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
             )
         ]
 
@@ -63,10 +63,10 @@ class _FakeAlertsService:
     async def assign(self, *, alert, assignee_user_id, actor_user_id):
         alert.assigned_to_user_id = assignee_user_id
         alert.assigned_by_user_id = actor_user_id
-        alert.assigned_at = datetime.now(timezone.utc)
+        alert.assigned_at = datetime.now(UTC)
 
     async def acknowledge(self, *, alert):
-        alert.acknowledged_at = datetime.now(timezone.utc)
+        alert.acknowledged_at = datetime.now(UTC)
 
 
 def _build_app(monkeypatch, *, assignee_is_member: bool):

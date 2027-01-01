@@ -1,5 +1,5 @@
-from types import SimpleNamespace
 import uuid
+from types import SimpleNamespace
 
 import pytest
 
@@ -10,6 +10,7 @@ def reports_tasks_module(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://u:p@localhost:5432/db")
     monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
     from importlib import reload
+
     import app.jobs.tasks.reports as reports_tasks
 
     return reload(reports_tasks)

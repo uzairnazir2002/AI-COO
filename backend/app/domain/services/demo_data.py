@@ -444,7 +444,7 @@ class DemoBusiness:
                     expense_transaction_id=self.payroll_expense.get(first),
                 )
             )
-            for person, (*_, pay, _years) in zip(self.people, PEOPLE):
+            for person, (*_, pay, _years) in zip(self.people, PEOPLE, strict=True):
                 days = [a for a in attendance if a["employee_id"] == person and first <= a["work_date"] <= last]
                 worked = sum(a["worked_minutes"] for a in days)
                 entries.append(

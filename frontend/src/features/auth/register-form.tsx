@@ -70,7 +70,7 @@ export function RegisterForm() {
         </Button>
         <p className="text-center text-sm text-muted-foreground">
           Already have an account?{" "}
-          <Link className="text-primary underline-offset-4 hover:underline" href="/auth/login">
+          <Link className="text-primary underline underline-offset-4" href="/auth/login">
             Sign in
           </Link>
         </p>

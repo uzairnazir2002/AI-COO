@@ -1,7 +1,7 @@
-from datetime import datetime, timezone
+import uuid
+from datetime import UTC, datetime
 from importlib import reload
 from types import SimpleNamespace
-import uuid
 
 import pytest
 from fastapi import FastAPI
@@ -73,7 +73,7 @@ def _build_app(locations_module, monkeypatch, role="OWNER"):
 
 
 def test_list_locations_returns_payload(monkeypatch, locations_module):
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
     org_id = uuid.uuid4()
     _FakeLocationService.listed = [
         SimpleNamespace(

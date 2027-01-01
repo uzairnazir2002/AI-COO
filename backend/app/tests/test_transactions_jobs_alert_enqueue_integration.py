@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from importlib import reload
 from types import SimpleNamespace
@@ -8,8 +8,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.api import deps as shared_deps
 import app.domain.services.alerts_refresh_service as alerts_refresh_module
+from app.api import deps as shared_deps
 
 
 class _SharedJobRepo:
@@ -33,7 +33,7 @@ class _SharedJobRepo:
         request_id: str | None,
         correlation_id: str | None,
     ):
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         existing = None
         for row in self.rows:
             if row.task_id == task_id or row.dedupe_key == dedupe_key:
@@ -126,7 +126,7 @@ class _FakeTxService:
             vendor=payload.vendor,
             notes=payload.notes,
             created_by=user_id,
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
         )
 
 
@@ -135,8 +135,8 @@ def modules(monkeypatch):
     monkeypatch.setenv("SECRET_KEY", "test")
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://u:p@localhost:5432/db")
     monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
-    import app.api.v1.transactions as transactions
     import app.api.v1.jobs as jobs
+    import app.api.v1.transactions as transactions
 
     return reload(transactions), reload(jobs)
 

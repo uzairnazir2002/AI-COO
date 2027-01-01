@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -75,7 +75,7 @@ async def test_enqueue_recalc_dispatches_and_tracks_job(monkeypatch):
     "existing",
     [
         SimpleNamespace(task_id="old", status="RUNNING"),  # May have read the data before this change.
-        SimpleNamespace(task_id="old", status="PENDING", updated_at=datetime.now(tz=timezone.utc) - timedelta(hours=1)),
+        SimpleNamespace(task_id="old", status="PENDING", updated_at=datetime.now(tz=UTC) - timedelta(hours=1)),
     ],
     ids=["already running", "lost by the queue"],
 )

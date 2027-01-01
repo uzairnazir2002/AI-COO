@@ -16,13 +16,13 @@ from app.domain.models.workforce_leave_request import WorkforceLeaveRequest
 from app.domain.models.workforce_payroll_entry import WorkforcePayrollEntry
 from app.domain.models.workforce_payroll_period import WorkforcePayrollPeriod
 from app.domain.schemas.workforce_intelligence import (
+    PAYROLL_LINE_PREFIX,
     WorkforceAttendanceSummaryOut,
     WorkforceDashboardIntelOut,
     WorkforceDepartmentHeadcountOut,
     WorkforceLaborCostPeriodOut,
     WorkforceLeaveSummaryOut,
     WorkforcePayrollSummaryOut,
-    PAYROLL_LINE_PREFIX,
     WorkforceReportsSummaryOut,
 )
 

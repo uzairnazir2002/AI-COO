@@ -7,9 +7,8 @@ Create Date: 2026-03-26 22:20:00
 
 from collections.abc import Sequence
 
-from alembic import op
 import sqlalchemy as sa
-
+from alembic import op
 
 revision: str = "0024_org_budget_threshold_setting"
 down_revision: str | None = "0023_budgets_foundation"

@@ -20,7 +20,6 @@ export function TabNav({
   className?: string;
 }) {
   const tablistId = useId();
-  const panelPrefix = `${tablistId}-panel`;
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
@@ -61,7 +60,6 @@ export function TabNav({
           onKeyDown={(event) => onKeyDown(event, index)}
           role="tab"
           aria-selected={active === item.id}
-          aria-controls={`${panelPrefix}-${item.id}`}
           tabIndex={active === item.id ? 0 : -1}
           className={cn(
             "-mb-px min-h-11 shrink-0 whitespace-nowrap border-b-2 px-3 text-sm transition-colors",

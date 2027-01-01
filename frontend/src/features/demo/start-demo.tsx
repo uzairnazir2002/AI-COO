@@ -10,14 +10,14 @@ import { Button } from "@/components/ui/button";
 import { api, bootstrapSession } from "@/lib/api/client";
 import { apiPaths } from "@/lib/api/endpoints";
 import { tokenSchema, type MeResponse, type TokenResponse } from "@/lib/api/schemas";
-import { clearTokens, getAccessToken, rememberDemo, setTokens } from "@/lib/auth/tokens";
+import { clearTokens, getAccessToken, rememberDemo, setTokens, wasDemo } from "@/lib/auth/tokens";
 import { useAppStore } from "@/store/appStore";
 
 const slowAfterMs = 6000;
 
 /** A visitor who comes back finds the demo as they left it. */
 async function demoAlreadyOpen(): Promise<MeResponse | null> {
-  if (!getAccessToken()) return null;
+  if (!getAccessToken() && !wasDemo()) return null;
   const me = await bootstrapSession().catch(() => null);
   return me?.user.demo_expires_at ? me : null;
 }

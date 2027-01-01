@@ -2,14 +2,13 @@ from __future__ import annotations
 
 import uuid
 from datetime import date
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 
 from app.domain.models.workforce_employee import WorkforceEmployee
 from app.domain.repos.workforce_department_repo import WorkforceDepartmentRepo
 from app.domain.repos.workforce_employee_repo import WorkforceEmployeeRepo
 from app.domain.repos.workforce_title_repo import WorkforceTitleRepo
 from app.domain.services.errors import NotFoundError
-
 
 VALID_EMPLOYMENT_TYPES = {"FULL_TIME", "PART_TIME", "CONTRACTOR", "INTERN"}
 VALID_EMPLOYMENT_STATUSES = {"ACTIVE", "ON_LEAVE", "OFFBOARDED", "TERMINATED"}

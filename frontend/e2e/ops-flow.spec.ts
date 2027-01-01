@@ -102,11 +102,11 @@ test("operations and admin console surfaces handle role-aware tooling", async ({
     await expect(page.getByRole("button", { name: "Rotate organization PII" })).toBeVisible();
     await page.getByRole("tab", { name: "Outbox", exact: true }).click();
     await expect(page.getByText("Outbox monitor")).toBeVisible();
-    await expect(page.getByText("Scheduler admin")).toBeVisible();
+    await expect(page.getByText("Background schedule")).toBeVisible();
   } else {
     await expect(page.getByText("Security & compliance")).toHaveCount(0);
     await expect(page.getByText("Outbox monitor")).toHaveCount(0);
-    await expect(page.getByText("Scheduler admin")).toHaveCount(0);
+    await expect(page.getByText("Background schedule")).toHaveCount(0);
   }
 });
 

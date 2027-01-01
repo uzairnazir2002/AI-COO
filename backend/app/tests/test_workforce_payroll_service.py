@@ -3,8 +3,6 @@ from __future__ import annotations
 from decimal import Decimal
 from types import SimpleNamespace
 
-import pytest
-
 from app.domain.services.workforce_payroll_service import WorkforcePayrollService
 
 

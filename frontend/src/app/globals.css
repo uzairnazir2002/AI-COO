@@ -15,7 +15,7 @@
   --muted-foreground: 218 15% 38%;
   --border: 215 26% 86%;
   --ring: 213 79% 45%;
-  --success: 162 80% 26%;
+  --success: 162 80% 24%;
   --warning: 30 90% 33%;
   --danger: 3 70% 45%;
   --accent: 196 100% 44%;
@@ -80,7 +80,7 @@ html {
 
 body {
   @apply bg-background text-foreground antialiased;
-  font-family: var(--font-body), sans-serif;
+  font-family: var(--font-body), var(--font-body-extra), sans-serif;
   min-height: 100vh;
 }
 
@@ -88,7 +88,7 @@ h1,
 h2,
 h3,
 h4 {
-  font-family: var(--font-display), sans-serif;
+  font-family: var(--font-display), var(--font-display-extra), sans-serif;
   letter-spacing: -0.02em;
 }
 

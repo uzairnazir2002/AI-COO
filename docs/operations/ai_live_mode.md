@@ -88,7 +88,6 @@ Automated verification:
 ```bash
 python scripts/ops/verify_ai_live_mode.py \
   --api-base-url http://localhost:8000/api/v1 \
-  --database-url postgresql://ai_coo:ai_coo@localhost:5432/ai_coo \
   --live-check \
   --verify-fallback-test \
   --fallback-test-path backend/app/tests/test_ai_service.py::test_ai_service_falls_back_on_provider_error

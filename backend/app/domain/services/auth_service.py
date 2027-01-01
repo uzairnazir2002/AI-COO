@@ -1,14 +1,27 @@
 import hashlib
 import secrets
 import uuid
-from datetime import timedelta, timezone
+from datetime import UTC, timedelta
 
 from fastapi import Request
 
 from app.core.config import get_settings
-from app.core.mfa import build_totp_uri, decrypt_mfa_secret, encrypt_mfa_secret, generate_totp_secret, verify_totp_code
+from app.core.mfa import (
+    build_totp_uri,
+    decrypt_mfa_secret,
+    encrypt_mfa_secret,
+    generate_totp_secret,
+    verify_totp_code,
+)
 from app.core.pii_crypto import pii_decrypt
-from app.core.security import access_ttl, create_token, decode_token, hash_password, refresh_ttl, verify_password
+from app.core.security import (
+    access_ttl,
+    create_token,
+    decode_token,
+    hash_password,
+    refresh_ttl,
+    verify_password,
+)
 from app.domain.repos.audit_repo import AuditRepo
 from app.domain.repos.auth_repo import AuthRepo
 from app.domain.repos.org_repo import OrgRepo
@@ -191,8 +204,8 @@ class AuthService:
         refresh = create_token(str(user_id), "refresh", refresh_ttl())
         access = create_token(str(user_id), "access", access_ttl())
         refresh_payload = decode_token(refresh) or {}
-        exp = utc_now().replace(tzinfo=timezone.utc)
-        exp = exp.fromtimestamp(refresh_payload["exp"], tz=timezone.utc)
+        exp = utc_now().replace(tzinfo=UTC)
+        exp = exp.fromtimestamp(refresh_payload["exp"], tz=UTC)
         await self.auth_repo.create_token_session(
             user_id=user_id,
             refresh_token_hash=_h(refresh),
@@ -238,7 +251,7 @@ class AuthService:
         await self.auth_repo.create_token_session(
             user_id=user_id,
             refresh_token_hash=_h(new_refresh),
-            expires_at=utc_now().fromtimestamp(p2["exp"], tz=timezone.utc),
+            expires_at=utc_now().fromtimestamp(p2["exp"], tz=UTC),
             user_agent=request.headers.get("user-agent"),
             ip_address=request.client.host if request.client else None,
         )

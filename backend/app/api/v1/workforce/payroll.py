@@ -3,13 +3,18 @@ import uuid
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user, get_org_context, require_sensitive_reauth, resolve_workforce_org_id_from_request
+from app.api.deps import (
+    get_current_user,
+    get_org_context,
+    require_sensitive_reauth,
+    resolve_workforce_org_id_from_request,
+)
 from app.core.money import org_currency
 from app.db.session import get_db
 from app.domain.models.user import User
 from app.domain.repos.audit_repo import AuditRepo
-from app.domain.repos.notification_repo import NotificationRepo
 from app.domain.repos.job_repo import JobRepo
+from app.domain.repos.notification_repo import NotificationRepo
 from app.domain.repos.workforce_attendance_repo import WorkforceAttendanceRepo
 from app.domain.repos.workforce_employee_repo import WorkforceEmployeeRepo
 from app.domain.repos.workforce_leave_request_repo import WorkforceLeaveRequestRepo
@@ -27,15 +32,15 @@ from app.domain.schemas.workforce_payroll import (
 )
 from app.domain.services.alerts_refresh_service import AlertRefreshService
 from app.domain.services.errors import NotFoundError
+from app.domain.services.notification_service import NotificationService
 from app.domain.services.read_cache_service import (
     analytics_summary_cache_prefix,
     cache_delete_prefix,
     transactions_cache_prefix,
 )
 from app.domain.services.workforce_access_policy import build_workforce_access_scope, can_view_pay
-from app.domain.services.notification_service import NotificationService
-from app.domain.services.workforce_payslip_pdf import build_workforce_payslip_pdf_bytes
 from app.domain.services.workforce_payroll_service import WorkforcePayrollService
+from app.domain.services.workforce_payslip_pdf import build_workforce_payslip_pdf_bytes
 
 router = APIRouter()
 

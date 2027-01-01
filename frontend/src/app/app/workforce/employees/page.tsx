@@ -96,7 +96,7 @@ export default function WorkforceEmployeesPage() {
       <div className="flex flex-col gap-3 rounded-xl border border-border/70 bg-card p-4 md:flex-row md:items-center">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-          <Input
+          <Input aria-label="Search name, email or code"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search name, email or code"
@@ -106,7 +106,7 @@ export default function WorkforceEmployeesPage() {
 
         <div className="grid gap-2 md:grid-cols-3 md:gap-3">
           <Select value={departmentId} onValueChange={setDepartmentId}>
-            <SelectTrigger className="h-10 w-full md:w-56"><SelectValue placeholder="Department" /></SelectTrigger>
+            <SelectTrigger aria-label="Department" className="h-10 w-full md:w-56"><SelectValue placeholder="Department" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="__all__">All departments</SelectItem>
               {(departments.data ?? []).map((d) => (
@@ -118,7 +118,7 @@ export default function WorkforceEmployeesPage() {
           </Select>
 
           <Select value={titleId} onValueChange={setTitleId}>
-            <SelectTrigger className="h-10 w-full md:w-56"><SelectValue placeholder="Title" /></SelectTrigger>
+            <SelectTrigger aria-label="Title" className="h-10 w-full md:w-56"><SelectValue placeholder="Title" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="__all__">All job titles</SelectItem>
               {(titles.data ?? []).map((t) => (
@@ -130,7 +130,7 @@ export default function WorkforceEmployeesPage() {
           </Select>
 
           <Select value={status} onValueChange={setStatus}>
-            <SelectTrigger className="h-10 w-full md:w-48"><SelectValue placeholder="Status" /></SelectTrigger>
+            <SelectTrigger aria-label="Status" className="h-10 w-full md:w-48"><SelectValue placeholder="Status" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="__all__">All statuses</SelectItem>
               <SelectItem value="ACTIVE">Active</SelectItem>

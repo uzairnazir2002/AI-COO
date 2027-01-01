@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -71,7 +71,7 @@ class WorkforceAnnouncementDeliveryRepo:
         if row is None:
             return
         row.status = "SENT"
-        row.sent_at = datetime.now(tz=timezone.utc)
+        row.sent_at = datetime.now(tz=UTC)
         row.error = None
         if outbox_event_id is not None:
             row.outbox_event_id = outbox_event_id
@@ -83,7 +83,7 @@ class WorkforceAnnouncementDeliveryRepo:
         if row is None:
             return
         row.status = "SENT_DRY_RUN"
-        row.sent_at = datetime.now(tz=timezone.utc)
+        row.sent_at = datetime.now(tz=UTC)
         row.error = "Email delivery skipped because EMAIL_DRY_RUN=true"
         if outbox_event_id is not None:
             row.outbox_event_id = outbox_event_id

@@ -1,6 +1,6 @@
+import uuid
 from importlib import reload
 from types import SimpleNamespace
-import uuid
 
 import pytest
 from fastapi import FastAPI

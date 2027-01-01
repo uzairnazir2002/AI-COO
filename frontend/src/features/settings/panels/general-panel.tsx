@@ -119,13 +119,13 @@ export function GeneralPanel({
                 await onCreateLocation();
               }}
             >
-              <Input
+              <Input aria-label="Location name"
                 placeholder="Location name"
                 value={locationName}
                 onChange={(event) => setLocationName(event.target.value)}
                 required
               />
-              <Input
+              <Input aria-label="Code"
                 placeholder="Code (optional)"
                 value={locationCode}
                 onChange={(event) => setLocationCode(event.target.value)}

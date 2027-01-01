@@ -1,7 +1,7 @@
-from datetime import datetime, timezone
+import uuid
+from datetime import UTC, datetime
 from importlib import reload
 from types import SimpleNamespace
-import uuid
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -69,7 +69,7 @@ def test_list_alerts_passes_location_filter(monkeypatch):
                     description="Detected",
                     meta={},
                     status="OPEN",
-                    created_at=datetime.now(timezone.utc),
+                    created_at=datetime.now(UTC),
                 )
             ]
 

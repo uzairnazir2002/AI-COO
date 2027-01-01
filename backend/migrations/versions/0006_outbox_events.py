@@ -5,10 +5,9 @@ Revises: 0005_job_state_lifecycle
 Create Date: 2026-03-05
 """
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects import postgresql
-
 
 revision = "0006_outbox_events"
 down_revision = "0005_job_state_lifecycle"

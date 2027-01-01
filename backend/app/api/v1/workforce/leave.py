@@ -4,7 +4,12 @@ from datetime import date
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user, get_org_context, require_sensitive_reauth, resolve_workforce_org_id_from_request
+from app.api.deps import (
+    get_current_user,
+    get_org_context,
+    require_sensitive_reauth,
+    resolve_workforce_org_id_from_request,
+)
 from app.db.session import get_db
 from app.domain.models.user import User
 from app.domain.repos.audit_repo import AuditRepo
@@ -25,9 +30,9 @@ from app.domain.schemas.workforce_leave import (
     WorkforceLeaveTypeUpdateIn,
 )
 from app.domain.services.errors import NotFoundError
+from app.domain.services.notification_service import NotificationService
 from app.domain.services.workforce_access_policy import build_workforce_access_scope
 from app.domain.services.workforce_leave_service import WorkforceLeaveService
-from app.domain.services.notification_service import NotificationService
 
 router = APIRouter()
 

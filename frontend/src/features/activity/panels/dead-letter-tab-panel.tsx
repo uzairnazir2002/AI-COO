@@ -96,7 +96,7 @@ export function DeadLetterTabPanel({
           <div className="flex flex-wrap items-center gap-3">
             <div className="w-40">
               <Select value={deadLetterStatus} onValueChange={setDeadLetterStatus}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="Status">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

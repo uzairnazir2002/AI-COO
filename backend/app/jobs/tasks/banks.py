@@ -2,6 +2,7 @@ import uuid
 
 import structlog
 from celery import shared_task
+from sqlalchemy import select
 
 from app.db.session import SessionLocal
 from app.domain.models.bank_connection import BankConnection
@@ -11,7 +12,6 @@ from app.domain.repos.schedule_repo import ScheduleRepo
 from app.domain.repos.transaction_repo import TransactionRepo
 from app.domain.services.bank_integration_service import BankIntegrationService
 from app.jobs.task_tracking import run_tracked_task
-from sqlalchemy import select
 
 logger = structlog.get_logger(__name__)
 

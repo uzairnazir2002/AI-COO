@@ -1,22 +1,17 @@
 "use client";
 
-import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
+import dynamic from "next/dynamic";
 
-import { ChartCanvas } from "@/components/charts/chart-canvas";
 import { ChartFrame } from "@/components/charts/chart-frame";
-import { FinancialTooltip } from "@/components/charts/chart-tooltip";
 import { Panel, PanelBody, PanelHeader } from "@/components/layout/panel";
+import { pointLabel, type MoneyPoint, type Step } from "@/features/dashboard/money-points";
 import type { SummaryResponse } from "@/lib/api/schemas";
 import { toNumber } from "@/lib/utils/chart";
 import { formatRange, type DateRange } from "@/lib/utils/date-range";
-import { formatCompactMoney, formatMoney, formatMonth, formatShortDate } from "@/lib/utils/format";
+import { formatMoney } from "@/lib/utils/format";
 
-export type MoneyPoint = { date: string; revenue: number; expense: number };
-type Step = "day" | "week" | "month";
-
-function pointLabel(date: string, step: Step) {
-  return step === "month" ? formatMonth(date.slice(0, 7)) : formatShortDate(date);
-}
+// The chart library is large, so the numbers come first and the chart follows in the space kept for it.
+const MoneyChart = dynamic(() => import("@/features/dashboard/panels/money-chart").then((file) => file.MoneyChart), { ssr: false });
 
 /** "12% more than before", or nothing when there is no earlier amount to compare with. */
 function change(now: number, before: number) {
@@ -92,35 +87,7 @@ export function MoneyPanel({
           label="Money in and out chart"
           description={`Money in and money out for each ${step}, ${formatRange(range.from, range.to)}. The same amounts are in the table below.`}
         >
-          <ChartCanvas className="h-60 w-full md:h-72">
-            {({ width, height }) => (
-              <BarChart width={width} height={height} data={points} barGap={2} margin={{ top: 8, right: 0, bottom: 0, left: 0 }}>
-                <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
-                <XAxis
-                  dataKey="date"
-                  tickFormatter={(date: string) => pointLabel(date, step)}
-                  tickLine={false}
-                  axisLine={{ stroke: "hsl(var(--border))" }}
-                  tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
-                  minTickGap={12}
-                />
-                <YAxis
-                  tickFormatter={(value: number) => formatCompactMoney(value)}
-                  tickLine={false}
-                  axisLine={false}
-                  width={56}
-                  tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
-                />
-                <Tooltip
-                  cursor={{ fill: "hsl(var(--muted))", opacity: 0.6 }}
-                  content={<FinancialTooltip />}
-                  labelFormatter={(date: string) => `${step === "week" ? "Week of " : ""}${pointLabel(date, step)}`}
-                />
-                <Bar dataKey="revenue" name="Money in" fill="var(--money-in)" radius={[4, 4, 0, 0]} barSize={width > 560 ? 26 : 14} isAnimationActive={false} />
-                <Bar dataKey="expense" name="Money out" fill="var(--money-out)" radius={[4, 4, 0, 0]} barSize={width > 560 ? 26 : 14} isAnimationActive={false} />
-              </BarChart>
-            )}
-          </ChartCanvas>
+          <MoneyChart points={points} step={step} />
         </ChartFrame>
 
         <details className="text-sm">

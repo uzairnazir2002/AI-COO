@@ -7,10 +7,9 @@ Create Date: 2026-03-27 00:15:00
 
 from collections.abc import Sequence
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects import postgresql
-
 
 revision: str = "0025_locations_dimension"
 down_revision: str | None = "0024_org_budget_threshold_setting"

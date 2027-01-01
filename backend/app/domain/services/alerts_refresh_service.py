@@ -1,6 +1,6 @@
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from app.domain.repos.job_repo import JobRepo
 from app.jobs.dispatch import dispatch_after_commit
@@ -12,7 +12,7 @@ STUCK_AFTER = timedelta(minutes=10)
 def _is_stuck(job: object) -> bool:
     """A job lost by the queue would otherwise stay PENDING and block every later alert check."""
     updated_at = getattr(job, "updated_at", None)
-    return updated_at is not None and datetime.now(tz=timezone.utc) - updated_at > STUCK_AFTER
+    return updated_at is not None and datetime.now(tz=UTC) - updated_at > STUCK_AFTER
 
 
 @dataclass(slots=True)

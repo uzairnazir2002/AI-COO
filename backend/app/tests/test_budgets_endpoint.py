@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from importlib import reload
 from types import SimpleNamespace
 
@@ -85,8 +85,8 @@ class _FakeBudgetService:
             notes=notes,
             version=version,
             is_current=True,
-            created_at=datetime.now(timezone.utc),
-            updated_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
+            updated_at=datetime.now(UTC),
         )
         self.rows.append(row)
         return row

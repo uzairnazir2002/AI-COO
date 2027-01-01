@@ -102,7 +102,7 @@ export default function WorkforcePayrollPage() {
           <div className="flex flex-wrap gap-2">
             <div className="w-full sm:w-[280px]">
               <Select value={activePeriodId} onValueChange={setActivePeriodId}>
-                <SelectTrigger><SelectValue placeholder="Choose a period" /></SelectTrigger>
+                <SelectTrigger aria-label="Choose a period"><SelectValue placeholder="Choose a period" /></SelectTrigger>
                 <SelectContent>
                   {(periods.data ?? []).map((p) => (
                     <SelectItem key={p.id} value={p.id}>
@@ -384,15 +384,15 @@ function PayrollEntryCard({
         {canMutate ? (
           <div className="grid gap-2 rounded-xl border border-border/70 bg-card p-3 md:grid-cols-[160px_140px_1fr_auto]">
             <Select value={kind} onValueChange={setKind}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="Add or take off"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {["BONUS", "DEDUCTION", "ADVANCE", "REIMBURSEMENT"].map((k) => (
                   <SelectItem key={k} value={k}>{k}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            <Input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="Amount" />
-            <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="What for? (optional)" />
+            <Input aria-label="Amount" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="Amount" />
+            <Input aria-label="What for?" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="What for? (optional)" />
             <Button
               disabled={createAdj.isPending}
               onClick={async () => {

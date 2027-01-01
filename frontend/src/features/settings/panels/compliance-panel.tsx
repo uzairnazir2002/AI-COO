@@ -56,7 +56,7 @@ export function CompliancePanel({
             <p className="text-xs text-muted-foreground">
               Your account is not deleted at once. You will see the date here after you ask.
             </p>
-            <Input
+            <Input aria-label="Why?"
               placeholder="Why? (optional)"
               value={accountDeleteReason}
               onChange={(event) => setAccountDeleteReason(event.target.value)}
@@ -89,13 +89,13 @@ export function CompliancePanel({
               Deletes the business with all its money, team and reports, on the date shown after you ask. Type <code>DELETE</code> to confirm.
             </p>
             {!owner ? <RoleAwareDisabledHint role={role} requiredRole="OWNER" /> : null}
-            <Input
+            <Input aria-label="Why?"
               placeholder="Why? (optional)"
               value={orgDeleteReason}
               onChange={(event) => setOrgDeleteReason(event.target.value)}
               disabled={!owner}
             />
-            <Input
+            <Input aria-label="Confirmation"
               placeholder='Type "DELETE" to confirm'
               value={confirmPhrase}
               onChange={(event) => setConfirmPhrase(event.target.value)}

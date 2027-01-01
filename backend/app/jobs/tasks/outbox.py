@@ -46,7 +46,6 @@ async def _process(batch_size: int, correlation_id: str | None = None) -> int:
         delivery_repo = WorkforceAnnouncementDeliveryRepo(db)
         for event in events:
             try:
-                delivery_mode = "sent"
                 if event.event_type == "email.send":
                     payload = event.payload or {}
                     event_id = str(getattr(event, "id", "unknown"))

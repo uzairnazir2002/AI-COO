@@ -1,6 +1,6 @@
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -69,9 +69,9 @@ async def get_org_context(
             if request is not None:
                 payload = getattr(request.state, "auth_payload", None)
                 if isinstance(payload, dict) and isinstance(payload.get("iat"), int):
-                    issued_at = datetime.fromtimestamp(payload["iat"], tz=timezone.utc)
+                    issued_at = datetime.fromtimestamp(payload["iat"], tz=UTC)
             if issued_at is not None and settings.owner_session_max_minutes > 0:
-                age_seconds = (datetime.now(tz=timezone.utc) - issued_at).total_seconds()
+                age_seconds = (datetime.now(tz=UTC) - issued_at).total_seconds()
                 if age_seconds > settings.owner_session_max_minutes * 60:
                     raise HTTPException(status_code=401, detail="Session expired by organization policy")
     return OrgContext(org_id=org_id, role=role)
@@ -84,6 +84,18 @@ def require_roles(*allowed: str):
         return ctx
 
     return checker
+
+
+def is_server_admin(user: object) -> bool:
+    """Owning a business gives no say over the background jobs that every business shares."""
+    allowed = {item.strip().lower() for item in get_settings().server_admin_emails.split(",") if item.strip()}
+    return str(getattr(user, "email", "")).strip().lower() in allowed
+
+
+async def require_server_admin(user: User = Depends(get_current_user)) -> User:
+    if not is_server_admin(user):
+        raise HTTPException(status_code=403, detail="Only the person who runs this server can change its schedule.")
+    return user
 
 
 def require_sensitive_reauth():
@@ -129,8 +141,8 @@ def require_sensitive_reauth():
         issued_at_ts = payload.get("iat") if isinstance(payload, dict) else None
         if not isinstance(issued_at_ts, int):
             return
-        issued_at = datetime.fromtimestamp(issued_at_ts, tz=timezone.utc)
-        age_seconds = (datetime.now(tz=timezone.utc) - issued_at).total_seconds()
+        issued_at = datetime.fromtimestamp(issued_at_ts, tz=UTC)
+        age_seconds = (datetime.now(tz=UTC) - issued_at).total_seconds()
         if age_seconds <= settings.sensitive_action_reauth_minutes * 60:
             return
         token = request.headers.get("X-Reauth-Token")

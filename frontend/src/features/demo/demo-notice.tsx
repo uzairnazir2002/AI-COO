@@ -14,7 +14,7 @@ export function DemoNotice() {
       <p className="mx-auto max-w-[1400px] px-4 py-2 text-sm md:px-6">
         <strong className="font-medium">Demo with made-up numbers.</strong> Change anything you like: only you see it, and it is
         deleted on {until}.{" "}
-        <Link href="/auth/register" className="whitespace-nowrap text-primary underline underline-offset-4">
+        <Link href="/auth/register" className="whitespace-nowrap font-medium text-foreground underline underline-offset-4">
           Create an account
         </Link>
       </p>

@@ -65,7 +65,7 @@ export function BudgetDialog({ month, budget, onClose }: { month: string; budget
               </Labeled>
               <Labeled label="What is it for?">
                 <Select value={type} onValueChange={(value) => setType(value as "EXPENSE" | "REVENUE")}>
-                  <SelectTrigger aria-label="What is it for?">
+                  <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

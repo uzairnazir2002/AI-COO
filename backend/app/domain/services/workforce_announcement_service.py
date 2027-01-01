@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from typing import Any
 
 from app.core.business_time import org_today
@@ -337,7 +337,7 @@ class WorkforceAnnouncementService:
         if row.status != "DRAFT":
             raise ValueError("Only draft announcements can be published")
         row.status = "PUBLISHED"
-        row.published_at = datetime.now(tz=timezone.utc)
+        row.published_at = datetime.now(tz=UTC)
         row.scheduled_publish_at = None
         row = await self.repo.update(row)
         await self._enqueue_publish_emails(row)

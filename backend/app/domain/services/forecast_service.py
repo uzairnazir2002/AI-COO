@@ -4,7 +4,7 @@ Only the owner's own figures (overrides) are stored. They are laid over the calc
 """
 import uuid
 from dataclasses import dataclass, field
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from statistics import stdev
 
@@ -170,7 +170,7 @@ class ForecastService:
             overrides["revenue_override"] = str(round_money(revenue_override))
         if expense_override is not None:
             overrides["expense_override"] = str(round_money(expense_override))
-        now = datetime.now(tz=timezone.utc)
+        now = datetime.now(tz=UTC)
         overrides["updated_at"] = now.isoformat()
         if row is None:
             row = Forecast(org_id=org_id, month=month, scenario=scenario)

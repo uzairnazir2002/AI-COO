@@ -5,10 +5,9 @@ Revises: 0013_tx_search_trgm
 Create Date: 2026-03-24
 """
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects import postgresql
-
 
 revision = "0014_alert_assignment"
 down_revision = "0013_tx_search_trgm"

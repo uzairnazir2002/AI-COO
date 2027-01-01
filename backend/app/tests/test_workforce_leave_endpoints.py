@@ -1,7 +1,7 @@
-from datetime import date, datetime, timezone
+import uuid
+from datetime import UTC, date, datetime
 from importlib import reload
 from types import SimpleNamespace
-import uuid
 
 import pytest
 from fastapi import FastAPI
@@ -122,7 +122,7 @@ def test_leave_type_create_forbidden_for_viewer(monkeypatch, leave_module):
 
 def test_leave_types_list_ok(monkeypatch, leave_module):
     org_id = uuid.uuid4()
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
     _FakeLeaveService.leave_types = [
         SimpleNamespace(
             id=uuid.uuid4(),

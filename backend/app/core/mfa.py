@@ -3,7 +3,7 @@ import hashlib
 import hmac
 import secrets
 import struct
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from urllib.parse import quote
 
 from app.core.config import get_settings
@@ -51,7 +51,7 @@ def verify_totp_code(
 ) -> bool:
     if not code or not code.isdigit() or len(code) != 6:
         return False
-    ts = int((now or datetime.now(timezone.utc)).timestamp())
+    ts = int((now or datetime.now(UTC)).timestamp())
     current_counter = ts // 30
     for offset in range(-window, window + 1):
         if hmac.compare_digest(_totp_code(secret, current_counter + offset), code):

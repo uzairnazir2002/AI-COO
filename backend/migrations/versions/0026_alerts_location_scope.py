@@ -7,10 +7,9 @@ Create Date: 2026-03-27 03:40:00
 
 from collections.abc import Sequence
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects import postgresql
-
 
 revision: str = "0026_alerts_location_scope"
 down_revision: str | None = "0025_locations_dimension"

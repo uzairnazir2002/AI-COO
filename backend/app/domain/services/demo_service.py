@@ -118,6 +118,6 @@ class DemoService:
         if files:
             try:
                 await asyncio.to_thread(_delete_files, files)
-            except Exception as exc:  # noqa: BLE001 - the rows are gone; a file left behind must not stop the clean-up
+            except Exception as exc:
                 logger.warning("demo_files_not_deleted", count=len(files), error=type(exc).__name__)
         return len(users)

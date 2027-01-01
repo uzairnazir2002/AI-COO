@@ -7,7 +7,6 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-
 SECRET_ENV_KEYS = [
     "SECRET_KEY",
     "DATABASE_URL",

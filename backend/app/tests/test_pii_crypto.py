@@ -7,8 +7,8 @@ def test_encrypt_decrypt_roundtrip(monkeypatch):
     monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
     monkeypatch.setenv("PII_ENCRYPTION_KEYS", "primary:w6vH5hoGVDHhVQmS_mk0n3mKU_GQYfU2y4Ufr6vI7vA=")
     monkeypatch.setenv("PII_ENCRYPTION_ACTIVE_KEY_ID", "primary")
-    from app.core.config import get_settings
     from app.core import pii_crypto
+    from app.core.config import get_settings
 
     get_settings.cache_clear()
     module = reload(pii_crypto)

@@ -1,7 +1,7 @@
-from datetime import datetime, timezone
+import uuid
+from datetime import UTC, datetime
 from importlib import reload
 from types import SimpleNamespace
-import uuid
 
 import pytest
 from fastapi import FastAPI
@@ -134,7 +134,7 @@ def _app(monkeypatch, module):
 
 def test_ai_chat_create_session(ai_module, monkeypatch):
     org_id = uuid.uuid4()
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
     _FakeAIChatService.created_session = SimpleNamespace(
         id=uuid.uuid4(),
         org_id=org_id,
@@ -156,7 +156,7 @@ def test_ai_chat_create_session(ai_module, monkeypatch):
 
 def test_ai_chat_list_sessions(ai_module, monkeypatch):
     org_id = uuid.uuid4()
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
     _FakeAIChatService.listed_sessions = [
         SimpleNamespace(
             id=uuid.uuid4(),
@@ -191,7 +191,7 @@ def test_ai_chat_list_sessions(ai_module, monkeypatch):
 def test_ai_chat_get_session(ai_module, monkeypatch):
     org_id = uuid.uuid4()
     session_id = uuid.uuid4()
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
     _FakeAIChatService.raise_not_found_on_detail = False
     _FakeAIChatService.detail_session = SimpleNamespace(
         id=session_id,
@@ -241,7 +241,7 @@ def test_ai_chat_get_session_not_found(ai_module, monkeypatch):
 def test_ai_chat_send_message(ai_module, monkeypatch):
     org_id = uuid.uuid4()
     session_id = uuid.uuid4()
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
     _FakeAIChatService.raise_not_found_on_chat = False
     _FakeAIChatService.chat_message = SimpleNamespace(
         id=uuid.uuid4(),

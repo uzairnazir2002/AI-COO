@@ -4,8 +4,8 @@ import csv
 import io
 import uuid
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
-from decimal import Decimal, ROUND_HALF_UP
+from datetime import UTC, date, datetime
+from decimal import ROUND_HALF_UP, Decimal
 
 from app.core.business_time import org_today
 from app.domain.models.transaction import Transaction
@@ -24,7 +24,6 @@ from app.domain.services.workforce_announcement_automation import (
     AUTOMATION_KEY_PAYROLL_PERIOD_PAID,
     try_emit_automation_announcement,
 )
-
 
 PAYROLL_CATEGORY = "Payroll"
 VALID_PERIOD_STATUSES = {"DRAFT", "APPROVED", "PAID"}
@@ -284,7 +283,7 @@ class WorkforcePayrollService:
             raise ValueError("Only DRAFT periods can be approved")
         period.status = "APPROVED"
         period.approved_by_user_id = actor_user_id
-        period.approved_at = datetime.now(tz=timezone.utc)
+        period.approved_at = datetime.now(tz=UTC)
         await self.payroll_repo.update_period(period)
         entries = await self.payroll_repo.list_entries(org_id=org_id, payroll_period_id=period.id)
         for e in entries:
@@ -325,7 +324,7 @@ class WorkforcePayrollService:
             raise ValueError("Only APPROVED periods can be marked paid")
         period.status = "PAID"
         period.paid_by_user_id = actor_user_id
-        period.paid_at = datetime.now(tz=timezone.utc)
+        period.paid_at = datetime.now(tz=UTC)
         await self.payroll_repo.update_period(period)
         entries = await self.payroll_repo.list_entries(org_id=org_id, payroll_period_id=period.id)
         for e in entries:

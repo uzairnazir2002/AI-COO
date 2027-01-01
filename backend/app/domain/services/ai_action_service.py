@@ -2,7 +2,7 @@
 it done, with the same checks and the same audit log as when that person does it on the normal page."""
 import uuid
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 from pydantic import Field, field_validator
@@ -201,7 +201,7 @@ class AIActionService:
             raise NotFoundError("Suggestion not found")
         if action.status != "PENDING":
             raise ConflictError("This suggestion was already decided")
-        now = datetime.now(tz=timezone.utc)
+        now = datetime.now(tz=UTC)
         if approve:
             if now - action.created_at > EXPIRES_AFTER:
                 raise ConflictError("This suggestion is more than 7 days old. Ask the assistant again")

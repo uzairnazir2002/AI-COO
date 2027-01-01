@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
@@ -13,6 +13,7 @@ def transactions_module(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://u:p@localhost:5432/db")
     monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
     from importlib import reload
+
     import app.api.v1.transactions as transactions
 
     return reload(transactions)
@@ -40,7 +41,7 @@ def _app_with_overrides(monkeypatch, module):
 def test_import_history_list_and_error_download(monkeypatch, transactions_module):
     org_id = uuid.uuid4()
     import_id = uuid.uuid4()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     class _Repo:
         def __init__(self, _db):

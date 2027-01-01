@@ -5,9 +5,8 @@ Revises: 0006_outbox_events
 Create Date: 2026-03-05
 """
 
-from alembic import op
 import sqlalchemy as sa
-
+from alembic import op
 
 revision = "0007_refresh_reuse_detection"
 down_revision = "0006_outbox_events"

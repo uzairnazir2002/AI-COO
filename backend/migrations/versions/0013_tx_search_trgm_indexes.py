@@ -7,7 +7,6 @@ Create Date: 2026-03-13
 
 from alembic import op
 
-
 revision = "0013_tx_search_trgm"
 down_revision = "0012_import_profiles"
 branch_labels = None

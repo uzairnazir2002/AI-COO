@@ -7,7 +7,6 @@ from app.domain.repos.plan_repo import PlanRepo
 from app.domain.services.errors import LimitExceededError
 from app.utils.time import month_start
 
-
 METRIC_TRANSACTIONS = "transactions"
 METRIC_REPORTS = "reports"
 METRIC_AI_SUMMARIES = "ai_summaries"

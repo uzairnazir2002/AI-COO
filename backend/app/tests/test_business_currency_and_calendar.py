@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
@@ -32,8 +32,8 @@ def test_months_cross_the_year():
 
 
 def test_today_depends_on_the_time_zone():
-    moment = datetime(2026, 7, 31, 20, tzinfo=timezone.utc)
-    assert today_in(timezone.utc, moment) == date(2026, 7, 31)
+    moment = datetime(2026, 7, 31, 20, tzinfo=UTC)
+    assert today_in(UTC, moment) == date(2026, 7, 31)
     assert today_in(ZoneInfo("Asia/Karachi"), moment) == date(2026, 8, 1)
 
 
@@ -92,7 +92,7 @@ async def test_clock_in_uses_the_local_day_and_local_shift_time():
         shift_repo=SimpleNamespace(list_assignments=assignments, get_shift=shift),
     )
     await service.clock_in(
-        org_id=None, actor_user_id=None, employee_id=None, at=datetime(2026, 7, 31, 20, 20, tzinfo=timezone.utc)
+        org_id=None, actor_user_id=None, employee_id=None, at=datetime(2026, 7, 31, 20, 20, tzinfo=UTC)
     )
     (row,) = saved
     assert (row.work_date, row.is_late, row.minutes_late) == (date(2026, 8, 1), True, 20)

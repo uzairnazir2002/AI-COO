@@ -23,6 +23,7 @@ export function OutboxTabPanel({
   retryOutboxPending,
   onRetryOutboxEvent,
   scheduler,
+  canControlSchedules,
   systemJobs,
   onResumeSchedule,
   onPauseSchedule,
@@ -41,6 +42,7 @@ export function OutboxTabPanel({
   retryOutboxPending: boolean;
   onRetryOutboxEvent: (eventId: string) => Promise<void>;
   scheduler: BeatScheduleItem[];
+  canControlSchedules: boolean;
   systemJobs: Job[];
   onResumeSchedule: (name: string) => Promise<void>;
   onPauseSchedule: (name: string) => Promise<void>;
@@ -60,7 +62,7 @@ export function OutboxTabPanel({
             <div className="flex flex-wrap items-center gap-3">
               <div className="w-40">
                 <Select value={outboxStatus} onValueChange={setOutboxStatus}>
-                  <SelectTrigger>
+                  <SelectTrigger aria-label="Status">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -133,8 +135,10 @@ export function OutboxTabPanel({
 
         <Card>
           <CardHeader>
-            <CardTitle>Scheduler admin</CardTitle>
-            <CardDescription>Configured beat schedule plus recent system-wide worker jobs.</CardDescription>
+            <CardTitle>Background schedule</CardTitle>
+            <CardDescription>
+              {canControlSchedules ? "These jobs run for every business on this server." : "These jobs run for every business, so only the person who runs the server can change them."}
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-3">
@@ -146,7 +150,7 @@ export function OutboxTabPanel({
                   </div>
                   <p className="mt-2 text-xs text-muted-foreground">{entry.task}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{entry.schedule}</p>
-                  <div className="mt-3 flex flex-wrap gap-2">
+                  {canControlSchedules ? <div className="mt-3 flex flex-wrap gap-2">
                     {entry.paused ? (
                       <Button size="sm" variant="outline" onClick={() => void onResumeSchedule(entry.name)}>
                         Resume
@@ -159,12 +163,12 @@ export function OutboxTabPanel({
                     <Button size="sm" variant="outline" onClick={() => void onRunSchedule(entry.name)}>
                       Run now
                     </Button>
-                  </div>
+                  </div> : null}
                 </div>
               ))}
             </div>
 
-            <div className="rounded-xl border border-border/70 bg-card p-4">
+            {canControlSchedules ? <div className="rounded-xl border border-border/70 bg-card p-4">
               <p className="text-xs uppercase text-muted-foreground">Recent system jobs</p>
               <div className="mt-3 space-y-3">
                 {systemJobs.length === 0 ? (
@@ -183,7 +187,7 @@ export function OutboxTabPanel({
                   ))
                 )}
               </div>
-            </div>
+            </div> : null}
           </CardContent>
         </Card>
       </div>

@@ -4,7 +4,7 @@ import hashlib
 import hmac
 import time
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import httpx
@@ -70,7 +70,7 @@ class BankProvider:
 
 class StubBankProvider(BankProvider):
     async def create_link_token(self, *, org_id: str, user_id: str) -> dict:
-        expires_at = (datetime.now(tz=timezone.utc) + timedelta(hours=1)).isoformat()
+        expires_at = (datetime.now(tz=UTC) + timedelta(hours=1)).isoformat()
         return {
             "link_token": f"stub-link-{org_id[:8]}-{user_id[:8]}",
             "expiration": expires_at,

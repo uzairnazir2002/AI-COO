@@ -155,13 +155,13 @@ export function IntegrationsPanel({
                 {showTestTools ? <details className="rounded-xl border border-border p-3">
                   <summary className="cursor-pointer text-xs text-muted-foreground">For testers: connect with a token</summary>
                   <div className="mt-3 grid gap-2 md:grid-cols-2">
-                    <Input
+                    <Input aria-label="Public token"
                       placeholder="Public token"
                       value={plaidPublicToken}
                       onChange={(event) => setPlaidPublicToken(event.target.value)}
                       disabled={plaidDegraded}
                     />
-                    <Input
+                    <Input aria-label="Bank name"
                       placeholder="Bank name (optional)"
                       value={plaidInstitutionName}
                       onChange={(event) => setPlaidInstitutionName(event.target.value)}
@@ -257,12 +257,12 @@ export function IntegrationsPanel({
                   You find the account ID in Stripe under Settings. Leave it empty to use the main account.
                 </p>
                 <div className="grid gap-2 md:grid-cols-2">
-                  <Input
+                  <Input aria-label="Account ID, for example acct_123"
                     placeholder="Account ID, for example acct_123"
                     value={stripeProviderAccountId}
                     onChange={(event) => setStripeProviderAccountId(event.target.value)}
                   />
-                  <Input
+                  <Input aria-label="Name"
                     placeholder="Name (optional)"
                     value={stripeAccountLabel}
                     onChange={(event) => setStripeAccountLabel(event.target.value)}

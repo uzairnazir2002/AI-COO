@@ -1,8 +1,8 @@
+import uuid
 from collections import defaultdict
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from statistics import median, pstdev
-import uuid
 
 from sqlalchemy import Integer, and_, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,22 +13,21 @@ from app.domain.models.alert import Alert
 from app.domain.models.location import Location
 from app.domain.models.organization_setting import OrganizationSetting
 from app.domain.models.transaction import Transaction
+from app.domain.models.workforce_announcement import WorkforceAnnouncement
+from app.domain.models.workforce_announcement_receipt import WorkforceAnnouncementReceipt
+from app.domain.models.workforce_attendance_record import WorkforceAttendanceRecord
+from app.domain.models.workforce_employee import WorkforceEmployee
+from app.domain.models.workforce_leave_request import WorkforceLeaveRequest
+from app.domain.models.workforce_payroll_period import WorkforcePayrollPeriod
 from app.domain.repos.alerts_repo import AlertRepo
 from app.domain.repos.analytics_repo import AnalyticsRepo
 from app.domain.repos.audit_repo import AuditRepo
 from app.domain.repos.budget_repo import BudgetRepo
 from app.domain.repos.inventory_repo import InventoryRepo
 from app.domain.repos.location_repo import LocationRepo
-from app.domain.models.workforce_attendance_record import WorkforceAttendanceRecord
-from app.domain.models.workforce_employee import WorkforceEmployee
-from app.domain.models.workforce_leave_request import WorkforceLeaveRequest
-from app.domain.models.workforce_payroll_period import WorkforcePayrollPeriod
-from app.domain.models.workforce_announcement import WorkforceAnnouncement
-from app.domain.models.workforce_announcement_receipt import WorkforceAnnouncementReceipt
 from app.domain.services.analytics_service import AnalyticsService
 from app.domain.services.budget_service import BudgetService
 from app.domain.services.inventory_service import InventoryService
-
 
 MIN_SPIKE = Decimal("1.25")
 
@@ -55,7 +54,7 @@ class AlertsService:
         self.db = db
         self.repo = repo
         self.audit_repo = audit_repo
-        self.today = today_in(timezone.utc)
+        self.today = today_in(UTC)
         self._seen: set[str] = set()
         self.currency = DEFAULT_CURRENCY
 
@@ -86,7 +85,7 @@ class AlertsService:
     @staticmethod
     def _utc_now_naive() -> datetime:
         # alerts.assigned_at / acknowledged_at are stored as TIMESTAMP WITHOUT TIME ZONE.
-        return datetime.now(timezone.utc).replace(tzinfo=None)
+        return datetime.now(UTC).replace(tzinfo=None)
 
     async def assign(self, *, alert: Alert, assignee_user_id: uuid.UUID | None, actor_user_id: uuid.UUID):
         alert.assigned_to_user_id = assignee_user_id
@@ -959,7 +958,7 @@ class AlertsService:
             .order_by(Transaction.vendor, month_expr)
         )
         by_vendor = defaultdict(list)
-        for vendor, month, amount in q.all():
+        for vendor, _month, amount in q.all():
             by_vendor[vendor].append(Decimal(amount))
 
         created = 0

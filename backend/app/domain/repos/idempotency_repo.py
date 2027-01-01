@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -64,7 +64,7 @@ class IdempotencyRepo:
                 "status_code": status_code,
                 "response_json": response_json,
                 "expires_at": expires_at,
-                "updated_at": datetime.now(tz=timezone.utc),
+                "updated_at": datetime.now(tz=UTC),
             },
         )
         await self.db.execute(stmt)

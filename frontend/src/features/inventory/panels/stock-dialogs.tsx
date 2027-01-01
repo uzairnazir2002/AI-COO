@@ -152,7 +152,7 @@ export function ChangeStockDialog({ row, onClose }: { row: StockRow; onClose: ()
     >
       <Labeled label="What happened?" className="sm:col-span-2">
         <Select value={type} onValueChange={(value) => setType(value as keyof typeof changes)}>
-          <SelectTrigger aria-label="What happened?">
+          <SelectTrigger>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

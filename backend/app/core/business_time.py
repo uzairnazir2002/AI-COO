@@ -4,7 +4,7 @@
 At 1 am on 1 March in Karachi the server (UTC) still says 28 February.
 """
 import uuid
-from datetime import date, datetime, timezone, tzinfo
+from datetime import UTC, date, datetime, tzinfo
 from zoneinfo import ZoneInfo, available_timezones
 
 from sqlalchemy import select
@@ -20,7 +20,7 @@ def is_valid_timezone(name: str) -> bool:
 
 
 def today_in(tz: tzinfo, now: datetime | None = None) -> date:
-    return (now or datetime.now(tz=timezone.utc)).astimezone(tz).date()
+    return (now or datetime.now(tz=UTC)).astimezone(tz).date()
 
 
 async def org_timezone(db: AsyncSession, org_id: uuid.UUID) -> ZoneInfo:

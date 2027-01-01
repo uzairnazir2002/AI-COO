@@ -15,8 +15,8 @@ from app.domain.repos.location_repo import LocationRepo
 from app.domain.repos.plan_repo import PlanRepo
 from app.domain.repos.report_repo import ReportRepo
 from app.domain.schemas.reports import ReportGenerateOut, ReportItem, ReportsOut
-from app.domain.services.idempotency_service import IdempotencyService
 from app.domain.services.errors import NotFoundError
+from app.domain.services.idempotency_service import IdempotencyService
 from app.domain.services.location_service import LocationService
 from app.domain.services.report_service import ReportService
 from app.domain.services.usage_service import METRIC_REPORTS, UsageService

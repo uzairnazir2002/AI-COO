@@ -121,7 +121,7 @@ export default function WorkforceHrPage() {
           <p className="text-sm font-medium">Employee</p>
           <div className="w-full sm:w-[320px] max-w-full">
             <Select value={employeeId} onValueChange={setEmployeeId}>
-              <SelectTrigger className="h-10"><SelectValue placeholder="All employees" /></SelectTrigger>
+              <SelectTrigger aria-label="Employee" className="h-10"><SelectValue placeholder="All employees" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value={ALL_EMPLOYEES}>All employees</SelectItem>
                 {(employees.data ?? []).map((e) => (
@@ -197,9 +197,9 @@ export default function WorkforceHrPage() {
             <Card>
               <CardHeader><CardTitle>Add a rule</CardTitle></CardHeader>
               <CardContent className="space-y-3">
-                <Input placeholder="Short code, for example SAFETY" value={policyCode} onChange={(e) => setPolicyCode(e.target.value)} />
-                <Input placeholder="Title" value={policyTitle} onChange={(e) => setPolicyTitle(e.target.value)} />
-                <textarea
+                <Input aria-label="Short code" placeholder="Short code, for example SAFETY" value={policyCode} onChange={(e) => setPolicyCode(e.target.value)} />
+                <Input aria-label="Title" placeholder="Title" value={policyTitle} onChange={(e) => setPolicyTitle(e.target.value)} />
+                <textarea aria-label="What is the rule?"
                   className="min-h-[140px] w-full rounded-xl border border-border/70 bg-background/40 p-3 text-sm"
                   placeholder="What is the rule?"
                   value={policyBody}
@@ -286,8 +286,8 @@ export default function WorkforceHrPage() {
             ) : (
               <>
                 <div className="grid gap-2 md:grid-cols-[1fr_180px_auto]">
-                  <Input placeholder="What needs to be done?" value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} />
-                  <Input type="date" value={taskDue} onChange={(e) => setTaskDue(e.target.value)} />
+                  <Input aria-label="What needs to be done?" placeholder="What needs to be done?" value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} />
+                  <Input aria-label="Due date" type="date" value={taskDue} onChange={(e) => setTaskDue(e.target.value)} />
                   <Button
                     disabled={!canMutate || createChecklist.isPending || !taskTitle.trim()}
                     onClick={async () => {

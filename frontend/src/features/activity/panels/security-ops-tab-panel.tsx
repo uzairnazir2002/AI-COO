@@ -48,8 +48,8 @@ export function SecurityOpsTabPanel({
               Download NDJSON audit logs for an org-scoped time range. Export includes integrity checksum headers.
             </p>
             <div className="grid gap-2 md:grid-cols-2">
-              <Input type="datetime-local" value={auditSince} onChange={(event) => setAuditSince(event.target.value)} />
-              <Input type="datetime-local" value={auditUntil} onChange={(event) => setAuditUntil(event.target.value)} />
+              <Input aria-label="From" type="datetime-local" value={auditSince} onChange={(event) => setAuditSince(event.target.value)} />
+              <Input aria-label="Until" type="datetime-local" value={auditUntil} onChange={(event) => setAuditUntil(event.target.value)} />
             </div>
             <Button variant="outline" disabled={auditExportPending} onClick={() => void onDownloadAudit()}>
               Download audit NDJSON

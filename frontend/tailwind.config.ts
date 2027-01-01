@@ -32,12 +32,14 @@ const config: Config = {
         trust: "0 12px 36px -16px hsl(220 43% 11% / 0.38)",
       },
       keyframes: {
+        toast: { from: { opacity: "0", transform: "translateY(16px)" } },
         "fade-in": {
           "0%": { opacity: "0", transform: "translateY(6px)" },
           "100%": { opacity: "1", transform: "translateY(0)" },
         },
       },
       animation: {
+        toast: "toast 0.2s ease-out",
         "fade-in": "fade-in 240ms ease-out",
       },
     },

@@ -8,7 +8,10 @@ from app.api.deps import get_current_user, get_org_context, resolve_workforce_or
 from app.core.business_time import org_today
 from app.db.session import get_db
 from app.domain.models.user import User
-from app.domain.schemas.workforce_intelligence import WorkforceDashboardIntelOut, WorkforceReportsSummaryOut
+from app.domain.schemas.workforce_intelligence import (
+    WorkforceDashboardIntelOut,
+    WorkforceReportsSummaryOut,
+)
 from app.domain.services.workforce_access_policy import can_view_pay
 from app.domain.services.workforce_intelligence_service import WorkforceIntelligenceService
 

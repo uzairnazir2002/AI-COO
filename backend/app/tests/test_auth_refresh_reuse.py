@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -12,7 +12,7 @@ class _Session:
         self.id = uuid.uuid4()
         self.user_id = user_id
         self.is_revoked = False
-        self.expires_at = datetime.now(timezone.utc) + timedelta(days=7)
+        self.expires_at = datetime.now(UTC) + timedelta(days=7)
         self.replaced_by_token_hash = None
 
 
@@ -63,7 +63,7 @@ async def test_refresh_rotation_still_works(monkeypatch):
     audit_repo = _FakeAuditRepo()
     svc = AuthService(auth_repo, _FakeOrgRepo(), audit_repo)  # type: ignore[arg-type]
 
-    now_ts = int((datetime.now(timezone.utc) + timedelta(days=7)).timestamp())
+    now_ts = int((datetime.now(UTC) + timedelta(days=7)).timestamp())
 
     def _decode(token: str):
         if token == "old-refresh":
@@ -96,7 +96,7 @@ async def test_refresh_reuse_triggers_session_revocation(monkeypatch):
     audit_repo = _FakeAuditRepo()
     svc = AuthService(auth_repo, _FakeOrgRepo(), audit_repo)  # type: ignore[arg-type]
 
-    now_ts = int((datetime.now(timezone.utc) + timedelta(days=7)).timestamp())
+    now_ts = int((datetime.now(UTC) + timedelta(days=7)).timestamp())
     monkeypatch.setattr(
         "app.domain.services.auth_service.decode_token",
         lambda _token: {"sub": str(user_id), "type": "refresh", "exp": now_ts},

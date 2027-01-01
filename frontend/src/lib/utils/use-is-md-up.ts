@@ -8,7 +8,7 @@ export const MD_BREAKPOINT_PX = 768;
 export const LG_BREAKPOINT_PX = 1024;
 
 function useIsWiderThan(minimum: number) {
-  const [isWider, setIsWider] = useState(false);
+  const [isWider, setIsWider] = useState(() => typeof window !== "undefined" && window.innerWidth >= minimum);
 
   useLayoutEffect(() => {
     const sync = () => setIsWider(window.innerWidth >= minimum);

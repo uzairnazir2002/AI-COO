@@ -134,13 +134,13 @@ export function SecurityPanel({
           <CardHeader><CardTitle>Confirm your password</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             <FormSection title="" description="Needed before important changes, such as the security rules or deleting data.">
-              <Input
+              <Input aria-label="Your password"
                 placeholder="Your password"
                 type="password"
                 value={reauthPassword}
                 onChange={(event) => setReauthPassword(event.target.value)}
               />
-              <Input
+              <Input aria-label="Code from your app (if you use two-step sign-in)"
                 placeholder="Code from your app (if you use two-step sign-in)"
                 value={reauthMfaCode}
                 onChange={(event) => setReauthMfaCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
@@ -176,7 +176,7 @@ export function SecurityPanel({
             ) : null}
             {!mfaEnabled ? (
               <>
-                <Input
+                <Input aria-label="Your password"
                   placeholder="Your password"
                   type="password"
                   minLength={8}
@@ -192,7 +192,7 @@ export function SecurityPanel({
                     <p className="text-xs text-muted-foreground">Enter this key in your authenticator app, such as Google Authenticator:</p>
                     <p className="font-mono text-sm break-all">{setupSecret}</p>
                     <p className="text-xs text-muted-foreground break-all">Or open this link on your phone: {setupUri}</p>
-                    <Input
+                    <Input aria-label="6-digit code"
                       placeholder="6-digit code"
                       value={mfaCode}
                       onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
@@ -206,7 +206,7 @@ export function SecurityPanel({
               </>
             ) : (
               <>
-                <Input
+                <Input aria-label="Your password"
                   placeholder="Your password"
                   type="password"
                   minLength={8}
@@ -214,7 +214,7 @@ export function SecurityPanel({
                   value={mfaPassword}
                   onChange={(event) => setMfaPassword(event.target.value)}
                 />
-                <Input
+                <Input aria-label="6-digit code from your app"
                   placeholder="6-digit code from your app"
                   value={mfaCode}
                   onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, "").slice(0, 6))}

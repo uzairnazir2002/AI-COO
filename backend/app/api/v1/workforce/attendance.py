@@ -19,8 +19,8 @@ from app.domain.schemas.workforce_attendance import (
     WorkforceAttendanceManualIn,
     WorkforceAttendanceOut,
 )
-from app.domain.services.workforce_attendance_service import WorkforceAttendanceService
 from app.domain.services.workforce_access_policy import build_workforce_access_scope
+from app.domain.services.workforce_attendance_service import WorkforceAttendanceService
 
 router = APIRouter()
 

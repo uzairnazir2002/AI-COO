@@ -2,7 +2,6 @@ from collections.abc import Mapping
 
 from fastapi import Request
 
-
 _STATUS_CODE_MAP: dict[int, str] = {
     400: "bad_request",
     401: "unauthorized",

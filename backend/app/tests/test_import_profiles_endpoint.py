@@ -1,7 +1,7 @@
 import io
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
@@ -15,6 +15,7 @@ def transactions_module(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://u:p@localhost:5432/db")
     monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
     from importlib import reload
+
     import app.api.v1.transactions as transactions
 
     return reload(transactions)
@@ -45,8 +46,8 @@ class _FakeImportProfileService:
             user_id=None if shared else actor_user_id,
             name=name,
             column_map=column_map,
-            created_at=datetime.now(timezone.utc),
-            updated_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
+            updated_at=datetime.now(UTC),
         )
         self.store.rows[pid] = row
         return row
@@ -63,7 +64,7 @@ class _FakeImportProfileService:
             row.column_map = column_map
         if shared is not None:
             row.user_id = None if shared else actor_user_id
-        row.updated_at = datetime.now(timezone.utc)
+        row.updated_at = datetime.now(UTC)
         return row
 
     async def delete_profile(self, profile_id, org_id, actor_user_id):
@@ -253,8 +254,8 @@ def test_import_csv_uses_saved_profile_mapping(monkeypatch, transactions_module)
         user_id=user.id,
         name="saved",
         column_map={"date": "date", "amount": "amount", "type": "type", "category": "category", "vendor": "vendor", "notes": "notes"},
-        created_at=datetime.now(timezone.utc),
-        updated_at=datetime.now(timezone.utc),
+        created_at=datetime.now(UTC),
+        updated_at=datetime.now(UTC),
     )
     _PROFILE_STORE.rows[profile.id] = profile
 
@@ -298,8 +299,8 @@ def test_import_csv_profile_tenant_isolation(monkeypatch, transactions_module):
         user_id=user.id,
         name="other-org-profile",
         column_map={"date": "date", "amount": "amount", "type": "type", "category": "category"},
-        created_at=datetime.now(timezone.utc),
-        updated_at=datetime.now(timezone.utc),
+        created_at=datetime.now(UTC),
+        updated_at=datetime.now(UTC),
     )
     _PROFILE_STORE.rows[profile.id] = profile
 

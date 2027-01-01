@@ -1,18 +1,14 @@
-import { expect, test } from "./fixtures/auth";
+import { expect, test } from "@playwright/test";
 
-test("alerts actions: open feed allows dismiss (owner/editor)", async ({ page, authenticatedPage }) => {
-  await authenticatedPage;
-  await page.goto("/app/alerts", { waitUntil: "domcontentloaded" });
-  await expect(page.locator("h1", { hasText: "Alerts" })).toBeVisible();
-
-  const quiet = page.getByRole("heading", { name: "Nothing needs you right now" });
-  const row = page.getByTestId("alert-row").first();
-  await expect(row.or(quiet)).toBeVisible();
-  test.skip(await quiet.isVisible(), "No alerts available to dismiss in this environment.");
-
-  await row.getByRole("button").first().click();
+// The demo business always has alerts, so this never depends on what other tests created.
+test("an alert can be dismissed and moves to Dismissed", async ({ page }) => {
+  await page.goto("/demo");
+  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible({ timeout: 30_000 });
+  await page.goto("/app/alerts");
+  const row = page.getByTestId("alert-row").filter({ hasText: "Marketing is over budget" });
+  await row.click();
   await page.getByTestId("detail-drawer").getByRole("button", { name: "Dismiss" }).click();
-  await expect(row.or(quiet)).toBeVisible();
+  await expect(row).toHaveCount(0);
   await page.getByRole("tab", { name: "Dismissed" }).click();
-  await expect(page.getByTestId("alert-row").first()).toBeVisible({ timeout: 30_000 });
+  await expect(row).toHaveCount(1, { timeout: 30_000 });
 });

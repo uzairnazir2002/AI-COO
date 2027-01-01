@@ -26,11 +26,11 @@ Owner: Release Manager / Tech Lead
 - [ ] `migration-safety`
 - [ ] `precommit`
 - [ ] `secret-hygiene`
+- [ ] `playwright-e2e-smoke`
+- [ ] `playwright-cookie-csrf`
+- [ ] `playwright-visual`
 
 Env-gated suites (required for full production candidate):
-- [ ] `playwright-cookie-csrf`
-- [ ] `playwright-sse-fallback`
-- [ ] `playwright-visual`
 - [ ] `plaid-epic-a` (if Plaid is enabled for target environment)
 - [ ] `ai-live-mode` (if `AI_PROVIDER=openai` for target environment)
 
@@ -51,7 +51,7 @@ Env-gated suites (required for full production candidate):
 - [ ] `AI_PROVIDER` and, before going public, `AI_COUNTRY_HEADER` configured in staging/prod as intended.
 - [ ] `GET /api/v1/ai/health` returns healthy provider state.
 - [ ] Live-mode verification script passes:
-  - `python scripts/ops/verify_ai_live_mode.py --api-base-url <url>/api/v1 --database-url <db_url> --live-check --verify-fallback-test --fallback-test-path backend/app/tests/test_ai_service.py::test_ai_service_falls_back_on_provider_error`
+  - `python scripts/ops/verify_ai_live_mode.py --api-base-url <url>/api/v1 --live-check --verify-fallback-test --fallback-test-path backend/app/tests/test_ai_service.py::test_ai_service_falls_back_on_provider_error`
 - [ ] Fallback path behavior confirmed (provider failure still yields deterministic summary).
 
 ## 6. Performance and Scalability Gates

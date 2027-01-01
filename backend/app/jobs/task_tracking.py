@@ -129,7 +129,7 @@ def run_tracked_task(
         if retries < max_retries:
             run_async(mark_retrying(task_id, retry_count=retries + 1, error=exc))
             clear_contextvars()
-            raise task.retry(exc=exc, countdown=2 ** retries)
+            raise task.retry(exc=exc, countdown=2 ** retries) from exc
         run_async(mark_failed(task_id, retry_count=retries, error=exc))
         clear_contextvars()
         raise

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 
 from app.core.config import get_settings
@@ -15,7 +15,11 @@ from app.domain.models.transaction import Transaction
 from app.domain.repos.audit_repo import AuditRepo
 from app.domain.repos.bank_repo import BankRepo
 from app.domain.repos.transaction_repo import TransactionRepo
-from app.domain.services.bank_provider import BankProvider, ProviderExchangeResult, build_bank_provider
+from app.domain.services.bank_provider import (
+    BankProvider,
+    ProviderExchangeResult,
+    build_bank_provider,
+)
 from app.domain.services.errors import ForbiddenError, NotFoundError
 
 
@@ -92,7 +96,7 @@ class BankIntegrationService:
         if not connection:
             raise NotFoundError("Bank connection not found")
         connection.status = "REVOKED"
-        connection.revoked_at = datetime.now(tz=timezone.utc)
+        connection.revoked_at = datetime.now(tz=UTC)
         connection.access_token_ref = ""
         await self.repo.save_connection(connection)
         await self.audit_repo.log(
@@ -177,7 +181,7 @@ class BankIntegrationService:
 
             await self.repo.upsert_cursor(org_id=org_id, connection_id=connection_id, cursor_value=cursor)
             run.status = "SUCCEEDED"
-            run.finished_at = datetime.now(tz=timezone.utc)
+            run.finished_at = datetime.now(tz=UTC)
             run.cursor_after = cursor
             run.fetched_count = fetched_count
             run.inserted_count = inserted_count
@@ -211,7 +215,7 @@ class BankIntegrationService:
             )
         except Exception as exc:
             run.status = "FAILED"
-            run.finished_at = datetime.now(tz=timezone.utc)
+            run.finished_at = datetime.now(tz=UTC)
             run.error_message = str(exc)
             run.cursor_after = cursor
             await self.repo.save_sync_run(run)

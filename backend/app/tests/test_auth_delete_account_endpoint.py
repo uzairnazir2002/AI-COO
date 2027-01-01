@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from importlib import reload
 from types import SimpleNamespace
 from uuid import uuid4
@@ -66,7 +66,7 @@ def test_list_delete_account_requests(monkeypatch):
 
     auth_module = reload(auth_module)
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     request_id = uuid4()
 
     class _FakePrivacyService:

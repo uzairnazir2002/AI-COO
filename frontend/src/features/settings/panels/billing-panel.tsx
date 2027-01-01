@@ -88,7 +88,7 @@ export function BillingPanel({
                 >
                   <Input name="billing_email" defaultValue={billingData.billing_email || ""} aria-label="Email for invoices" placeholder="Email for invoices" />
                   <Input name="plan_label" defaultValue={billingData.plan_label} aria-label="Plan" placeholder="Plan" />
-                  <Input name="billing_notes" defaultValue={billingData.billing_notes || ""} placeholder="Notes for invoices" />
+                  <Input aria-label="Notes for invoices" name="billing_notes" defaultValue={billingData.billing_notes || ""} placeholder="Notes for invoices" />
                   <label className="flex items-center gap-2 text-sm">
                     <input name="invoice_enabled" type="checkbox" defaultChecked={billingData.invoice_enabled} />
                     Send me invoices

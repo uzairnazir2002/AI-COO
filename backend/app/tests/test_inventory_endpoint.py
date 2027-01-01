@@ -1,8 +1,8 @@
-from datetime import datetime, timezone
+import uuid
+from datetime import UTC, datetime
 from decimal import Decimal
 from importlib import reload
 from types import SimpleNamespace
-import uuid
 
 import pytest
 from fastapi import FastAPI
@@ -111,7 +111,7 @@ def _app(monkeypatch, module, role="OWNER"):
 
 def test_inventory_list_and_forecast(monkeypatch, inventory_module):
     org_id = uuid.uuid4()
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
     _FakeInventoryService.items = [
         SimpleNamespace(
             id=uuid.uuid4(),
@@ -185,7 +185,7 @@ def test_inventory_mutations_forbidden_for_viewer(monkeypatch, inventory_module)
 
 def test_inventory_create_item_sets_alert_refresh_headers(monkeypatch, inventory_module):
     org_id = uuid.uuid4()
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
     _FakeInventoryService.created_item = SimpleNamespace(
         id=uuid.uuid4(),
         org_id=org_id,

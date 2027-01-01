@@ -95,11 +95,11 @@ export function LoginForm({ returnTo }: { returnTo?: string | null }) {
         </Button>
         <p className="text-center text-sm text-muted-foreground">
           New here?{" "}
-          <Link className="text-primary underline-offset-4 hover:underline" href="/auth/register">
+          <Link className="text-primary underline underline-offset-4" href="/auth/register">
             Create an account
           </Link>
           {" or "}
-          <Link className="text-primary underline-offset-4 hover:underline" href="/demo">
+          <Link className="text-primary underline underline-offset-4" href="/demo">
             try the demo
           </Link>
         </p>

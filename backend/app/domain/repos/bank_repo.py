@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 
 from sqlalchemy import delete, select
@@ -89,7 +89,7 @@ class BankRepo:
         cursor_value: str | None,
     ) -> BankSyncCursor:
         row = await self.get_cursor(connection_id=connection_id)
-        now = datetime.now(tz=timezone.utc)
+        now = datetime.now(tz=UTC)
         if row is None:
             row = BankSyncCursor(
                 org_id=org_id,

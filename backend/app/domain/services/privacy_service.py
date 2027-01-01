@@ -6,14 +6,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.core.secret_crypto import reencrypt_secret
-from app.domain.models.bank_connection import BankConnection
 from app.core.pii_crypto import (
     active_pii_key_id,
     pii_decrypt,
     pii_encrypt,
     pii_reencrypt,
 )
+from app.core.secret_crypto import reencrypt_secret
+from app.domain.models.bank_connection import BankConnection
 from app.domain.models.membership import Membership
 from app.domain.models.organization import Organization
 from app.domain.models.organization_billing import OrganizationBilling

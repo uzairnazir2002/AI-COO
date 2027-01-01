@@ -1,5 +1,5 @@
-import secrets
 import re
+import secrets
 import uuid
 from datetime import timedelta
 
@@ -10,17 +10,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_current_user, get_org_context
 from app.core.auth_lockout import clear_login_failures, is_locked, record_login_failure
 from app.core.business_time import DEFAULT_TIMEZONE
-from app.core.money import DEFAULT_CURRENCY
 from app.core.config import get_settings
+from app.core.money import DEFAULT_CURRENCY
 from app.core.rate_limit import enforce_auth_rate_limit
 from app.core.security import access_ttl, create_token, refresh_ttl
 from app.db.session import get_db
-from app.domain.models.user import User
 from app.domain.models.outbox_event import OutboxEvent
+from app.domain.models.user import User
 from app.domain.repos.audit_repo import AuditRepo
 from app.domain.repos.auth_repo import AuthRepo
-from app.domain.repos.outbox_repo import OutboxRepo
+from app.domain.repos.deletion_repo import DeletionRepo
 from app.domain.repos.org_repo import OrgRepo
+from app.domain.repos.outbox_repo import OutboxRepo
 from app.domain.schemas.auth import (
     AccountDeletionRequestIn,
     ConfirmIn,
@@ -30,8 +31,8 @@ from app.domain.schemas.auth import (
     InviteAcceptIn,
     LoginIn,
     LogoutIn,
-    MeOut,
     MeOrg,
+    MeOut,
     MeUser,
     MfaDisableIn,
     MfaEnableIn,
@@ -40,13 +41,13 @@ from app.domain.schemas.auth import (
     MfaSetupIn,
     MfaSetupOut,
     MfaStatusOut,
+    ReauthIn,
+    ReauthOut,
     RegisterIn,
     RegisterOut,
     ResendConfirmationIn,
     ResendConfirmationOut,
     RevokeOthersIn,
-    ReauthIn,
-    ReauthOut,
     SessionListOut,
     TokenOut,
     TokenRefreshIn,
@@ -56,7 +57,6 @@ from app.domain.services.auth_service import AuthService
 from app.domain.services.demo_service import DemoService
 from app.domain.services.errors import UnauthorizedError
 from app.domain.services.privacy_service import PrivacyService
-from app.domain.repos.deletion_repo import DeletionRepo
 
 router = APIRouter()
 _CONFIRM_TOKEN_RE = re.compile(r"(?:token=|token:\n)([A-Za-z0-9_-]+)")

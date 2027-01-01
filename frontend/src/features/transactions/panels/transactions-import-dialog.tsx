@@ -117,7 +117,7 @@ export function TransactionsImportDialog({
                       value={selectedProfileId || "__none__"}
                       onValueChange={onSelectProfile}
                     >
-                      <SelectTrigger><SelectValue placeholder="Use a saved setup" /></SelectTrigger>
+                      <SelectTrigger aria-label="Use a saved setup"><SelectValue placeholder="Use a saved setup" /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="__none__">None</SelectItem>
                         {profiles.map((profile) => (
@@ -136,13 +136,13 @@ export function TransactionsImportDialog({
                     </Button>
                   </div>
                   <div className="mt-2 grid gap-2 md:grid-cols-[1fr_auto_auto]">
-                    <Input
+                    <Input aria-label="Name, for example My bank"
                       placeholder="Name, for example My bank"
                       value={profileName}
                       onChange={(event) => setProfileName(event.target.value)}
                     />
                     <Select value={profileShared ? "shared" : "personal"} onValueChange={(value) => setProfileShared(value === "shared")}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectTrigger aria-label="Who can use this setup"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="personal">Only for me</SelectItem>
                         <SelectItem value="shared">For everyone</SelectItem>
@@ -165,7 +165,7 @@ export function TransactionsImportDialog({
                       value={mapping[field.key] || "__none__"}
                       onValueChange={(value) => setMapping({ ...mapping, [field.key]: value === "__none__" ? "" : value })}
                     >
-                      <SelectTrigger data-testid={`csv-map-${field.key}`}><SelectValue placeholder={`Choose the ${field.label} column`} /></SelectTrigger>
+                      <SelectTrigger aria-label={field.label} data-testid={`csv-map-${field.key}`}><SelectValue placeholder={`Choose the ${field.label} column`} /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="__none__">Not in my file</SelectItem>
                         {csvHeaders.map((header) => <SelectItem key={`${field.key}-${header}`} value={header}>{header}</SelectItem>)}

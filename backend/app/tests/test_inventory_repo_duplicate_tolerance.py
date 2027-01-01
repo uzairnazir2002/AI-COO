@@ -1,7 +1,7 @@
-from datetime import date, datetime, timezone
+import uuid
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from types import SimpleNamespace
-import uuid
 
 import pytest
 
@@ -44,8 +44,8 @@ async def test_get_stock_level_tolerates_duplicate_rows():
     org_id = uuid.uuid4()
     item_id = uuid.uuid4()
     rows = [
-        SimpleNamespace(id=uuid.uuid4(), on_hand_qty=Decimal("10"), updated_at=datetime.now(tz=timezone.utc)),
-        SimpleNamespace(id=uuid.uuid4(), on_hand_qty=Decimal("12"), updated_at=datetime.now(tz=timezone.utc)),
+        SimpleNamespace(id=uuid.uuid4(), on_hand_qty=Decimal("10"), updated_at=datetime.now(tz=UTC)),
+        SimpleNamespace(id=uuid.uuid4(), on_hand_qty=Decimal("12"), updated_at=datetime.now(tz=UTC)),
     ]
     repo = InventoryRepo(_FakeSession(rows))
 

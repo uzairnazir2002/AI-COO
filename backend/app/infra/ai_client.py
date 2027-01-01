@@ -8,7 +8,14 @@ import structlog
 from app.core.config import get_settings
 from app.core.money import DEFAULT_CURRENCY, format_money
 from app.domain.schemas.ai import AISummaryResponse
-from app.infra.ai_providers import Provider, available_providers, check_live, is_paused, is_ready, listed_providers
+from app.infra.ai_providers import (
+    Provider,
+    available_providers,
+    check_live,
+    is_paused,
+    is_ready,
+    listed_providers,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -214,7 +221,7 @@ def _generate_summary_ollama_server(metrics: dict) -> AISummaryResponse:
         parsed = _extract_json_object(ai_text)
         normalized = _normalize_summary_payload(parsed)
         return AISummaryResponse.model_validate(normalized)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         parse_error = exc
         logger.warning(
             "ai_ollama_summary_primary_parse_failed",
@@ -228,7 +235,7 @@ def _generate_summary_ollama_server(metrics: dict) -> AISummaryResponse:
         parsed = _extract_json_object(repaired_text)
         normalized = _normalize_summary_payload(parsed)
         return AISummaryResponse.model_validate(normalized)
-    except Exception as repair_exc:  # noqa: BLE001
+    except Exception as repair_exc:
         logger.warning(
             "ai_ollama_summary_repair_parse_failed",
             reason=str(repair_exc)[:300],

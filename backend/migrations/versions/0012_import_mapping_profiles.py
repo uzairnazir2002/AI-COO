@@ -5,10 +5,9 @@ Revises: 0011_ops_billing
 Create Date: 2026-03-11
 """
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects import postgresql
-
 
 revision = "0012_import_profiles"
 down_revision = "0011_ops_billing"

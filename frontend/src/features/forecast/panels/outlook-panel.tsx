@@ -1,14 +1,15 @@
 "use client";
 
-import { Area, AreaChart, CartesianGrid, ComposedChart, Line, Tooltip, XAxis, YAxis } from "recharts";
+import dynamic from "next/dynamic";
 
-import { gridProps, moneyAxisProps, xAxisProps } from "@/components/charts/axis";
-import { ChartCanvas } from "@/components/charts/chart-canvas";
 import { ChartFrame } from "@/components/charts/chart-frame";
-import { FinancialTooltip } from "@/components/charts/chart-tooltip";
 import { Panel, PanelBody, PanelHeader } from "@/components/layout/panel";
 import type { ForecastPoint } from "@/features/forecast/types";
 import { formatMoney, formatMonth } from "@/lib/utils/format";
+
+// The chart library is large, so the text comes first and the charts follow in the space kept for them.
+const CashChart = dynamic(() => import("@/features/forecast/panels/outlook-charts").then((file) => file.CashChart), { ssr: false });
+const MoneyOutlookChart = dynamic(() => import("@/features/forecast/panels/outlook-charts").then((file) => file.MoneyOutlookChart), { ssr: false });
 
 const chartClass = "h-60 w-full md:h-72";
 
@@ -42,17 +43,7 @@ export function OutlookPanel({ points, cashToday }: { points: ForecastPoint[]; c
         </PanelHeader>
         <PanelBody>
           <ChartFrame className={chartClass} label="Expected cash chart" description="Cash at the end of each coming month. The same amounts are in the table below.">
-            <ChartCanvas className={chartClass}>
-              {({ width, height }) => (
-                <AreaChart width={width} height={height} data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-                  <CartesianGrid {...gridProps} />
-                  <XAxis dataKey="month" tickFormatter={formatMonth} {...xAxisProps} />
-                  <YAxis domain={[(lowest: number) => Math.min(0, lowest), "auto"]} {...moneyAxisProps} />
-                  <Tooltip content={<FinancialTooltip />} labelFormatter={(month: string) => `End of ${formatMonth(month)}`} />
-                  <Area dataKey="cash" name="Cash" stroke="var(--money-in)" strokeWidth={2} fill="var(--money-in)" fillOpacity={0.1} isAnimationActive={false} />
-                </AreaChart>
-              )}
-            </ChartCanvas>
+            <CashChart points={points} />
           </ChartFrame>
         </PanelBody>
       </Panel>
@@ -68,19 +59,7 @@ export function OutlookPanel({ points, cashToday }: { points: ForecastPoint[]; c
         </PanelHeader>
         <PanelBody className="space-y-4">
           <ChartFrame className={chartClass} label="Expected money in and out chart" description="Money in and money out for each coming month. The same amounts are in the table below.">
-            <ChartCanvas className={chartClass}>
-              {({ width, height }) => (
-                <ComposedChart width={width} height={height} data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-                  <CartesianGrid {...gridProps} />
-                  <XAxis dataKey="month" tickFormatter={formatMonth} {...xAxisProps} />
-                  <YAxis domain={["auto", "auto"]} {...moneyAxisProps} />
-                  <Tooltip content={<FinancialTooltip />} labelFormatter={formatMonth} />
-                  <Area dataKey="range" stroke="none" fill="var(--money-in)" fillOpacity={0.15} tooltipType="none" activeDot={false} isAnimationActive={false} />
-                  <Line dataKey="revenue" name="Money in" stroke="var(--money-in)" strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />
-                  <Line dataKey="expense" name="Money out" stroke="var(--money-out)" strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />
-                </ComposedChart>
-              )}
-            </ChartCanvas>
+            <MoneyOutlookChart points={points} />
           </ChartFrame>
           <details className="text-sm">
             <summary className="cursor-pointer text-muted-foreground">Show as a table</summary>

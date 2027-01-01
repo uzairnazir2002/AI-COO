@@ -4,7 +4,12 @@ from datetime import date
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user, get_org_context, require_sensitive_reauth, resolve_workforce_org_id_from_request
+from app.api.deps import (
+    get_current_user,
+    get_org_context,
+    require_sensitive_reauth,
+    resolve_workforce_org_id_from_request,
+)
 from app.db.session import get_db
 from app.domain.models.user import User
 from app.domain.repos.audit_repo import AuditRepo

@@ -8,35 +8,43 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, get_org_context
 from app.api.period_month import parse_period_month_query
+from app.core.business_time import month_start, org_today
+from app.core.config import get_settings
 from app.db.session import get_db
-from app.domain.repos.audit_repo import AuditRepo
-from app.domain.repos.budget_repo import BudgetRepo
-from app.domain.repos.idempotency_repo import IdempotencyRepo
-from app.domain.repos.location_repo import LocationRepo
 from app.domain.models.transaction import Transaction
 from app.domain.models.user import User
 from app.domain.repos.analytics_repo import AnalyticsRepo
+from app.domain.repos.audit_repo import AuditRepo
+from app.domain.repos.budget_repo import BudgetRepo
+from app.domain.repos.idempotency_repo import IdempotencyRepo
 from app.domain.repos.job_repo import JobRepo
-from app.domain.schemas.budget import BudgetVarianceLineOut, BudgetVarianceOut, BudgetVarianceTotalsOut
+from app.domain.repos.location_repo import LocationRepo
 from app.domain.schemas.analytics import (
     AnalyticsRecomputeOut,
-    CashPoint,
     CashflowOut,
+    CashPoint,
     LocationBenchmarkItemOut,
     LocationBenchmarkOut,
     LocationBenchmarkTotalsOut,
     SummaryOut,
 )
-from app.domain.services.read_cache_service import analytics_summary_cache_key, cache_get_json, cache_set_json
-from app.jobs.dispatch import dispatch_after_commit
-from app.jobs.tasks.analytics import recompute_org_analytics
+from app.domain.schemas.budget import (
+    BudgetVarianceLineOut,
+    BudgetVarianceOut,
+    BudgetVarianceTotalsOut,
+)
 from app.domain.services.analytics_service import AnalyticsService
 from app.domain.services.budget_service import BudgetService
 from app.domain.services.errors import NotFoundError
 from app.domain.services.idempotency_service import IdempotencyService
 from app.domain.services.location_service import LocationService
-from app.core.business_time import month_start, org_today
-from app.core.config import get_settings
+from app.domain.services.read_cache_service import (
+    analytics_summary_cache_key,
+    cache_get_json,
+    cache_set_json,
+)
+from app.jobs.dispatch import dispatch_after_commit
+from app.jobs.tasks.analytics import recompute_org_analytics
 from app.utils.idempotency_request import request_hash
 
 router = APIRouter()

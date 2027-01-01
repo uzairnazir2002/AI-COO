@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from importlib import reload
 from types import SimpleNamespace
@@ -77,7 +77,7 @@ class _FakeTxService:
             vendor=None,
             notes=None,
             created_by=uuid4(),
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
         )
 
     async def create(self, _user_id, payload):

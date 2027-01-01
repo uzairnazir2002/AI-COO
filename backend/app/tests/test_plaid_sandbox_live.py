@@ -6,7 +6,6 @@ from datetime import date
 import httpx
 import pytest
 
-
 pytestmark = pytest.mark.integration
 
 

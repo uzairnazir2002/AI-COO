@@ -536,7 +536,7 @@ Verifier resolves root `.venv/Scripts/python.exe`, then `.venv/bin/python`, then
 
 Make has backend-test/lint/migration-safety/frontend-lint/build/precommit/smoke/verify-runtime/check/backup/restore-drill. Check only runs backend tests/frontend lint-build. Windows Python paths differ across targets; activated-env commands are clearer. Precommit Ruff v0.6.9.
 
-[ci.yml](../.github/workflows/ci.yml): migration/backend/frontend/precommit/secret gates and an unconditional `playwright-e2e-smoke` Compose lane, plus conditional integration/cookie/SSE/visual/Plaid/AI-live/Stripe. The unconditional lane runs frontend smoke, payroll-workflow and leave-workflow suites; the cookie lane also includes payroll/leave workflows. Available Workforce gate scripts do not imply that the full aggregate Workforce gate runs in every CI job. PR/main push/manual triggers. CI_E2E_COOKIE_LANE/SSE_LANE/VISUAL_LANE/PLAID_LANE and CI_AI_LIVE_MODE_LANE/manual controls. Stripe condition checks repository vars while values come from secrets; configure both appropriately. [Lane guide](operations/ci_env_gated_lanes.md) explains setup.
+[ci.yml](../.github/workflows/ci.yml) runs on every pull request, on pushes to `main` and by hand. It always runs the server tests (with PostgreSQL and Redis), the website build, the migration check, the Python style check, the secret check and three browser jobs: every test, cookie sign-in, and saved pictures. Jobs that need a Plaid, Stripe or AI account run only when switched on. The [lane guide](operations/ci_env_gated_lanes.md) explains each one.
 
 [perf.yml](../.github/workflows/perf.yml) bootstraps/seeds/tests/exports. Workflow existence does not prove optional execution.
 
@@ -1251,25 +1251,25 @@ Extracted recursively from registered routers, including all Workforce subrouter
 
   Source guards: authenticated user, organization membership/policy, role dependency, role literals: OWNER; inspect allow/deny branches
 
-- **POST /api/v1/admin/schedules/{name}/pause** — `pause_schedule`
+- **POST /api/v1/admin/schedules/{name}/pause** — `pause_schedule` (server administrators only)
 
-  Parameters: `name: str, org_id: uuid.UUID=Query(...), user: User=Depends(get_current_user), _: object=Depends(require_roles('OWNER')), db: AsyncSession=Depends(get_db)`
-
-  Response model: `Declared directly in handler`
-
-  Source guards: authenticated user, organization membership/policy, role dependency, role literals: OWNER; inspect allow/deny branches
-
-- **POST /api/v1/admin/schedules/{name}/resume** — `resume_schedule`
-
-  Parameters: `name: str, org_id: uuid.UUID=Query(...), user: User=Depends(get_current_user), _: object=Depends(require_roles('OWNER')), db: AsyncSession=Depends(get_db)`
+  Parameters: `name: str, org_id: uuid.UUID=Query(...), user: User=Depends(get_current_user), _: object=Depends(require_roles('OWNER')), __: object=Depends(require_server_admin), db: AsyncSession=Depends(get_db)`
 
   Response model: `Declared directly in handler`
 
   Source guards: authenticated user, organization membership/policy, role dependency, role literals: OWNER; inspect allow/deny branches
 
-- **POST /api/v1/admin/schedules/{name}/run** — `run_schedule_now`
+- **POST /api/v1/admin/schedules/{name}/resume** — `resume_schedule` (server administrators only)
 
-  Parameters: `name: str, request: Request, org_id: uuid.UUID=Query(...), user: User=Depends(get_current_user), _: object=Depends(require_roles('OWNER')), db: AsyncSession=Depends(get_db)`
+  Parameters: `name: str, org_id: uuid.UUID=Query(...), user: User=Depends(get_current_user), _: object=Depends(require_roles('OWNER')), __: object=Depends(require_server_admin), db: AsyncSession=Depends(get_db)`
+
+  Response model: `Declared directly in handler`
+
+  Source guards: authenticated user, organization membership/policy, role dependency, role literals: OWNER; inspect allow/deny branches
+
+- **POST /api/v1/admin/schedules/{name}/run** — `run_schedule_now` (server administrators only)
+
+  Parameters: `name: str, request: Request, org_id: uuid.UUID=Query(...), user: User=Depends(get_current_user), _: object=Depends(require_roles('OWNER')), __: object=Depends(require_server_admin), db: AsyncSession=Depends(get_db)`
 
   Response model: `Declared directly in handler`
 
@@ -2221,6 +2221,7 @@ Code defaults come from Settings; exported variables and the example template ca
 | `AI_COUNTRY_HEADER` | `str` | `''` | `ai_country_header` |
 | `AI_DAILY_QUESTIONS_PER_USER` | `int` | `20` | `ai_daily_questions_per_user` |
 | `AI_DAILY_QUESTIONS_TOTAL` | `int` | `150` | `ai_daily_questions_total` |
+| `SERVER_ADMIN_EMAILS` | `str` | `""` | `server_admin_emails` |
 | `DEMO_ENABLED` | `bool` | `False` | `demo_enabled` |
 | `DEMO_HOURS` | `int` | `24` | `demo_hours` |
 | `DEMO_MAX_ACTIVE` | `int` | `100` | `demo_max_active` |
@@ -6376,7 +6377,6 @@ Source: [backend/app/domain/schemas/workforce_payroll.py](../backend/app/domain/
 | dependencies | `@tanstack/react-virtual ^3.13.19` |
 | dependencies | `class-variance-authority ^0.7.1` |
 | dependencies | `clsx ^2.1.1` |
-| dependencies | `framer-motion ^12.35.0` |
 | dependencies | `lucide-react ^0.577.0` |
 | dependencies | `next 15.5.12` |
 | dependencies | `next-themes ^0.4.6` |

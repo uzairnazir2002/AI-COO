@@ -5,7 +5,12 @@ from urllib.parse import urlparse, urlunparse
 from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, Request, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user, get_org_context, require_sensitive_reauth, resolve_workforce_org_id_from_request
+from app.api.deps import (
+    get_current_user,
+    get_org_context,
+    require_sensitive_reauth,
+    resolve_workforce_org_id_from_request,
+)
 from app.core.config import get_settings
 from app.db.session import get_db
 from app.domain.models.user import User
@@ -19,7 +24,6 @@ from app.domain.schemas.workforce_hr import (
     WorkforceChecklistItemOut,
     WorkforceDocumentDeactivateIn,
     WorkforceDocumentOut,
-    WorkforceDocumentUploadOut,
     WorkforcePolicyAckCreateIn,
     WorkforcePolicyAckOut,
     WorkforcePolicyCreateIn,

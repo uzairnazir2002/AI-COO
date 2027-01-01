@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 
 from sqlalchemy import and_, func, select
@@ -74,7 +74,7 @@ class PaymentRepo:
             row.status = status
             row.provider_account_id = provider_account_id
             row.metadata_json = metadata_json or {}
-            row.updated_at = datetime.now(tz=timezone.utc)
+            row.updated_at = datetime.now(tz=UTC)
         self.db.add(row)
         await self.db.flush()
         return row
@@ -123,8 +123,8 @@ class PaymentRepo:
     ) -> PaymentWebhookEvent:
         row.status = status
         row.error_message = error_message
-        row.processed_at = datetime.now(tz=timezone.utc) if status in {"PROCESSED", "SKIPPED", "FAILED"} else None
-        row.updated_at = datetime.now(tz=timezone.utc)
+        row.processed_at = datetime.now(tz=UTC) if status in {"PROCESSED", "SKIPPED", "FAILED"} else None
+        row.updated_at = datetime.now(tz=UTC)
         self.db.add(row)
         await self.db.flush()
         return row
@@ -178,7 +178,7 @@ class PaymentRepo:
             row.occurred_at = occurred_at
             row.description = description
             row.metadata_json = metadata_json or {}
-            row.updated_at = datetime.now(tz=timezone.utc)
+            row.updated_at = datetime.now(tz=UTC)
         self.db.add(row)
         await self.db.flush()
         return row
@@ -186,8 +186,8 @@ class PaymentRepo:
     async def processor_totals(
         self, *, org_id: uuid.UUID, provider: str, date_from: date, date_to: date
     ) -> dict[str, Decimal | int]:
-        start_dt = datetime.combine(date_from, time.min, tzinfo=timezone.utc)
-        end_dt = datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=timezone.utc)
+        start_dt = datetime.combine(date_from, time.min, tzinfo=UTC)
+        end_dt = datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=UTC)
         base = and_(
             PaymentLedgerEntry.org_id == org_id,
             PaymentLedgerEntry.provider == provider,

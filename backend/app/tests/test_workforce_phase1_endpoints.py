@@ -1,8 +1,8 @@
-from datetime import date, datetime, timezone
+import uuid
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from importlib import reload
 from types import SimpleNamespace
-import uuid
 
 import pytest
 from fastapi import FastAPI
@@ -91,8 +91,8 @@ def workforce_modules(monkeypatch):
     monkeypatch.setenv("SECRET_KEY", "test")
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://u:p@localhost:5432/db")
     monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
-    import app.api.v1.workforce.employees as employees
     import app.api.v1.workforce.departments as departments
+    import app.api.v1.workforce.employees as employees
     import app.api.v1.workforce.titles as titles
 
     return reload(employees), reload(departments), reload(titles)
@@ -193,7 +193,7 @@ def _build_isolation_app(*, monkeypatch, workforce_modules, allowed_org_id):
 
 
 def test_employee_list_redacts_salary_for_viewer(monkeypatch, workforce_modules):
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
     org_id = uuid.uuid4()
     _FakeEmployeeService.listed = [
         SimpleNamespace(
@@ -254,7 +254,7 @@ def test_employee_create_forbidden_for_manager(monkeypatch, workforce_modules):
 
 
 def test_department_create_allowed_for_editor(monkeypatch, workforce_modules):
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
     org_id = uuid.uuid4()
     _FakeDepartmentService.created = SimpleNamespace(
         id=uuid.uuid4(),
@@ -304,7 +304,7 @@ def test_workforce_endpoints_reject_header_query_org_mismatch(monkeypatch, workf
 
 
 def test_workforce_endpoints_reject_header_body_org_mismatch(monkeypatch, workforce_modules):
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
     allowed_org_id = uuid.uuid4()
     _FakeDepartmentService.created = SimpleNamespace(
         id=uuid.uuid4(),
@@ -329,7 +329,7 @@ def test_workforce_endpoints_reject_header_body_org_mismatch(monkeypatch, workfo
 
 def test_employee_list_filters_for_manager_scope(monkeypatch, workforce_modules):
     employees, _departments, _titles = workforce_modules
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
     org_id = uuid.uuid4()
     team_id = uuid.uuid4()
     other_id = uuid.uuid4()

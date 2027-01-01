@@ -50,7 +50,7 @@ export function CreateTransactionDialog({
         >
           <Labeled label="Came in or went out?">
             <Select value={draft.type} onValueChange={(value) => onDraftChange({ ...draft, type: value })}>
-              <SelectTrigger aria-label="Came in or went out?"><SelectValue /></SelectTrigger>
+              <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="EXPENSE">Money out (expense)</SelectItem>
                 <SelectItem value="REVENUE">Money in (income)</SelectItem>

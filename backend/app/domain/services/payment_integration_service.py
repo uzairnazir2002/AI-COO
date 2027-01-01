@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
-from decimal import Decimal, ROUND_HALF_UP
+from datetime import UTC, date, datetime
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 import stripe
@@ -252,9 +252,9 @@ class PaymentIntegrationService:
         amount = (Decimal(amount_minor) / units).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         created_unix = event.get("created") or obj.get("created")
         if isinstance(created_unix, int):
-            occurred_at = datetime.fromtimestamp(created_unix, tz=timezone.utc)
+            occurred_at = datetime.fromtimestamp(created_unix, tz=UTC)
         else:
-            occurred_at = datetime.now(tz=timezone.utc)
+            occurred_at = datetime.now(tz=UTC)
         description = obj.get("description") or obj.get("statement_descriptor") or str(event.get("type") or "")
         return {
             "org_id": org_id,

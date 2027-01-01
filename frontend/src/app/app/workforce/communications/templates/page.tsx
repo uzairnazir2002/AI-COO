@@ -123,20 +123,20 @@ export default function WorkforceAnnouncementTemplatesPage() {
               }
             }}
           >
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Title" required />
-            <textarea
+            <Input aria-label="Title" value={name} onChange={(e) => setName(e.target.value)} placeholder="Title" required />
+            <textarea aria-label="Message"
               className="min-h-[140px] w-full rounded-xl border border-input bg-card px-3 py-2 text-sm"
               value={body}
               onChange={(e) => setBody(e.target.value)}
               placeholder="Message"
               required
             />
-            <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Short code (optional)" />
-            <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What is it for? (optional)" />
+            <Input aria-label="Short code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Short code (optional)" />
+            <Input aria-label="What is it for?" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What is it for? (optional)" />
             <div className="grid gap-2">
               <span className="text-sm font-medium">Send by itself when (optional)</span>
               <Select value={automationKey || "__none__"} onValueChange={(v) => setAutomationKey(v === "__none__" ? "" : v)}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="Send by itself when">
                   <SelectValue placeholder="Never" />
                 </SelectTrigger>
                 <SelectContent>
@@ -170,8 +170,8 @@ export default function WorkforceAnnouncementTemplatesPage() {
               <div key={t.id} className="rounded-2xl border border-border/60 p-4 text-sm">
                 {editingId === t.id ? (
                   <div className="grid gap-2">
-                    <Input value={editName} onChange={(e) => setEditName(e.target.value)} />
-                    <textarea
+                    <Input aria-label="Title" value={editName} onChange={(e) => setEditName(e.target.value)} />
+                    <textarea aria-label="Message"
                       className="min-h-[100px] w-full rounded-xl border border-input bg-card px-3 py-2 text-sm"
                       value={editBody}
                       onChange={(e) => setEditBody(e.target.value)}
@@ -179,7 +179,7 @@ export default function WorkforceAnnouncementTemplatesPage() {
                     <div className="grid gap-2">
                       <span className="text-xs font-medium">Send by itself when</span>
                       <Select value={editAutomation || "__none__"} onValueChange={(v) => setEditAutomation(v === "__none__" ? "" : v)}>
-                        <SelectTrigger>
+                        <SelectTrigger aria-label="Send by itself when">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>

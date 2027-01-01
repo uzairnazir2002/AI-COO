@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import stripe
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -16,13 +16,32 @@ from app.domain.repos.notification_repo import NotificationRepo
 from app.domain.repos.org_repo import OrgRepo
 from app.domain.repos.outbox_repo import OutboxRepo
 from app.domain.repos.plan_repo import PlanRepo
-from app.domain.schemas.billing import BillingCheckoutIn, BillingCheckoutOut, BillingPortalIn, BillingPortalOut
 from app.domain.schemas.auth import DeletionRequestOut
-from app.domain.schemas.organization import InviteIn, MemberOut, OrgBillingOut, OrgBillingUpdateIn, OrgDeletionRequestIn, OrganizationCreateIn, OrganizationOut, OrgSettingsOut, OrgSettingsUpdateIn, PlanUsageOut
+from app.domain.schemas.billing import (
+    BillingCheckoutIn,
+    BillingCheckoutOut,
+    BillingPortalIn,
+    BillingPortalOut,
+)
+from app.domain.schemas.organization import (
+    InviteIn,
+    MemberOut,
+    OrganizationCreateIn,
+    OrganizationOut,
+    OrgBillingOut,
+    OrgBillingUpdateIn,
+    OrgDeletionRequestIn,
+    OrgSettingsOut,
+    OrgSettingsUpdateIn,
+    PlanUsageOut,
+)
 from app.domain.services.billing_service import BillingService
-from app.domain.services.read_cache_service import analytics_summary_cache_prefix, cache_delete_prefix
 from app.domain.services.org_service import OrgService
 from app.domain.services.privacy_service import PrivacyService
+from app.domain.services.read_cache_service import (
+    analytics_summary_cache_prefix,
+    cache_delete_prefix,
+)
 from app.domain.services.usage_service import UsageService
 
 router = APIRouter()
@@ -291,7 +310,7 @@ async def billing_webhook(request: Request, db: AsyncSession = Depends(get_db)):
 
     current_period_end = None
     if data.get("current_period_end"):
-        current_period_end = datetime.fromtimestamp(data["current_period_end"], tz=timezone.utc)
+        current_period_end = datetime.fromtimestamp(data["current_period_end"], tz=UTC)
 
     await BillingService(
         settings=settings,

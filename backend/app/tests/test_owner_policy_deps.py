@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -34,7 +34,7 @@ async def test_get_org_context_blocks_owner_when_mfa_required(monkeypatch):
     monkeypatch.setattr(deps_module, "OrgRepo", _FakeOrgRepo)
 
     with pytest.raises(HTTPException) as exc:
-        await deps_module.get_org_context(org_id=org_id, user=user, request=_request_with_iat(int(datetime.now(tz=timezone.utc).timestamp())), db=object())
+        await deps_module.get_org_context(org_id=org_id, user=user, request=_request_with_iat(int(datetime.now(tz=UTC).timestamp())), db=object())
     assert exc.value.status_code == 403
 
 
@@ -44,7 +44,7 @@ async def test_get_org_context_blocks_expired_owner_session(monkeypatch):
 
     org_id = uuid4()
     user = SimpleNamespace(id=uuid4(), mfa_enabled=True)
-    old_iat = int((datetime.now(tz=timezone.utc) - timedelta(minutes=45)).timestamp())
+    old_iat = int((datetime.now(tz=UTC) - timedelta(minutes=45)).timestamp())
 
     class _FakeOrgRepo:
         def __init__(self, _db):
@@ -69,7 +69,7 @@ async def test_require_sensitive_reauth_blocks_without_reauth_token(monkeypatch)
 
     org_id = uuid4()
     user = SimpleNamespace(id=uuid4())
-    old_iat = int((datetime.now(tz=timezone.utc) - timedelta(minutes=45)).timestamp())
+    old_iat = int((datetime.now(tz=UTC) - timedelta(minutes=45)).timestamp())
 
     class _FakeOrgRepo:
         def __init__(self, _db):
@@ -99,7 +99,7 @@ async def test_require_sensitive_reauth_accepts_valid_reauth_token(monkeypatch):
 
     org_id = uuid4()
     user = SimpleNamespace(id=uuid4())
-    old_iat = int((datetime.now(tz=timezone.utc) - timedelta(minutes=45)).timestamp())
+    old_iat = int((datetime.now(tz=UTC) - timedelta(minutes=45)).timestamp())
     request = _request_with_iat(old_iat)
     request.scope["headers"] = [(b"x-reauth-token", b"token-ok")]
 

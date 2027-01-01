@@ -1,6 +1,6 @@
 """Proof for every key number, on a real database, with amounts small enough to check by hand."""
 import uuid
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
@@ -30,7 +30,7 @@ from app.domain.services.analytics_service import AnalyticsService
 from app.domain.services.forecast_service import ForecastService
 from app.domain.services.workforce_payroll_service import WorkforcePayrollService
 
-NOW = datetime(2026, 7, 15, 12, tzinfo=timezone.utc)
+NOW = datetime(2026, 7, 15, 12, tzinfo=UTC)
 TODAY = NOW.date()
 
 
@@ -203,7 +203,7 @@ async def test_location_numbers_only_use_that_location(biz):
 
 @pytest.mark.asyncio
 async def test_today_is_the_business_day_not_the_server_day(biz, clock):
-    clock["now"] = datetime(2026, 7, 31, 20, tzinfo=timezone.utc)  # Already 1 am on 1 August in Karachi.
+    clock["now"] = datetime(2026, 7, 31, 20, tzinfo=UTC)  # Already 1 am on 1 August in Karachi.
     await biz.add("2026-08-01", 70)
     assert (await biz.summary())["cash_balance"] == 0
     await biz.settings(timezone="Asia/Karachi")
@@ -400,7 +400,7 @@ async def test_no_profit_alarm_just_because_a_new_month_started(biz, clock):
     for month in ("04", "05", "06"):
         await biz.add(f"2026-{month}-10", 3000, "REVENUE")
         await biz.add(f"2026-{month}-10", 1000)
-    clock["now"] = datetime(2026, 7, 1, 12, tzinfo=timezone.utc)
+    clock["now"] = datetime(2026, 7, 1, 12, tzinfo=UTC)
     await biz.add("2026-07-01", 1000)  # Rent is paid, nothing is earned yet.
     await biz.alerts.detect_and_create(biz.org_id)
     assert await biz.alert_rows(kind="PROFIT_LEAK", status="OPEN") == [

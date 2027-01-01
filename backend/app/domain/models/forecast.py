@@ -1,5 +1,5 @@
 ﻿import uuid
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from sqlalchemy import Date, DateTime, ForeignKey, Index, Numeric, String, UniqueConstraint
@@ -27,6 +27,6 @@ class Forecast(Base, UUIDPrimaryKeyMixin):
     confidence_low: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     confidence_high: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     generated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(tz=timezone.utc), nullable=False
+        DateTime(timezone=True), default=lambda: datetime.now(tz=UTC), nullable=False
     )
     overrides: Mapped[dict | None] = mapped_column(JSONB, nullable=True)

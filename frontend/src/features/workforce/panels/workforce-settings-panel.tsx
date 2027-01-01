@@ -78,8 +78,8 @@ export function WorkforceSettingsPanel({ role }: { role?: Role }) {
                   }
                 }}
               >
-                <Input value={deptName} onChange={(e) => setDeptName(e.target.value)} placeholder="Department name" required />
-                <Input value={deptCode} onChange={(e) => setDeptCode(e.target.value)} placeholder="Code (optional)" />
+                <Input aria-label="Department name" value={deptName} onChange={(e) => setDeptName(e.target.value)} placeholder="Department name" required />
+                <Input aria-label="Code" value={deptCode} onChange={(e) => setDeptCode(e.target.value)} placeholder="Code (optional)" />
                 <Button type="submit" disabled={createDept.isPending || deptName.trim().length === 0}>Add</Button>
               </form>
             ) : null}
@@ -179,8 +179,8 @@ export function WorkforceSettingsPanel({ role }: { role?: Role }) {
                   }
                 }}
               >
-                <Input value={titleName} onChange={(e) => setTitleName(e.target.value)} placeholder="Job title" required />
-                <Input value={titleLevel} onChange={(e) => setTitleLevel(e.target.value)} placeholder="Level (optional)" inputMode="numeric" />
+                <Input aria-label="Job title" value={titleName} onChange={(e) => setTitleName(e.target.value)} placeholder="Job title" required />
+                <Input aria-label="Level" value={titleLevel} onChange={(e) => setTitleLevel(e.target.value)} placeholder="Level (optional)" inputMode="numeric" />
                 <Button type="submit" disabled={createTitle.isPending || titleName.trim().length === 0}>Add</Button>
               </form>
             ) : null}
@@ -337,8 +337,8 @@ function EditDepartmentDialog({
             await onSave({ name: name.trim() || null, code: code.trim() || null });
           }}
         >
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Department name" required />
-          <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Code (optional)" />
+          <Input aria-label="Department name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Department name" required />
+          <Input aria-label="Code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Code (optional)" />
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
@@ -402,8 +402,8 @@ function EditTitleDialog({
             });
           }}
         >
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Job title" required />
-          <Input value={level} onChange={(e) => setLevel(e.target.value)} placeholder="Level (optional)" inputMode="numeric" />
+          <Input aria-label="Job title" value={name} onChange={(e) => setName(e.target.value)} placeholder="Job title" required />
+          <Input aria-label="Level" value={level} onChange={(e) => setLevel(e.target.value)} placeholder="Level (optional)" inputMode="numeric" />
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel

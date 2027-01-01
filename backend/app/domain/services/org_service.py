@@ -8,8 +8,8 @@ from app.domain.models.organization_billing import OrganizationBilling
 from app.domain.repos.audit_repo import AuditRepo
 from app.domain.repos.auth_repo import AuthRepo
 from app.domain.repos.notification_repo import NotificationRepo
-from app.domain.repos.outbox_repo import OutboxRepo
 from app.domain.repos.org_repo import OrgRepo
+from app.domain.repos.outbox_repo import OutboxRepo
 from app.domain.schemas.organization import OrgSettingsUpdateIn
 from app.domain.services.errors import ConflictError, ForbiddenError, NotFoundError
 from app.domain.services.notification_service import NotificationService

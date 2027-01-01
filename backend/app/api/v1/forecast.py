@@ -1,5 +1,5 @@
 import uuid
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -37,7 +37,7 @@ async def get_forecast(
         scenarios[row.scenario.lower()].append(ForecastPoint.model_validate(row))
     return ForecastOut(
         scenarios=scenarios,
-        generated_at=datetime.now(tz=timezone.utc),
+        generated_at=datetime.now(tz=UTC),
         cash_today=result.cash_today,
         months_used=result.months_used,
         enough_data=result.enough_data,

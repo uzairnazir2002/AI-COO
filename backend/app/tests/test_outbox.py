@@ -124,6 +124,7 @@ async def test_outbox_consumer_sends_and_marks_delivered(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://u:p@localhost:5432/db")
     monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
     from importlib import reload
+
     import app.jobs.tasks.outbox as outbox_tasks
 
     outbox_tasks = reload(outbox_tasks)
@@ -175,6 +176,7 @@ async def test_outbox_consumer_retries_then_fails(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://u:p@localhost:5432/db")
     monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
     from importlib import reload
+
     import app.jobs.tasks.outbox as outbox_tasks
 
     outbox_tasks = reload(outbox_tasks)
@@ -235,6 +237,7 @@ async def test_outbox_consumer_marks_dry_run_email(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://u:p@localhost:5432/db")
     monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
     from importlib import reload
+
     import app.jobs.tasks.outbox as outbox_tasks
 
     outbox_tasks = reload(outbox_tasks)

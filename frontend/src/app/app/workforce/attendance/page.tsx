@@ -150,10 +150,10 @@ export default function WorkforceAttendancePage() {
         <div className="space-y-4">
           <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
             <div className="flex flex-wrap items-center gap-2">
-              <Input type="date" value={day} onChange={(e) => setDay(e.target.value)} className="h-10 w-full sm:w-44" />
+              <Input aria-label="Day" type="date" value={day} onChange={(e) => setDay(e.target.value)} className="h-10 w-full sm:w-44" />
               <div className="w-full sm:w-[260px]">
                 <Select value={employeeFilterId} onValueChange={setEmployeeFilterId}>
-                  <SelectTrigger><SelectValue placeholder="All employees" /></SelectTrigger>
+                  <SelectTrigger aria-label="Employee"><SelectValue placeholder="All employees" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value={ALL_EMPLOYEES_FILTER}>All employees</SelectItem>
                     {(employees.data ?? []).map((e) => (
@@ -265,7 +265,7 @@ export default function WorkforceAttendancePage() {
         <div className="space-y-4">
           <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
             <div className="flex flex-wrap items-center gap-2">
-              <Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="h-10 w-44" />
+              <Input aria-label="Month" type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="h-10 w-44" />
               <p className="text-sm text-muted-foreground">How many people were in, day by day.</p>
             </div>
             <p className="text-sm text-muted-foreground">{formatMonth(month)}</p>
@@ -389,7 +389,7 @@ function ManualEntryCard({
           <div className="grid gap-2">
             <label className="text-sm font-medium">Employee</label>
             <Select value={employeeId} onValueChange={setEmployeeId}>
-              <SelectTrigger><SelectValue placeholder="Select employee" /></SelectTrigger>
+              <SelectTrigger aria-label="Employee"><SelectValue placeholder="Select employee" /></SelectTrigger>
               <SelectContent>
                 {employees.map((e) => (
                   <SelectItem key={e.id} value={e.id}>
@@ -402,7 +402,7 @@ function ManualEntryCard({
           <div className="grid gap-2">
             <label className="text-sm font-medium">Status</label>
             <Select value={status} onValueChange={(v) => setStatus(v as (typeof ATTENDANCE_STATUSES)[number])}>
-              <SelectTrigger><SelectValue placeholder="Select status" /></SelectTrigger>
+              <SelectTrigger aria-label="Status"><SelectValue placeholder="Select status" /></SelectTrigger>
               <SelectContent>
                 {ATTENDANCE_STATUSES.map((s) => (
                   <SelectItem key={s} value={s}>
@@ -414,17 +414,17 @@ function ManualEntryCard({
           </div>
           <div className="grid gap-2">
             <label className="text-sm font-medium">Clock in (optional)</label>
-            <Input type="datetime-local" value={clockInAt} onChange={(e) => setClockInAt(e.target.value)} />
+            <Input aria-label="Clock in" type="datetime-local" value={clockInAt} onChange={(e) => setClockInAt(e.target.value)} />
           </div>
           <div className="grid gap-2">
             <label className="text-sm font-medium">Clock out (optional)</label>
-            <Input type="datetime-local" value={clockOutAt} onChange={(e) => setClockOutAt(e.target.value)} />
+            <Input aria-label="Clock out" type="datetime-local" value={clockOutAt} onChange={(e) => setClockOutAt(e.target.value)} />
           </div>
         </div>
 
         <div className="grid gap-2">
           <label className="text-sm font-medium">Notes (optional)</label>
-          <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="For example: forgot to clock in" />
+          <Input aria-label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="For example: forgot to clock in" />
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -545,20 +545,20 @@ function ShiftsPanel({
                   <div className="grid gap-3">
                     <div className="grid gap-2">
                       <label className="text-sm font-medium">Name</label>
-                      <Input value={createName} onChange={(e) => setCreateName(e.target.value)} placeholder="e.g. General" />
+                      <Input aria-label="Name" value={createName} onChange={(e) => setCreateName(e.target.value)} placeholder="e.g. General" />
                     </div>
                     <div className="grid gap-3 md:grid-cols-3">
                       <div className="grid gap-2">
                         <label className="text-sm font-medium">Start</label>
-                        <Input type="time" value={createStart} onChange={(e) => setCreateStart(e.target.value)} />
+                        <Input aria-label="Start" type="time" value={createStart} onChange={(e) => setCreateStart(e.target.value)} />
                       </div>
                       <div className="grid gap-2">
                         <label className="text-sm font-medium">End</label>
-                        <Input type="time" value={createEnd} onChange={(e) => setCreateEnd(e.target.value)} />
+                        <Input aria-label="End" type="time" value={createEnd} onChange={(e) => setCreateEnd(e.target.value)} />
                       </div>
                       <div className="grid gap-2">
                         <label className="text-sm font-medium">Minutes allowed to be late</label>
-                        <Input value={createGrace} onChange={(e) => setCreateGrace(e.target.value)} inputMode="numeric" />
+                        <Input aria-label="Minutes allowed to be late" value={createGrace} onChange={(e) => setCreateGrace(e.target.value)} inputMode="numeric" />
                       </div>
                     </div>
                   </div>
@@ -643,7 +643,7 @@ function ShiftsPanel({
                   <div className="grid gap-2">
                     <label className="text-sm font-medium">Employee</label>
                     <Select value={assignEmployeeId} onValueChange={setAssignEmployeeId}>
-                      <SelectTrigger><SelectValue placeholder="Select employee" /></SelectTrigger>
+                      <SelectTrigger aria-label="Employee"><SelectValue placeholder="Select employee" /></SelectTrigger>
                       <SelectContent>
                         {employees.map((e) => (
                           <SelectItem key={e.id} value={e.id}>
@@ -656,7 +656,7 @@ function ShiftsPanel({
                   <div className="grid gap-2">
                     <label className="text-sm font-medium">Shift</label>
                     <Select value={assignShiftId} onValueChange={setAssignShiftId}>
-                      <SelectTrigger><SelectValue placeholder="Select shift" /></SelectTrigger>
+                      <SelectTrigger aria-label="Shift"><SelectValue placeholder="Select shift" /></SelectTrigger>
                       <SelectContent>
                         {shifts.filter((s) => s.is_active).map((s) => (
                           <SelectItem key={s.id} value={s.id}>
@@ -670,11 +670,11 @@ function ShiftsPanel({
                 <div className="grid gap-3 md:grid-cols-2">
                   <div className="grid gap-2">
                     <label className="text-sm font-medium">From</label>
-                    <Input type="date" value={assignFrom} onChange={(e) => setAssignFrom(e.target.value)} />
+                    <Input aria-label="From" type="date" value={assignFrom} onChange={(e) => setAssignFrom(e.target.value)} />
                   </div>
                   <div className="grid gap-2">
                     <label className="text-sm font-medium">Until (optional)</label>
-                    <Input type="date" value={assignTo} onChange={(e) => setAssignTo(e.target.value)} />
+                    <Input aria-label="Until" type="date" value={assignTo} onChange={(e) => setAssignTo(e.target.value)} />
                   </div>
                 </div>
                 <div className="flex justify-end">
@@ -734,26 +734,26 @@ function ShiftEditForm({
       <div className="grid gap-3">
         <div className="grid gap-2">
           <label className="text-sm font-medium">Name</label>
-          <Input value={name} onChange={(e) => setName(e.target.value)} />
+          <Input aria-label="Name" value={name} onChange={(e) => setName(e.target.value)} />
         </div>
         <div className="grid gap-3 md:grid-cols-3">
           <div className="grid gap-2">
             <label className="text-sm font-medium">Start</label>
-            <Input type="time" value={start} onChange={(e) => setStart(e.target.value)} />
+            <Input aria-label="Start" type="time" value={start} onChange={(e) => setStart(e.target.value)} />
           </div>
           <div className="grid gap-2">
             <label className="text-sm font-medium">End</label>
-            <Input type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+            <Input aria-label="End" type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
           </div>
           <div className="grid gap-2">
             <label className="text-sm font-medium">Minutes allowed to be late</label>
-            <Input value={grace} onChange={(e) => setGrace(e.target.value)} inputMode="numeric" />
+            <Input aria-label="Minutes allowed to be late" value={grace} onChange={(e) => setGrace(e.target.value)} inputMode="numeric" />
           </div>
         </div>
         <div className="grid gap-2">
           <label className="text-sm font-medium">Status</label>
           <Select value={active} onValueChange={setActive}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Status"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="true">In use</SelectItem>
               <SelectItem value="false">Not in use</SelectItem>

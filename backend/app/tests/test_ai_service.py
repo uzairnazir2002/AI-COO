@@ -3,8 +3,8 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from app.domain.services.ai_service import AIService
 from app.domain.schemas.ai import AISummaryResponse
+from app.domain.services.ai_service import AIService
 from app.infra import ai_client
 
 

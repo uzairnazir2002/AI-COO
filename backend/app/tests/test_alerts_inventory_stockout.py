@@ -19,7 +19,7 @@ async def test_inventory_stockout_detection_creates_high_risk_alert(monkeypatch)
         captured.append(alert)
         return 1
 
-    async def fake_forecast(self, **_kwargs):  # noqa: ARG001
+    async def fake_forecast(self, **_kwargs):
         return {
             "items": [
                 {

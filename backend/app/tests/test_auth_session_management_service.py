@@ -1,6 +1,6 @@
-from datetime import datetime, timedelta, timezone
-from types import SimpleNamespace
 import uuid
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -14,9 +14,9 @@ class _FakeAuthRepo:
             id=uuid.uuid4(),
             user_id=user_id,
             refresh_token_hash="h1",
-            created_at=datetime.now(timezone.utc),
-            expires_at=datetime.now(timezone.utc) + timedelta(days=1),
-            last_used_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
+            expires_at=datetime.now(UTC) + timedelta(days=1),
+            last_used_at=datetime.now(UTC),
             user_agent="ua1",
             ip_address="127.0.0.1",
             is_revoked=False,
@@ -25,9 +25,9 @@ class _FakeAuthRepo:
             id=uuid.uuid4(),
             user_id=user_id,
             refresh_token_hash="h2",
-            created_at=datetime.now(timezone.utc),
-            expires_at=datetime.now(timezone.utc) + timedelta(days=1),
-            last_used_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
+            expires_at=datetime.now(UTC) + timedelta(days=1),
+            last_used_at=datetime.now(UTC),
             user_agent="ua2",
             ip_address="127.0.0.2",
             is_revoked=False,

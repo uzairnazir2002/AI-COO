@@ -1,3 +1,5 @@
+import pytest
+
 from app.utils.csv_import import parse_csv
 
 
@@ -27,11 +29,8 @@ def test_csv_type_alias_income_and_cost_supported():
 def test_csv_missing_required_mapped_column_raises():
     content = b"when,amount,type,category\n2026-03-01,100.00,EXPENSE,Ops"
     mapping = {"date": "date", "amount": "amount", "type": "type", "category": "category"}
-    try:
+    with pytest.raises(ValueError, match="Mapped columns not found"):
         parse_csv(content, mapping, 1024 * 1024)
-        assert False, "expected ValueError"
-    except ValueError as exc:
-        assert "Mapped columns not found" in str(exc)
 
 
 def test_csv_optional_location_mapping_is_supported():

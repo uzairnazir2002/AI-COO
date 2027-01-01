@@ -227,6 +227,7 @@ export const beatScheduleSchema = z.object({
 });
 
 export const systemStatusSchema = z.object({
+  can_control_schedules: z.boolean().default(false),
   scheduler: z.array(beatScheduleSchema),
   system_jobs: z.array(jobSchema),
   system_job_total: z.number(),

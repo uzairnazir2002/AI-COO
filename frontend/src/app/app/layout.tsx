@@ -13,7 +13,7 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
 
   if (loading) {
     return (
-      <div className="mx-auto mt-20 max-w-5xl space-y-4 px-4">
+      <div className="mx-auto max-w-5xl pt-20 space-y-4 px-4">
         <Skeleton className="h-10 w-72" />
         <Skeleton className="h-40 w-full" />
         <Skeleton className="h-64 w-full" />

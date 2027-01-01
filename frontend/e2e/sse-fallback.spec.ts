@@ -1,7 +1,6 @@
 import { expect, test } from "./fixtures/auth";
 
 test("SSE fallback activates and recovers to live", async ({ page, authenticatedPage }) => {
-  test.skip(process.env.E2E_SSE !== "1", "SSE fallback spec runs only when E2E_SSE=1");
   await authenticatedPage;
 
   let forceFail = true;

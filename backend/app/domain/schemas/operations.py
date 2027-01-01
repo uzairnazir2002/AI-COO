@@ -40,6 +40,7 @@ class BeatScheduleItemOut(BaseModel):
 
 
 class SystemStatusOut(BaseModel):
+    can_control_schedules: bool = False
     scheduler: list[BeatScheduleItemOut]
     system_jobs: list[JobOut]
     system_job_total: int

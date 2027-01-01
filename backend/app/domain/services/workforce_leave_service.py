@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 from app.domain.models.workforce_leave_balance import WorkforceLeaveBalance
@@ -307,7 +307,7 @@ class WorkforceLeaveService:
 
         request.status = decision
         request.reviewed_by_user_id = actor_user_id
-        request.reviewed_at = datetime.now(tz=timezone.utc)
+        request.reviewed_at = datetime.now(tz=UTC)
         request.reviewer_note = note
         await self.leave_request_repo.update(request)
 
@@ -317,7 +317,9 @@ class WorkforceLeaveService:
             while cursor <= request.end_date:
                 row = await self.attendance_repo.get_record_for_date(org_id=org_id, employee_id=request.employee_id, work_date=cursor)
                 if row is None:
-                    from app.domain.models.workforce_attendance_record import WorkforceAttendanceRecord
+                    from app.domain.models.workforce_attendance_record import (
+                        WorkforceAttendanceRecord,
+                    )
 
                     row = WorkforceAttendanceRecord(
                         org_id=org_id,

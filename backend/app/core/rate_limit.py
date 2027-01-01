@@ -2,7 +2,7 @@ import time
 
 from fastapi import HTTPException, Request
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.infra.cache import redis_client
 
 _WINDOW_SECONDS = 60
@@ -24,7 +24,11 @@ def _count_locally(key: str) -> int:
 
 
 async def enforce_auth_rate_limit(request: Request, action: str, per_minute: int | None = None) -> None:
-    limit = per_minute or get_settings().rate_limit_per_minute
+    settings = get_settings()
+    limit = per_minute or settings.rate_limit_per_minute
+    if settings.env == "development" and settings.rate_limit_per_minute > Settings.model_fields["rate_limit_per_minute"].default:
+        # Automated browser tests sign in far more often than a person. Raising the setting on purpose lifts every limit.
+        limit = max(limit, settings.rate_limit_per_minute)
     ip = request.client.host if request.client else "unknown"
     key = f"rl:auth:{action}:{ip}"
     try:

@@ -1,8 +1,8 @@
-from datetime import date, datetime, timezone
+import uuid
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from importlib import reload
 from types import SimpleNamespace
-import uuid
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -58,7 +58,7 @@ def test_leave_decision_emits_notification(monkeypatch):
     monkeypatch.setattr(leave_module, "get_org_context", _fake_ctx_dep("OWNER"))
     monkeypatch.setattr(leave_module, "AuditRepo", _FakeAuditRepo)
 
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
     row = SimpleNamespace(
         id=uuid.uuid4(),
         org_id=uuid.uuid4(),
@@ -118,7 +118,7 @@ def test_payroll_mark_paid_emits_notification(monkeypatch):
     monkeypatch.setattr(payroll_module, "AlertRefreshService", FakeAlertRefreshService)
     monkeypatch.setattr(payroll_module, "cache_delete_prefix", ignore_cache_delete)
 
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
     period = SimpleNamespace(
         id=uuid.uuid4(),
         org_id=uuid.uuid4(),
@@ -178,10 +178,10 @@ def test_hr_checklist_done_emits_notification(monkeypatch):
         details=None,
         due_date=None,
         is_done=True,
-        completed_at=datetime.now(tz=timezone.utc),
+        completed_at=datetime.now(tz=UTC),
         completed_by_user_id=uuid.uuid4(),
-        created_at=datetime.now(tz=timezone.utc),
-        updated_at=datetime.now(tz=timezone.utc),
+        created_at=datetime.now(tz=UTC),
+        updated_at=datetime.now(tz=UTC),
     )
 
     class _Svc:

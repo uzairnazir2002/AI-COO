@@ -1,6 +1,6 @@
-import uuid
 import hashlib
-from datetime import datetime, timezone
+import uuid
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
@@ -16,7 +16,7 @@ class FakeOutboxRepo:
 
     async def list_events(self, **kwargs):
         self.args = kwargs
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         item = SimpleNamespace(
             id=uuid.uuid4(),
             org_id=kwargs["org_id"],
@@ -35,7 +35,7 @@ class FakeOutboxRepo:
         return [item], 1
 
     async def by_id(self, event_id):
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         org_id = self.args["org_id"] if self.args else uuid.uuid4()
         return SimpleNamespace(
             id=event_id,
@@ -65,7 +65,7 @@ class FakeJobRepo:
         self.db = db
 
     async def list_system_jobs(self, **kwargs):
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         item = SimpleNamespace(
             id=uuid.uuid4(),
             org_id=None,
@@ -92,7 +92,7 @@ class FakeJobRepo:
         return 3
 
     async def oldest_active_created_at(self, _org_id):
-        return datetime.now(timezone.utc)
+        return datetime.now(UTC)
 
     async def by_id(self, job_id):
         return SimpleNamespace(
@@ -116,7 +116,7 @@ class FakeDeadLetterRepo:
         return 2
 
     async def list_events(self, **kwargs):
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         self.item = SimpleNamespace(
             id=uuid.uuid4(),
             org_id=kwargs["org_id"],
@@ -142,7 +142,7 @@ class FakeDeadLetterRepo:
         return {"OPEN": 1}
 
     async def by_id(self, dead_letter_id):
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         return SimpleNamespace(
             id=dead_letter_id,
             org_id=self.db.org_id if hasattr(self.db, "org_id") else uuid.uuid4(),
@@ -178,6 +178,7 @@ def admin_module(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://u:p@localhost:5432/db")
     monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
     from importlib import reload
+
     import app.api.v1.admin as admin
 
     return reload(admin)
@@ -226,7 +227,55 @@ def test_admin_outbox_endpoint(monkeypatch, admin_module):
     assert body["items"][0]["event_type"] == "email.send"
 
 
+def _server_admins(monkeypatch, emails):
+    from app.api import deps
+
+    monkeypatch.setattr(deps, "get_settings", lambda: SimpleNamespace(server_admin_emails=emails))
+
+
+@pytest.mark.parametrize("action", ["pause", "resume", "run"])
+def test_owning_a_business_gives_no_control_over_shared_jobs(monkeypatch, admin_module, action):
+    org_id = uuid.uuid4()
+    client = TestClient(_app_with_overrides(monkeypatch, admin_module, "OWNER", org_id))
+    url = f"/api/v1/admin/schedules/weekly-reports/{action}?org_id={org_id}"
+
+    for emails in ("", "someone-else@example.com"):
+        _server_admins(monkeypatch, emails)
+        assert client.post(url).status_code == 403
+
+
+def test_server_admin_can_pause_only_schedules_that_exist(monkeypatch, admin_module):
+    class FakeScheduleRepo:
+        def __init__(self, _db):
+            pass
+
+        async def set_paused(self, name, paused):
+            return SimpleNamespace(name=name, paused=paused)
+
+    monkeypatch.setattr(admin_module, "ScheduleRepo", FakeScheduleRepo)
+    _server_admins(monkeypatch, "boss@example.com, Owner@Example.com")
+    org_id = uuid.uuid4()
+    client = TestClient(_app_with_overrides(monkeypatch, admin_module, "OWNER", org_id))
+
+    res = client.post(f"/api/v1/admin/schedules/weekly-reports/pause?org_id={org_id}")
+    assert res.json() == {"ok": True, "name": "weekly-reports", "paused": True}
+    assert client.post(f"/api/v1/admin/schedules/made-up/pause?org_id={org_id}").status_code == 404
+
+
+def test_system_status_hides_shared_jobs_from_business_owners(monkeypatch, admin_module):
+    monkeypatch.setattr(admin_module, "OutboxRepo", FakeOutboxRepo)
+    monkeypatch.setattr(admin_module, "JobRepo", FakeJobRepo)
+    _server_admins(monkeypatch, "")
+    org_id = uuid.uuid4()
+    body = TestClient(_app_with_overrides(monkeypatch, admin_module, "OWNER", org_id)).get(
+        f"/api/v1/admin/system-status?org_id={org_id}"
+    ).json()
+    assert body["can_control_schedules"] is False
+    assert body["system_jobs"] == []
+
+
 def test_admin_system_status_endpoint(monkeypatch, admin_module):
+    _server_admins(monkeypatch, "owner@example.com")
     monkeypatch.setattr(admin_module, "OutboxRepo", FakeOutboxRepo)
     monkeypatch.setattr(admin_module, "JobRepo", FakeJobRepo)
     org_id = uuid.uuid4()
@@ -320,7 +369,7 @@ def test_admin_audit_export_endpoint(monkeypatch, admin_module):
             pass
 
         async def list_export_events(self, **_kwargs):
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             return [
                 SimpleNamespace(
                     id=uuid.uuid4(),
@@ -370,7 +419,7 @@ def test_admin_rotate_org_pii_endpoint(monkeypatch, admin_module):
 
 def test_admin_deletion_requests_endpoint(monkeypatch, admin_module):
     org_id = uuid.uuid4()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     request_id = uuid.uuid4()
 
     class _FakePrivacyService:
@@ -427,7 +476,7 @@ def test_admin_dead_letter_replay_endpoint(monkeypatch, admin_module):
 
     class _ReplayDeadLetterRepo(FakeDeadLetterRepo):
         async def by_id(self, dead_letter_id):
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             return SimpleNamespace(
                 id=dead_letter_id,
                 org_id=fake_outbox.args["org_id"],

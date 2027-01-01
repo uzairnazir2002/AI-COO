@@ -342,6 +342,7 @@ export function AdminConsolePage() {
             toast.toast({ title: "Outbox event re-queued", description: "The worker can pick it up on the next cycle.", variant: "success" });
           }}
           scheduler={systemStatus.data?.scheduler ?? []}
+          canControlSchedules={systemStatus.data?.can_control_schedules ?? false}
           systemJobs={systemStatus.data?.system_jobs ?? []}
           onResumeSchedule={async (name) => {
             await resumeSchedule.mutateAsync(name);

@@ -1,5 +1,4 @@
 import uuid
-
 from datetime import datetime
 
 from sqlalchemy import func, or_, select

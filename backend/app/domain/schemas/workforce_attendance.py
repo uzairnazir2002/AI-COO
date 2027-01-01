@@ -4,7 +4,6 @@ from decimal import Decimal
 
 from pydantic import BaseModel, Field
 
-
 VALID_ATTENDANCE_STATUSES = {
     "PRESENT",
     "ABSENT",

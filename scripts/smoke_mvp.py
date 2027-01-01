@@ -3,12 +3,12 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import time
 import uuid
 from datetime import date, timedelta
 from pathlib import Path
 
 import httpx
-import time
 
 
 def _mutating_headers(

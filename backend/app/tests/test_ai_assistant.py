@@ -19,8 +19,8 @@ from app.domain.repos.ai_chat_repo import AIChatRepo
 from app.domain.repos.org_repo import OrgRepo
 from app.domain.services import ai_action_service
 from app.domain.services.ai_action_service import AIActionService
-from app.domain.services.ai_chat_service import AIChatService
 from app.domain.services.ai_assistant import month_in_question
+from app.domain.services.ai_chat_service import AIChatService
 from app.domain.services.ai_lookups import AILookups, period_before
 from app.domain.services.ai_number_check import unverified_numbers
 from app.domain.services.ai_usage_service import AIUsageService
