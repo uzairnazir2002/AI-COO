@@ -1,9 +1,9 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useToast } from "@/components/common/use-toast";
-import { api } from "@/lib/api/client";
+import { api, ApiError } from "@/lib/api/client";
 import { apiPaths } from "@/lib/api/endpoints";
 import {
   registerOutSchema,
@@ -54,10 +54,31 @@ export function useRegister() {
   });
 }
 
+/** The account exists, but the code from the email was never entered. */
+export function isNotConfirmed(error: unknown) {
+  return error instanceof ApiError && (error.details as { code?: string } | undefined)?.code === "account_not_confirmed";
+}
+
+/** A copy of the app that sends no real emails gives the code here instead. Always empty on a live site. */
+export function useLocalConfirmationCode(email: string) {
+  return useQuery({
+    queryKey: ["local-confirmation-code", email],
+    enabled: email.includes("@"),
+    retry: false,
+    staleTime: 0,
+    queryFn: async () => {
+      const health = await api<{ emails_off?: boolean }>(apiPaths.health, { skipAuth: true });
+      if (!health.emails_off) return { emailsOff: false, code: null };
+      const found = await api<{ code?: string | null }>(apiPaths.localConfirmationCode(email), { skipAuth: true });
+      return { emailsOff: true, code: found.code ?? null };
+    },
+  });
+}
+
 export function useConfirmRegistration() {
   const toast = useToast();
   return useMutation({
-    mutationFn: async (payload: { token?: string; code?: string; email?: string; password?: string }) =>
+    mutationFn: async (payload: { token?: string; code?: string; email?: string; password?: string; new_password?: string }) =>
       api<RegisterOutResponse>(apiPaths.confirm, {
         method: "POST",
         body: JSON.stringify(payload),
@@ -84,6 +105,7 @@ export function useAcceptInvite() {
 
 export function useResendConfirmation() {
   const toast = useToast();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (payload: { email: string }) =>
       api<ResendConfirmationResponse>(apiPaths.resendConfirmation, {
@@ -92,6 +114,9 @@ export function useResendConfirmation() {
         skipAuth: true,
         schema: resendConfirmationSchema,
       }),
-    onSuccess: (data) => toast.toast({ title: "Request received", description: data.message }),
+    onSuccess: async (data) => {
+      await queryClient.invalidateQueries({ queryKey: ["local-confirmation-code"] });
+      toast.toast({ title: "Request received", description: data.message });
+    },
   });
 }

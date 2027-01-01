@@ -3,6 +3,7 @@ export const apiPaths = {
   login: "/api/v1/auth/login",
   demo: "/api/v1/auth/demo",
   confirm: "/api/v1/auth/confirm",
+  localConfirmationCode: (email: string) => `/api/v1/auth/dev/confirmation-token?email=${encodeURIComponent(email)}`,
   resendConfirmation: "/api/v1/auth/resend-confirmation",
   inviteAccept: "/api/v1/auth/invite/accept",
   refresh: "/api/v1/auth/refresh",

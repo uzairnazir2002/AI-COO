@@ -60,6 +60,7 @@ from app.domain.services.privacy_service import PrivacyService
 
 router = APIRouter()
 _CONFIRM_TOKEN_RE = re.compile(r"(?:token=|token:\n)([A-Za-z0-9_-]+)")
+_CONFIRM_CODE_RE = re.compile(r"confirmation code: (\d{6})")
 
 
 def _set_auth_cookies(response: Response, access_token: str, refresh_token: str) -> None:
@@ -277,7 +278,9 @@ async def confirm(request: Request, body: ConfirmIn, db: AsyncSession = Depends(
         user = await svc.accept_invite(body.token, body.password)
     else:
         try:
-            user = await svc.confirm_registration(token=body.token, code=body.code, email=body.email)
+            user = await svc.confirm_registration(
+                token=body.token, code=body.code, email=body.email, new_password=body.new_password
+            )
         except UnauthorizedError as exc:
             if body.code and body.email:
                 await svc.register_invalid_code_attempt(email=str(body.email), code=body.code)
@@ -303,8 +306,8 @@ async def dev_confirmation_token(
     email: str = Query(...),
     db: AsyncSession = Depends(get_db),
 ):
-    settings = get_settings()
-    if settings.env != "development":
+    """The code from the last email, for a copy of the app that sends no real emails."""
+    if not get_settings().emails_off:
         raise HTTPException(status_code=404, detail="Not found")
 
     rows = await db.execute(
@@ -320,9 +323,11 @@ async def dev_confirmation_token(
         to_email = str(payload.get("to", "")).strip().lower()
         if to_email != email_lower:
             continue
-        token = _extract_confirmation_token(str(payload.get("body", "")))
+        text = str(payload.get("body", ""))
+        token = _extract_confirmation_token(text)
         if token:
-            return DevConfirmationTokenOut(email=email_lower, token=token, found=True)
+            code = _CONFIRM_CODE_RE.search(text)
+            return DevConfirmationTokenOut(email=email_lower, token=token, code=code and code.group(1), found=True)
 
     return DevConfirmationTokenOut(email=email_lower, token=None, found=False)
 

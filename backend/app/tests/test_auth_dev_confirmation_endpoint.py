@@ -40,6 +40,7 @@ def test_dev_confirmation_token_returns_latest_token(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://u:p@localhost:5432/db")
     monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
     monkeypatch.setenv("ENV", "development")
+    monkeypatch.setenv("EMAIL_DRY_RUN", "true")
 
     from app.core.config import get_settings
 
@@ -57,7 +58,7 @@ def test_dev_confirmation_token_returns_latest_token(monkeypatch):
         SimpleNamespace(
             payload={
                 "to": "owner@example.com",
-                "body": "Confirm your account with this token:\nowner-token-123\n\nCall POST /api/v1/auth/confirm.",
+                "body": "Confirm your account with this token:\nowner-token-123\n\nOr use this 6-digit confirmation code: 123456\n\nCall POST /api/v1/auth/confirm.",
             }
         ),
     ]
@@ -68,6 +69,7 @@ def test_dev_confirmation_token_returns_latest_token(monkeypatch):
     body = res.json()
     assert body["found"] is True
     assert body["token"] == "owner-token-123"
+    assert body["code"] == "123456"
 
     get_settings.cache_clear()
 
@@ -85,5 +87,21 @@ def test_dev_confirmation_token_hidden_outside_development(monkeypatch, producti
     client = TestClient(_build_app(auth_module, []))
     res = client.get("/api/v1/auth/dev/confirmation-token?email=owner@example.com")
     assert res.status_code == 404
+
+    get_settings.cache_clear()
+
+
+def test_dev_confirmation_token_hidden_when_real_emails_are_sent(monkeypatch):
+    monkeypatch.setenv("ENV", "development")
+    monkeypatch.setenv("EMAIL_DRY_RUN", "false")
+
+    from app.core.config import get_settings
+
+    get_settings.cache_clear()
+    import app.api.v1.auth as auth_module
+
+    auth_module = reload(auth_module)
+    client = TestClient(_build_app(auth_module, []))
+    assert client.get("/api/v1/auth/dev/confirmation-token?email=owner@example.com").status_code == 404
 
     get_settings.cache_clear()

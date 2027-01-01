@@ -44,9 +44,7 @@ docker compose up --build
 Open <http://localhost:3000> and press **Try the live demo**. You get your own copy of a made-up cleaning company with a
 year of history, and no account is needed. Or create an account to start empty.
 
-Emails are not sent in development. To confirm a new account, open
-`http://localhost:8000/api/v1/auth/dev/confirmation-token?email=YOUR_EMAIL`, copy the token, and on the
-confirmation page paste it under "I have a long code from a link".
+Emails are not sent in development, so the confirmation page shows you the code.
 
 **Port already in use?** Change the ports at the top of `.env`, then run the last command again.
 

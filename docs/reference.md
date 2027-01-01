@@ -221,7 +221,7 @@ PII Fernet keyring entries are `key-id:<valid-fernet-key>`. Empty keyring passes
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-Development confirmation helper GET /api/v1/auth/dev/confirmation-token?email=... is ENV=development-only. Invite response token exposure defaults true; disable for production and configure delivery. See [secret hygiene](operations/secret_hygiene_checklist.md) and [privacy](operations/privacy_deletion.md).
+Development confirmation helper GET /api/v1/auth/dev/confirmation-token?email=... works only with ENV=development and EMAIL_DRY_RUN=true; the confirmation page uses it to show the code. Invite response token exposure defaults true; disable for production and configure delivery. See [secret hygiene](operations/secret_hygiene_checklist.md) and [privacy](operations/privacy_deletion.md).
 
 ## Confirmation and email delivery
 

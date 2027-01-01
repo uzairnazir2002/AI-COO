@@ -135,6 +135,11 @@ class Settings(BaseSettings):
         return self
 
     @property
+    def emails_off(self) -> bool:
+        """A copy for development that sends no real emails, so it may show the sign-up code on the page."""
+        return self.env == "development" and self.email_dry_run
+
+    @property
     def is_local(self) -> bool:
         return self.env.strip().lower() in {"development", "test"}
 

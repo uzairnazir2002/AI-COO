@@ -27,7 +27,7 @@ from app.domain.repos.auth_repo import AuthRepo
 from app.domain.repos.org_repo import OrgRepo
 from app.domain.repos.outbox_repo import OutboxRepo
 from app.domain.schemas.auth import SessionOut, TokenOut
-from app.domain.services.errors import ConflictError, UnauthorizedError
+from app.domain.services.errors import AccountNotConfirmedError, ConflictError, UnauthorizedError
 from app.utils.time import utc_now
 
 
@@ -112,8 +112,10 @@ class AuthService:
 
     async def register(self, email: str, password: str):
         existing = await self.auth_repo.get_user_by_email(email.lower())
+        if existing and not existing.is_active:
+            raise AccountNotConfirmedError("This email still needs to be confirmed")
         if existing:
-            raise ConflictError("Email already exists")
+            raise ConflictError("This email already has an account. Sign in instead.")
         user = await self.auth_repo.create_user(email=email, password_hash=hash_password(password), is_active=False)
         await self._issue_confirmation_token(user_id=user.id, email=email, dedupe_suffix="register")
         await self.audit_repo.log(user.id, None, "auth.register", "user", str(user.id), {"email": email.lower()})
@@ -142,8 +144,10 @@ class AuthService:
         mfa_recovery_code: str | None = None,
     ) -> TokenOut:
         user = await self.auth_repo.get_user_by_email(email.lower())
-        if not user or not user.is_active or not verify_password(password, user.password_hash):
+        if not user or not verify_password(password, user.password_hash):
             raise UnauthorizedError("Invalid credentials")
+        if not user.is_active:
+            raise AccountNotConfirmedError("Confirm your email before you sign in")
         await self._verify_mfa(user=user, mfa_code=mfa_code, mfa_recovery_code=mfa_recovery_code)
         if not user.mfa_enabled:
             owner_orgs = await self.org_repo.owner_org_ids_requiring_mfa(user.id)
@@ -291,7 +295,14 @@ class AuthService:
         )
         return user
 
-    async def confirm_registration(self, *, token: str | None = None, email: str | None = None, code: str | None = None):
+    async def confirm_registration(
+        self,
+        *,
+        token: str | None = None,
+        email: str | None = None,
+        code: str | None = None,
+        new_password: str | None = None,
+    ):
         if token:
             rec = await self.auth_repo.get_confirmation_token(_h(token))
             now = utc_now()
@@ -320,6 +331,9 @@ class AuthService:
             max_attempts = int(rec.code_max_attempts or get_settings().auth_confirmation_max_attempts)
             if attempts >= max_attempts:
                 raise UnauthorizedError("Confirmation code attempts exceeded")
+            if new_password and not user.is_active:
+                # Somebody who signed up twice. The code proves the email is theirs, so their latest password counts.
+                user.password_hash = hash_password(new_password)
             user.is_active = True
             await self.auth_repo.save_user(user)
             await self.auth_repo.mark_confirmation_token_used(rec)

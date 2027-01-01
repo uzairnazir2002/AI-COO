@@ -272,7 +272,7 @@ export const test = base.extend<Fixtures>({
     }
 
     let login = await loginWithBackoff(page, email, password);
-    if (!login.ok() && [400, 401].includes(login.status())) {
+    if (!login.ok() && [400, 401, 409].includes(login.status())) {
       const confirmed = await confirmAccountIfNeeded(page, email);
       if (confirmed) {
         login = await loginWithBackoff(page, email, password);

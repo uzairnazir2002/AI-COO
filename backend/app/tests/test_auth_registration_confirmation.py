@@ -3,7 +3,9 @@ from datetime import timedelta
 
 import pytest
 
+from app.core.security import hash_password, verify_password
 from app.domain.services.auth_service import AuthService, UnauthorizedError, _h
+from app.domain.services.errors import AccountNotConfirmedError, ConflictError
 from app.utils.time import utc_now
 
 
@@ -179,3 +181,47 @@ async def test_resend_confirmation_creates_new_outbox_event_for_inactive_user():
     assert len(outbox_repo.events) == 1
     assert outbox_repo.events[0]["payload"]["to"] == "owner@example.com"
     assert "auth.confirm.resend" in audit_repo.actions
+
+
+def _service():
+    auth_repo, outbox_repo = _FakeAuthRepo(), _FakeOutboxRepo()
+    return AuthService(auth_repo, _FakeOrgRepo(), _FakeAuditRepo(), outbox_repo), auth_repo  # type: ignore[arg-type]
+
+
+async def test_signing_up_again_says_whether_the_email_still_needs_confirming():
+    svc, _ = _service()
+    user = await svc.register("owner@example.com", "First-password1")
+
+    with pytest.raises(AccountNotConfirmedError) as not_confirmed:
+        await svc.register("owner@example.com", "Second-password2")
+    assert not_confirmed.value.code == "account_not_confirmed"
+    assert verify_password("First-password1", user.password_hash)  # nobody can change it without the code
+
+    user.is_active = True
+    with pytest.raises(ConflictError) as taken:
+        await svc.register("owner@example.com", "Second-password2")
+    assert taken.value.code is None
+
+
+@pytest.mark.parametrize(("was_active", "expected"), [(False, "Second-password2"), (True, "First-password1")])
+async def test_code_sets_the_latest_password_only_for_an_unconfirmed_account(was_active, expected):
+    svc, repo = _service()
+    user = await repo.create_user("owner@example.com", hash_password("First-password1"), is_active=was_active)
+    token = await repo.create_confirmation_token(
+        user.id, "token", utc_now() + timedelta(hours=1), code_hash=_h("123456"), code_expires_at=utc_now() + timedelta(minutes=5)
+    )
+
+    await svc.confirm_registration(email="owner@example.com", code="123456", new_password="Second-password2")
+
+    assert user.is_active and token.used_at
+    assert verify_password(expected, user.password_hash)
+
+
+async def test_sign_in_asks_for_the_code_only_after_the_right_password():
+    svc, _ = _service()
+    await svc.register("owner@example.com", "First-password1")
+
+    with pytest.raises(AccountNotConfirmedError):
+        await svc.login("owner@example.com", "First-password1", None)  # type: ignore[arg-type]
+    with pytest.raises(UnauthorizedError):
+        await svc.login("owner@example.com", "Wrong-password1", None)  # type: ignore[arg-type]
