@@ -1,7 +1,7 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,6 +21,10 @@ class IdempotencyRepo:
         idempotency_key: str,
         now: datetime,
     ) -> IdempotencyKey | None:
+        # Two identical requests arriving together must not both run: the second waits here
+        # until the first commits, then sees its stored response.
+        scope = f"{org_id}:{user_id}:{endpoint}:{idempotency_key}"
+        await self.db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(scope, 0))))
         return await self.db.scalar(
             select(IdempotencyKey).where(
                 IdempotencyKey.org_id == org_id,
@@ -60,6 +64,7 @@ class IdempotencyRepo:
                 "status_code": status_code,
                 "response_json": response_json,
                 "expires_at": expires_at,
+                "updated_at": datetime.now(tz=timezone.utc),
             },
         )
         await self.db.execute(stmt)

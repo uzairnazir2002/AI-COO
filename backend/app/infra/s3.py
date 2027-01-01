@@ -8,7 +8,7 @@ def s3_client():
     s = get_settings()
     return boto3.client(
         "s3",
-        endpoint_url=f"http://{s.minio_endpoint}",
+        endpoint_url=f"{'https' if s.minio_secure else 'http'}://{s.minio_endpoint}",
         aws_access_key_id=s.minio_access_key,
         aws_secret_access_key=s.minio_secret_key,
         region_name="us-east-1",

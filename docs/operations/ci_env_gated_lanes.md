@@ -17,7 +17,6 @@ The following CI jobs are intentionally gated by repository variables and/or sec
 
 - `PLAID_CLIENT_ID`
 - `PLAID_SECRET`
-- `PLAID_WEBHOOK_SECRET` (recommended)
 
 ### AI live lane
 

@@ -259,11 +259,10 @@ async def billing_webhook(request: Request, db: AsyncSession = Depends(get_db)):
     settings = get_app_settings()
     payload = await request.body()
     signature = request.headers.get("stripe-signature")
+    if not settings.stripe_webhook_secret:
+        raise HTTPException(status_code=400, detail="Stripe webhooks are not configured")
     try:
-        if settings.stripe_webhook_secret:
-            event = stripe.Webhook.construct_event(payload=payload, sig_header=signature, secret=settings.stripe_webhook_secret)
-        else:
-            event = stripe.Event.construct_from(await request.json(), settings.stripe_secret_key)
+        event = stripe.Webhook.construct_event(payload=payload, sig_header=signature, secret=settings.stripe_webhook_secret)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Invalid webhook: {exc}") from exc
 

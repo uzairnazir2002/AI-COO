@@ -67,10 +67,11 @@ class AIChatService:
         *,
         org_id: uuid.UUID,
         session_id: uuid.UUID,
+        only_created_by: uuid.UUID | None = None,
         limit: int = 100,
     ) -> tuple[AIChatSession, list[AIChatMessage]]:
         session = await self.chat_repo.get_session(org_id=org_id, session_id=session_id)
-        if session is None:
+        if session is None or only_created_by not in {None, session.created_by_user_id}:
             raise NotFoundError("AI chat session not found")
         messages = await self.chat_repo.list_messages(org_id=org_id, session_id=session_id, limit=limit)
         return session, messages
@@ -84,9 +85,10 @@ class AIChatService:
         message: str,
         from_date,
         to_date,
+        include_pay: bool = False,
     ) -> AIChatMessage:
         session = await self.chat_repo.get_session(org_id=org_id, session_id=session_id)
-        if session is None:
+        if session is None or not (include_pay or session.created_by_user_id == actor_user_id):
             raise NotFoundError("AI chat session not found")
 
         now = datetime.now(tz=timezone.utc)
@@ -113,6 +115,8 @@ class AIChatService:
             wf = WorkforceIntelligenceService(self._db)
             dash = await wf.dashboard_intelligence(org_id=org_id, as_of=to_date)
             rep = await wf.reports_summary(org_id=org_id, from_date=from_date, to_date=to_date)
+            if not include_pay:
+                rep = rep.without_pay()
             metrics["workforce"] = {
                 "dashboard": dash.model_dump(mode="json"),
                 "reports": rep.model_dump(mode="json"),

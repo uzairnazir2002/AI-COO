@@ -27,7 +27,7 @@ from app.domain.schemas.integrations import (
     StripeConnectOut,
 )
 from app.domain.services.bank_integration_service import BankIntegrationService
-from app.domain.services.bank_provider import verify_plaid_webhook_signature
+from app.domain.services.bank_provider import verify_plaid_webhook
 from app.domain.services.payment_integration_service import PaymentIntegrationService
 from app.jobs.tasks.banks import sync_bank_connection
 
@@ -194,12 +194,12 @@ async def enqueue_bank_sync(
 @router.post("/banks/plaid/webhook")
 async def plaid_webhook(
     request: Request,
-    plaid_signature: str | None = Header(default=None, alias="X-Plaid-Signature"),
+    plaid_verification: str | None = Header(default=None, alias="Plaid-Verification"),
     db: AsyncSession = Depends(get_db),
 ):
     settings = get_settings()
     payload = await request.body()
-    if not verify_plaid_webhook_signature(payload, plaid_signature, settings.plaid_webhook_secret):
+    if not await verify_plaid_webhook(payload, plaid_verification, settings):
         raise HTTPException(status_code=401, detail="Invalid Plaid webhook signature")
     body = await request.json()
     item_id = body.get("item_id")

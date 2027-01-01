@@ -23,7 +23,7 @@ from app.domain.schemas.workforce_payroll import (
     WorkforcePayslipPreviewOut,
 )
 from app.domain.services.errors import NotFoundError
-from app.domain.services.workforce_access_policy import build_workforce_access_scope
+from app.domain.services.workforce_access_policy import build_workforce_access_scope, can_view_pay
 from app.domain.services.notification_service import NotificationService
 from app.domain.services.workforce_payslip_pdf import build_workforce_payslip_pdf_bytes
 from app.domain.services.workforce_payroll_service import WorkforcePayrollService
@@ -42,7 +42,7 @@ def _assert_owner_role(role: str) -> None:
 
 
 def _redact_entry_out(entry: WorkforcePayrollEntryOut, role: str) -> WorkforcePayrollEntryOut:
-    if role in {"OWNER", "EDITOR"}:
+    if can_view_pay(role):
         return entry
     return entry.model_copy(
         update={

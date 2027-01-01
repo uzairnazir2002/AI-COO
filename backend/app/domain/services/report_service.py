@@ -151,7 +151,8 @@ class ReportService:
 
         wf = WorkforceIntelligenceService(db)
         dash = await wf.dashboard_intelligence(org_id=org_id, as_of=week_end)
-        rep = await wf.reports_summary(org_id=org_id, from_date=week_start, to_date=week_end)
+        # Every member can download reports, so pay amounts must never reach the AI text in them.
+        rep = (await wf.reports_summary(org_id=org_id, from_date=week_start, to_date=week_end)).without_pay()
         ai_payload = {
             "kpis": summary,
             "alerts": [{"title": a.title, "severity": a.severity} for a in alerts[:5]],

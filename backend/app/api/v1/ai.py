@@ -26,6 +26,7 @@ from app.domain.schemas.ai import (
 from app.domain.services.ai_chat_service import AIChatService
 from app.domain.services.ai_service import AIService
 from app.domain.services.analytics_service import AnalyticsService
+from app.domain.services.workforce_access_policy import can_view_pay
 from app.domain.services.workforce_intelligence_service import WorkforceIntelligenceService
 from app.domain.services.errors import NotFoundError
 from app.domain.services.usage_service import METRIC_AI_SUMMARIES, UsageService
@@ -56,13 +57,15 @@ async def ai_health(
 
 @router.post("/summary", response_model=AISummaryOut)
 async def ai_summary(body: AISummaryRequest, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    await get_org_context(org_id=body.org_id, user=user, db=db)
+    ctx = await get_org_context(org_id=body.org_id, user=user, db=db)
     await UsageService(PlanRepo(db)).consume(body.org_id, METRIC_AI_SUMMARIES, delta=1)
     summary = await AnalyticsService(AnalyticsRepo(db)).summary(body.org_id, body.from_date, body.to_date)
     alerts = await AlertRepo(db).list_alerts(body.org_id, "OPEN")
     wf = WorkforceIntelligenceService(db)
     dash = await wf.dashboard_intelligence(org_id=body.org_id, as_of=body.to_date)
     rep = await wf.reports_summary(org_id=body.org_id, from_date=body.from_date, to_date=body.to_date)
+    if not can_view_pay(ctx.role):
+        rep = rep.without_pay()
     metrics = {
         "kpis": summary,
         "alerts": [{"title": a.title, "severity": a.severity} for a in alerts],
@@ -110,14 +113,16 @@ async def list_ai_chat_sessions(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    await get_org_context(org_id=org_id, user=user, db=db)
+    ctx = await get_org_context(org_id=org_id, user=user, db=db)
+    # Colleagues' chats can discuss pay, so people who may not see pay only get their own.
+    own_only = mine_only or not can_view_pay(ctx.role)
     sessions = await AIChatService(
         AIChatRepo(db),
         AnalyticsRepo(db),
         AlertRepo(db),
     ).list_sessions(
         org_id=org_id,
-        created_by_user_id=user.id if mine_only else None,
+        created_by_user_id=user.id if own_only else None,
         limit=limit,
     )
     return [AIChatSessionOut.model_validate(session, from_attributes=True) for session in sessions]
@@ -130,10 +135,14 @@ async def get_ai_chat_session(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    await get_org_context(org_id=org_id, user=user, db=db)
+    ctx = await get_org_context(org_id=org_id, user=user, db=db)
     svc = AIChatService(AIChatRepo(db), AnalyticsRepo(db), AlertRepo(db))
     try:
-        session, messages = await svc.get_session_with_messages(org_id=org_id, session_id=session_id)
+        session, messages = await svc.get_session_with_messages(
+            org_id=org_id,
+            session_id=session_id,
+            only_created_by=None if can_view_pay(ctx.role) else user.id,
+        )
     except NotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return AIChatSessionDetailOut(
@@ -148,7 +157,7 @@ async def ai_chat(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    await get_org_context(org_id=body.org_id, user=user, db=db)
+    ctx = await get_org_context(org_id=body.org_id, user=user, db=db)
     await UsageService(PlanRepo(db)).consume(body.org_id, METRIC_AI_SUMMARIES, delta=1)
     svc = AIChatService(AIChatRepo(db), AnalyticsRepo(db), AlertRepo(db), db=db)
     try:
@@ -159,6 +168,7 @@ async def ai_chat(
             message=body.message,
             from_date=body.from_date,
             to_date=body.to_date,
+            include_pay=can_view_pay(ctx.role),
         )
     except NotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc

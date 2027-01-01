@@ -8,6 +8,7 @@ from app.api.deps import get_current_user, get_org_context, resolve_workforce_or
 from app.db.session import get_db
 from app.domain.models.user import User
 from app.domain.schemas.workforce_intelligence import WorkforceDashboardIntelOut, WorkforceReportsSummaryOut
+from app.domain.services.workforce_access_policy import can_view_pay
 from app.domain.services.workforce_intelligence_service import WorkforceIntelligenceService
 
 router = APIRouter()
@@ -37,7 +38,8 @@ async def workforce_reports_summary(
     db: AsyncSession = Depends(get_db),
 ):
     resolved_org_id = await resolve_workforce_org_id_from_request(org_id, request, db)
-    await get_org_context(org_id=resolved_org_id, user=user, db=db)
-    return await WorkforceIntelligenceService(db).reports_summary(
+    ctx = await get_org_context(org_id=resolved_org_id, user=user, db=db)
+    summary = await WorkforceIntelligenceService(db).reports_summary(
         org_id=resolved_org_id, from_date=from_date, to_date=to_date
     )
+    return summary if can_view_pay(ctx.role) else summary.without_pay()

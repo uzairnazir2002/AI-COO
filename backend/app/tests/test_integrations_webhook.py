@@ -1,12 +1,15 @@
+import hashlib
+import time
+import uuid
 from importlib import reload
 from types import SimpleNamespace
-import hashlib
-import hmac
-import uuid
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives import serialization
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from jose import jwk, jwt
 
 
 class _FakeDb:
@@ -52,7 +55,6 @@ def integrations_module(monkeypatch):
     monkeypatch.setenv("SECRET_KEY", "test")
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://u:p@localhost:5432/db")
     monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
-    monkeypatch.setenv("PLAID_WEBHOOK_SECRET", "plaid-secret-test")
     from app.core.config import get_settings
     get_settings.cache_clear()
     import app.api.v1.integrations as integrations
@@ -78,32 +80,56 @@ def _app(integrations_module, monkeypatch):
     return app
 
 
-def _sig(secret: str, body: bytes) -> str:
-    return hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
+BODY = b'{"item_id":"item_123","webhook_type":"TRANSACTIONS","webhook_code":"SYNC_UPDATES_AVAILABLE"}'
 
 
-def test_plaid_webhook_rejects_invalid_signature(monkeypatch, integrations_module):
-    app = _app(integrations_module, monkeypatch)
-    client = TestClient(app)
-    payload = {"item_id": "item_123", "webhook_type": "TRANSACTIONS", "webhook_code": "SYNC_UPDATES_AVAILABLE"}
-    res = client.post(
-        "/api/v1/integrations/banks/plaid/webhook",
-        json=payload,
-        headers={"X-Plaid-Signature": "bad"},
-    )
-    assert res.status_code == 401
+@pytest.fixture
+def signer(monkeypatch):
+    from app.domain.services import bank_provider
+
+    private = ec.generate_private_key(ec.SECP256R1())
+    pem = private.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    ).decode()
+    public = jwk.construct(private.public_key(), "ES256").to_dict()
+
+    async def fake_post(self, path, payload):
+        assert (path, payload) == ("/webhook_verification_key/get", {"key_id": "key-1"})
+        return {"key": {**public, "expired_at": None}}
+
+    monkeypatch.setattr(bank_provider.PlaidBankProvider, "_post", fake_post)
+    monkeypatch.setattr(bank_provider, "_plaid_key_cache", {})
+
+    def sign(body=BODY, age=0, key=pem, alg="ES256"):
+        claims = {"iat": int(time.time()) - age, "request_body_sha256": hashlib.sha256(body).hexdigest()}
+        return jwt.encode(claims, key, algorithm=alg, headers={"kid": "key-1"})
+
+    return sign
 
 
-def test_plaid_webhook_enqueues_sync(monkeypatch, integrations_module):
-    app = _app(integrations_module, monkeypatch)
-    client = TestClient(app)
-    body = b'{"item_id":"item_123","webhook_type":"TRANSACTIONS","webhook_code":"SYNC_UPDATES_AVAILABLE"}'
-    signature = _sig("plaid-secret-test", body)
-    res = client.post(
-        "/api/v1/integrations/banks/plaid/webhook",
-        content=body,
-        headers={"Content-Type": "application/json", "X-Plaid-Signature": signature},
-    )
+def _post(integrations_module, monkeypatch, token):
+    client = TestClient(_app(integrations_module, monkeypatch))
+    headers = {"Content-Type": "application/json", **({"Plaid-Verification": token} if token else {})}
+    return client.post("/api/v1/integrations/banks/plaid/webhook", content=BODY, headers=headers)
+
+
+def test_plaid_webhook_enqueues_sync(monkeypatch, integrations_module, signer):
+    res = _post(integrations_module, monkeypatch, signer())
     assert res.status_code == 200, res.text
-    assert res.json()["ok"] is True
-    assert res.json()["enqueued"] == 1
+    assert res.json() == {"ok": True, "enqueued": 1}
+
+
+def test_plaid_webhook_rejects_forged_requests(monkeypatch, integrations_module, signer):
+    other = ec.generate_private_key(ec.SECP256R1()).private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    ).decode()
+    forged = {
+        "missing": None,
+        "garbage": "not-a-token",
+        "changed body": signer(body=b"{}"),
+        "replayed": signer(age=301),
+        "another key": signer(key=other),
+        "wrong algorithm": signer(key="shared-secret", alg="HS256"),
+    }
+    for name, token in forged.items():
+        assert _post(integrations_module, monkeypatch, token).status_code == 401, name

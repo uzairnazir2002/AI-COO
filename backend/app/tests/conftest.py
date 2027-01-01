@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 
+os.environ.setdefault("ENV", "development")
 os.environ.setdefault("SECRET_KEY", "pytest-secret-key-not-for-production")
 os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://ai_coo:ai_coo@localhost:5432/ai_coo")
 os.environ.setdefault("REDIS_URL", "redis://localhost:6379/1")
@@ -14,6 +15,18 @@ os.environ.setdefault("REDIS_URL", "redis://localhost:6379/1")
 from decimal import Decimal
 
 import pytest
+from cryptography.fernet import Fernet
+
+
+@pytest.fixture
+def production_env(monkeypatch):
+    """A valid production configuration; anything weaker refuses to start."""
+    monkeypatch.setenv("ENV", "production")
+    monkeypatch.setenv("SECRET_KEY", "pytest-production-secret-key-0123456789")
+    monkeypatch.setenv("MINIO_ACCESS_KEY", "pytest-app")
+    monkeypatch.setenv("MINIO_SECRET_KEY", "pytest-storage-secret")
+    monkeypatch.setenv("PII_ENCRYPTION_KEYS", "primary:" + Fernet.generate_key().decode())
+    monkeypatch.setenv("EXPOSE_INVITE_TOKEN_IN_RESPONSE", "false")
 
 
 @pytest.fixture

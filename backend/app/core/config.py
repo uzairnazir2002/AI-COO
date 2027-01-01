@@ -8,7 +8,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     app_name: str = Field(default="AI COO", alias="APP_NAME")
-    env: str = Field(default="development", alias="ENV")
+    # Anything other than development/test is treated as a real deployment and must be configured safely.
+    env: str = Field(default="production", alias="ENV")
     secret_key: str = Field(..., alias="SECRET_KEY")
     jwt_algorithm: str = Field(default="HS256", alias="JWT_ALGORITHM")
     access_token_expire_minutes: int = Field(default=15, alias="ACCESS_TOKEN_EXPIRE_MINUTES")
@@ -82,7 +83,7 @@ class Settings(BaseSettings):
     refresh_cookie_name: str = Field(default="ai_coo_refresh_token", alias="REFRESH_COOKIE_NAME")
     csrf_cookie_name: str = Field(default="ai_coo_csrf_token", alias="CSRF_COOKIE_NAME")
     csrf_header_name: str = Field(default="X-CSRF-Token", alias="CSRF_HEADER_NAME")
-    expose_invite_token_in_response: bool = Field(default=True, alias="EXPOSE_INVITE_TOKEN_IN_RESPONSE")
+    expose_invite_token_in_response: bool = Field(default=False, alias="EXPOSE_INVITE_TOKEN_IN_RESPONSE")
     mfa_totp_issuer: str = Field(default="AI COO", alias="MFA_TOTP_ISSUER")
     runtime_slo_window_seconds: int = Field(default=300, alias="RUNTIME_SLO_WINDOW_SECONDS")
     runtime_slo_p95_ms: float = Field(default=2000.0, alias="RUNTIME_SLO_P95_MS")
@@ -101,7 +102,6 @@ class Settings(BaseSettings):
     plaid_products: str = Field(default="transactions", alias="PLAID_PRODUCTS")
     plaid_country_codes: str = Field(default="US", alias="PLAID_COUNTRY_CODES")
     plaid_webhook_url: str = Field(default="", alias="PLAID_WEBHOOK_URL")
-    plaid_webhook_secret: str = Field(default="", alias="PLAID_WEBHOOK_SECRET")
 
     @model_validator(mode="after")
     def _validate_email_provider(self):
@@ -113,6 +113,34 @@ class Settings(BaseSettings):
                 raise ValueError("RESEND_API_KEY is required when EMAIL_PROVIDER=resend and EMAIL_DRY_RUN=false")
             if not (self.email_from_address or "").strip():
                 raise ValueError("EMAIL_FROM_ADDRESS is required when EMAIL_PROVIDER=resend and EMAIL_DRY_RUN=false")
+        return self
+
+    @property
+    def is_local(self) -> bool:
+        return self.env.strip().lower() in {"development", "test"}
+
+    @model_validator(mode="after")
+    def _refuse_unsafe_deployment(self):
+        if self.is_local:
+            return self
+        problems: list[str] = []
+        if len(self.secret_key) < 32 or "change-me" in self.secret_key.lower():
+            problems.append("SECRET_KEY must be a random value of at least 32 characters")
+        if "minioadmin" in {self.minio_access_key, self.minio_secret_key}:
+            problems.append("MINIO_ACCESS_KEY and MINIO_SECRET_KEY must not use the default login")
+        if not self.pii_encryption_keys.strip():
+            problems.append("PII_ENCRYPTION_KEYS is required")
+        if self.auth_cookie_mode and not self.auth_cookie_secure:
+            problems.append("COOKIE_SECURE must be true when AUTH_COOKIE_MODE is true")
+        if self.expose_invite_token_in_response:
+            problems.append("EXPOSE_INVITE_TOKEN_IN_RESPONSE must be false")
+        if self.stripe_secret_key and not self.stripe_webhook_secret:
+            problems.append("STRIPE_WEBHOOK_SECRET is required when STRIPE_SECRET_KEY is set")
+        if problems:
+            raise ValueError(
+                f"Unsafe settings for ENV={self.env} (use ENV=development on your own computer): "
+                + "; ".join(problems)
+            )
         return self
 
 

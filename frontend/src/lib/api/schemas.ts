@@ -837,7 +837,7 @@ export const workforceReportsSummarySchema = z.object({
   }),
   payroll: z.object({
     periods_overlapping: z.number(),
-    total_net_pay_in_range: z.string(),
+    total_net_pay_in_range: z.string().nullable(),
     unpaid_entries_in_overlapping_periods: z.number(),
   }),
   department_headcount: z.array(workforceDepartmentHeadcountRowSchema),

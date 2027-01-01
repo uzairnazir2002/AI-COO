@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
@@ -194,24 +193,19 @@ class PaymentIntegrationService:
         raise ValueError("Invalid Stripe event payload: unable to normalize event")
 
     def _construct_stripe_event(self, *, payload: bytes, signature_header: str | None) -> dict[str, Any]:
-        if self.stripe_webhook_secret:
-            if not signature_header:
-                raise ValueError("Missing Stripe signature header")
-            try:
-                event = stripe.Webhook.construct_event(
-                    payload=payload,
-                    sig_header=signature_header,
-                    secret=self.stripe_webhook_secret,
-                )
-                return self._normalize_event(event)
-            except Exception as exc:
-                raise ValueError(f"Invalid Stripe webhook signature: {exc}") from exc
+        if not self.stripe_webhook_secret:
+            raise ValueError("Stripe webhooks are not configured: STRIPE_WEBHOOK_SECRET is missing")
+        if not signature_header:
+            raise ValueError("Missing Stripe signature header")
         try:
-            parsed = json.loads(payload.decode("utf-8"))
-            event = stripe.Event.construct_from(parsed, self.stripe_secret_key)
+            event = stripe.Webhook.construct_event(
+                payload=payload,
+                sig_header=signature_header,
+                secret=self.stripe_webhook_secret,
+            )
             return self._normalize_event(event)
         except Exception as exc:
-            raise ValueError(f"Invalid Stripe webhook payload: {exc}") from exc
+            raise ValueError(f"Invalid Stripe webhook signature: {exc}") from exc
 
     async def _resolve_org_and_connection(
         self, *, event: dict, obj: dict

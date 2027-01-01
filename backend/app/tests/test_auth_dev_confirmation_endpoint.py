@@ -72,11 +72,9 @@ def test_dev_confirmation_token_returns_latest_token(monkeypatch):
     get_settings.cache_clear()
 
 
-def test_dev_confirmation_token_hidden_outside_development(monkeypatch):
-    monkeypatch.setenv("SECRET_KEY", "test")
+def test_dev_confirmation_token_hidden_outside_development(monkeypatch, production_env):
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://u:p@localhost:5432/db")
     monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
-    monkeypatch.setenv("ENV", "production")
 
     from app.core.config import get_settings
 

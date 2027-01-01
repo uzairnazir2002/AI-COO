@@ -22,6 +22,7 @@ from app.domain.schemas.workforce_intelligence import (
     WorkforceLaborCostPeriodOut,
     WorkforceLeaveSummaryOut,
     WorkforcePayrollSummaryOut,
+    PAYROLL_LINE_PREFIX,
     WorkforceReportsSummaryOut,
 )
 
@@ -311,7 +312,7 @@ class WorkforceIntelligenceService:
             f"{present_days} present / {absent_days} absent person-days.",
             f"Late flags: {late_incidents}; missing check-outs: {missing_checkouts}.",
             f"Leave: {int(pending_leave or 0)} pending; {int(approved_leave_overlap or 0)} approved requests overlap the range.",
-            f"Payroll: {int(periods_overlapping or 0)} periods overlap range; net pay total {total_net} "
+            f"{PAYROLL_LINE_PREFIX}{int(periods_overlapping or 0)} periods overlap range; net pay total {total_net} "
             f"across overlapping periods; {int(unpaid_in_range or 0)} unpaid entries in those periods.",
             f"Active headcount by department: {len(department_headcount)} group(s).",
         ]

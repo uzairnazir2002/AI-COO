@@ -29,7 +29,6 @@ Use this checklist before every staging/production release.
 - `STRIPE_SECRET_KEY`
 - `STRIPE_WEBHOOK_SECRET`
 - `PLAID_SECRET`
-- `PLAID_WEBHOOK_SECRET`
 
 ## 4) Rotation cadence
 

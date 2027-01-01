@@ -12,6 +12,8 @@ import { useConfirmRegistration, useResendConfirmation } from "@/features/auth/h
 export default function ConfirmPage() {
   const router = useRouter();
   const [token, setToken] = useState("");
+  /** Token from the emailed link. Only this one is submitted automatically, never text being typed. */
+  const [linkToken, setLinkToken] = useState("");
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [email, setEmail] = useState<string | null>(null);
@@ -24,16 +26,18 @@ export default function ConfirmPage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
-    setToken(params.get("token") || "");
+    const fromLink = params.get("token") || "";
+    setToken(fromLink);
+    setLinkToken(fromLink);
     setEmail(params.get("email"));
   }, []);
 
   useEffect(() => {
-    if (!token) return;
+    if (!linkToken) return;
     let cancelled = false;
     (async () => {
       try {
-        await confirm.mutateAsync({ token });
+        await confirm.mutateAsync({ token: linkToken });
         if (!cancelled) router.replace("/auth/login");
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "Confirmation failed");
@@ -42,9 +46,9 @@ export default function ConfirmPage() {
     return () => {
       cancelled = true;
     };
-    // run once when token is parsed
+    // run once when the link has been read
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token]);
+  }, [linkToken]);
 
   useEffect(() => {
     if (cooldown <= 0) return;

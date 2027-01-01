@@ -52,6 +52,7 @@ jobs:
       run:
         working-directory: backend
     env:
+      ENV: development
       SECRET_KEY: ci-migration-secret
       DATABASE_URL: postgresql+asyncpg://ai_coo:ai_coo@localhost:5432/ai_coo
       REDIS_URL: redis://localhost:6379/0
@@ -443,7 +444,6 @@ jobs:
       PLAID_ENV: sandbox
       PLAID_PRODUCTS: transactions
       PLAID_COUNTRY_CODES: US
-      PLAID_WEBHOOK_SECRET: ${{ secrets.PLAID_WEBHOOK_SECRET }}
       PLAID_TEST_INSTITUTION_ID: ins_109508
     steps:
       - uses: actions/checkout@v4
@@ -469,7 +469,6 @@ jobs:
             echo "PLAID_ENV=${PLAID_ENV}"
             echo "PLAID_PRODUCTS=${PLAID_PRODUCTS}"
             echo "PLAID_COUNTRY_CODES=${PLAID_COUNTRY_CODES}"
-            echo "PLAID_WEBHOOK_SECRET=${PLAID_WEBHOOK_SECRET:-plaid-ci-webhook-secret}"
             echo "PLAID_WEBHOOK_URL=https://example.com/plaid-ci-webhook"
             echo "AUTH_COOKIE_MODE=false"
             echo "COOKIE_SECURE=false"

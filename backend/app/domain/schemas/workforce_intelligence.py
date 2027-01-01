@@ -4,6 +4,9 @@ from datetime import date
 from pydantic import BaseModel, Field
 
 
+PAYROLL_LINE_PREFIX = "Payroll: "
+
+
 class WorkforceDashboardIntelOut(BaseModel):
     org_id: uuid.UUID
     as_of: date
@@ -41,7 +44,7 @@ class WorkforceLeaveSummaryOut(BaseModel):
 
 class WorkforcePayrollSummaryOut(BaseModel):
     periods_overlapping: int = 0
-    total_net_pay_in_range: str = "0.00"
+    total_net_pay_in_range: str | None = "0.00"  # None when the viewer may not see pay
     unpaid_entries_in_overlapping_periods: int = 0
 
 
@@ -68,4 +71,21 @@ class WorkforceReportsSummaryOut(BaseModel):
     department_headcount: list[WorkforceDepartmentHeadcountOut] = Field(default_factory=list)
     labor_cost_by_period: list[WorkforceLaborCostPeriodOut] = Field(default_factory=list)
     summary_lines: list[str] = Field(default_factory=list, max_length=20)
+
+    def without_pay(self) -> "WorkforceReportsSummaryOut":
+        """Copy for people who may not see pay: counts stay, amounts go."""
+        payroll = self.payroll.model_copy(update={"total_net_pay_in_range": None})
+        counts = (
+            f"{PAYROLL_LINE_PREFIX}{payroll.periods_overlapping} periods overlap range; "
+            f"{payroll.unpaid_entries_in_overlapping_periods} unpaid entries in those periods."
+        )
+        return self.model_copy(
+            update={
+                "payroll": payroll,
+                "labor_cost_by_period": [],
+                "summary_lines": [
+                    counts if line.startswith(PAYROLL_LINE_PREFIX) else line for line in self.summary_lines
+                ],
+            }
+        )
 

@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 from app.core.config import get_settings
+from app.core.secret_crypto import decrypt_secret, encrypt_secret
 from app.domain.models.bank_account import BankAccount
 from app.domain.models.bank_connection import BankConnection
 from app.domain.models.bank_sync_run import BankSyncRun
@@ -123,10 +124,11 @@ class BankIntegrationService:
         cursor = cursor_before
 
         try:
+            access_token = decrypt_secret(connection.access_token_ref)
             loops = 0
             while loops < 10:
                 loops += 1
-                batch = await self.provider.sync_transactions(access_token_ref=connection.access_token_ref, cursor=cursor)
+                batch = await self.provider.sync_transactions(access_token_ref=access_token, cursor=cursor)
                 cursor = batch.next_cursor
                 rows = [row for row in batch.transactions if not row.pending]
                 fetched_count += len(rows)
@@ -234,7 +236,7 @@ class BankIntegrationService:
                 external_item_id=exchange.external_item_id,
                 institution_id=exchange.institution_id,
                 institution_name=institution_name,
-                access_token_ref=exchange.access_token_ref,
+                access_token_ref=encrypt_secret(exchange.access_token_ref),
                 last_error=None,
             )
         else:
@@ -243,7 +245,7 @@ class BankIntegrationService:
             connection.external_item_id = exchange.external_item_id
             connection.institution_id = exchange.institution_id
             connection.institution_name = institution_name
-            connection.access_token_ref = exchange.access_token_ref
+            connection.access_token_ref = encrypt_secret(exchange.access_token_ref)
             connection.last_error = None
             connection.revoked_at = None
         connection = await self.repo.save_connection(connection)

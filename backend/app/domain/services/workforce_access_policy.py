@@ -80,3 +80,8 @@ async def build_workforce_access_scope(
         team_employee_ids=team_employee_ids,
     )
 
+
+
+def can_view_pay(role: str) -> bool:
+    """Only owners and editors see salaries, net pay and payroll totals."""
+    return role in {"OWNER", "EDITOR"}
