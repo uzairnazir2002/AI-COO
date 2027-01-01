@@ -41,6 +41,7 @@ const metricLabels: Record<string, string> = {
 export function DashboardPageClient() {
   const data = useDashboardData();
   const onboarding = useOnboardingProgress();
+  const isDemo = useAppStore((s) => Boolean(s.user?.demo_expires_at));
   const queryClient = useQueryClient();
   const router = useRouter();
   const pathname = usePathname();
@@ -115,7 +116,7 @@ export function DashboardPageClient() {
         }
       />
 
-      {onboarding.orgId && onboarding.loaded && !onboarding.isComplete ? (
+      {onboarding.orgId && onboarding.loaded && !onboarding.isComplete && !isDemo ? (
         <OnboardingProgressRail
           completedCount={onboarding.completedCount}
           totalSteps={onboarding.steps.length}

@@ -83,7 +83,7 @@ async def _for_all():
         control = await ScheduleRepo(db).get("weekly-reports")
         if control and control.paused:
             return 0
-        rows = await db.execute(select(Organization.id))
+        rows = await db.execute(select(Organization.id).where(Organization.demo_expires_at.is_(None)))
         org_ids = [str(r[0]) for r in rows.all()]
     for oid in org_ids:
         generate_weekly_report.delay(oid, week_start.isoformat(), None, None, None)

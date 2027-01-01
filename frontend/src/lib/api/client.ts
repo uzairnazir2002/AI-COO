@@ -5,7 +5,7 @@ import { z } from "zod";
 import { apiPaths } from "@/lib/api/endpoints";
 import { emitApiClientEvent } from "@/lib/api/events";
 import { meSchema, tokenSchema, type MeResponse, type TokenResponse } from "@/lib/api/schemas";
-import { clearTokens, getAccessToken, getRefreshToken, setTokens } from "@/lib/auth/tokens";
+import { clearTokens, getAccessToken, getRefreshToken, rememberDemo, setTokens } from "@/lib/auth/tokens";
 
 const baseUrl = process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
 const authMode = process.env.NEXT_PUBLIC_AUTH_MODE || "bearer";
@@ -214,5 +214,6 @@ export async function logout(refreshTokenValue?: string) {
     });
   } finally {
     clearTokens();
+    rememberDemo(false);
   }
 }

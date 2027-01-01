@@ -79,6 +79,11 @@ class Settings(BaseSettings):
     ai_country_header: str = Field(default="", alias="AI_COUNTRY_HEADER")
     ai_daily_questions_per_user: int = Field(default=20, ge=0, alias="AI_DAILY_QUESTIONS_PER_USER")
     ai_daily_questions_total: int = Field(default=150, ge=0, alias="AI_DAILY_QUESTIONS_TOTAL")
+    # One-click demo: each visitor gets a private copy of a made-up business that is deleted when its time is up.
+    demo_enabled: bool = Field(default=False, alias="DEMO_ENABLED")
+    demo_hours: int = Field(default=24, ge=1, alias="DEMO_HOURS")
+    demo_max_active: int = Field(default=100, ge=1, alias="DEMO_MAX_ACTIVE")
+    demo_starts_per_visitor: int = Field(default=10, ge=1, alias="DEMO_STARTS_PER_VISITOR")
     ai_openai_api_key: str = Field(default="", alias="AI_OPENAI_API_KEY")
     ai_openai_model: str = Field(default="gpt-4o-mini", alias="AI_OPENAI_MODEL")
     ai_openai_base_url: str = Field(default="https://api.openai.com/v1", alias="AI_OPENAI_BASE_URL")

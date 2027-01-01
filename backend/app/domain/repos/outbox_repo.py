@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.repos.dead_letter_repo import DeadLetterRepo
+from app.domain.models.organization import Organization
 from app.domain.models.outbox_event import OutboxEvent
 from app.utils.time import utc_now
 
@@ -24,11 +25,13 @@ class OutboxRepo:
         dedupe_key: str | None = None,
         max_attempts: int = 5,
     ) -> OutboxEvent:
+        # A demo never sends real email: a stranger could type any address into it.
+        unsent = event_type == "email.send" and org_id is not None and await self._is_demo(org_id)
         event = OutboxEvent(
             org_id=org_id,
             event_type=event_type,
             payload=payload,
-            status="PENDING",
+            status="SENT_DRY_RUN" if unsent else "PENDING",
             attempts=0,
             max_attempts=max_attempts,
             available_at=utc_now(),
@@ -50,6 +53,9 @@ class OutboxRepo:
         if not existing:
             raise RuntimeError("Outbox dedupe insert failed but existing event not found")
         return existing
+
+    async def _is_demo(self, org_id: uuid.UUID) -> bool:
+        return await self.db.scalar(select(Organization.demo_expires_at).where(Organization.id == org_id)) is not None
 
     async def claim_pending(self, *, limit: int = 100) -> list[OutboxEvent]:
         now = utc_now()

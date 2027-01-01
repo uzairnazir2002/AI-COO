@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Bell, MessageCircleQuestion, Wallet } from "lucide-react";
 
 const points = [
@@ -12,10 +13,10 @@ export function AuthLayout({ title, description, children }: { title: string; de
     <div className="grid min-h-dvh lg:grid-cols-2">
       <main className="flex items-center justify-center px-5 py-10">
         <div className="w-full max-w-sm">
-          <p className="flex items-center gap-2.5 font-semibold">
+          <Link href="/" className="inline-flex items-center gap-2.5 rounded-lg font-semibold">
             <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground">AI</span>
             AI COO
-          </p>
+          </Link>
           <h1 className="mt-8 text-3xl font-semibold">{title}</h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
           <div className="mt-8">{children}</div>

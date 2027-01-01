@@ -77,6 +77,7 @@ class MeUser(BaseModel):
     id: uuid.UUID
     email: str
     created_at: datetime
+    demo_expires_at: datetime | None = None
 
 
 class MeOut(BaseModel):
@@ -158,3 +159,7 @@ class DeletionRequestOut(BaseModel):
     ok: bool
     request_id: uuid.UUID
     delete_after: datetime
+
+
+class DemoStartIn(BaseModel):
+    timezone: str | None = Field(default=None, max_length=64)

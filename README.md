@@ -15,6 +15,7 @@ AI COO is a multi-tenant web app. Each organization gets its own data, members a
 | People | Employees, attendance, leave, payroll with payslips, HR policies and announcements |
 | Stock | Items, movements, purchase orders and stock-out risk |
 | Attention | Alerts, weekly PDF reports, notifications, and an AI assistant that answers from real data, shows its sources and asks before it changes anything |
+| Demo | One click opens a private made-up business that deletes itself after a day ([how it works](docs/operations/demo.md)) |
 | Control | Owner, editor, manager and viewer roles, MFA, audit log, encrypted personal data |
 
 ## Run it
@@ -28,7 +29,8 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Open <http://localhost:3000> and create an account.
+Open <http://localhost:3000> and press **Try the live demo**. You get your own copy of a made-up cleaning company with a
+year of history, and no account is needed. Or create an account to start empty.
 
 Emails are not sent in development. To confirm a new account, open
 `http://localhost:8000/api/v1/auth/dev/confirmation-token?email=YOUR_EMAIL`, copy the token, and on the

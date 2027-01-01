@@ -98,6 +98,10 @@ export function LoginForm({ returnTo }: { returnTo?: string | null }) {
           <Link className="text-primary underline-offset-4 hover:underline" href="/auth/register">
             Create an account
           </Link>
+          {" or "}
+          <Link className="text-primary underline-offset-4 hover:underline" href="/demo">
+            try the demo
+          </Link>
         </p>
       </form>
     </AuthLayout>

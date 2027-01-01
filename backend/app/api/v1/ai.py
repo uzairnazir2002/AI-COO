@@ -242,6 +242,8 @@ async def ai_chat(
     ctx = await get_org_context(org_id=body.org_id, user=user, db=db)
     await UsageService(PlanRepo(db)).consume(body.org_id, METRIC_AI_SUMMARIES, delta=1)
     await AIUsageService(db).take_user_question(user.id)
+    if visitor := getattr(user, "demo_visitor", None):
+        await AIUsageService(db).take_visitor_question(visitor)
     try:
         message = await AIChatService(AIChatRepo(db), db).chat(
             org_id=body.org_id,

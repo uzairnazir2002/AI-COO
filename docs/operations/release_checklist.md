@@ -40,6 +40,12 @@ Env-gated suites (required for full production candidate):
 - [ ] Alembic downgrade smoke path verified in CI (`migration-safety`).
 - [ ] Post-migration schema sanity checks pass (critical tables/indexes present).
 
+## 4b. Demo (When `DEMO_ENABLED=true`)
+
+- [ ] `FORWARDED_ALLOW_IPS` is set for the host's proxy, so visitors are counted separately.
+- [ ] `NEXT_PUBLIC_SITE_URL` was set when the website was built.
+- [ ] `/demo` opens a demo, and old demos are removed. See [the demo](demo.md).
+
 ## 5. AI Live-Mode Readiness (When Enabled)
 
 - [ ] `AI_PROVIDER` and, before going public, `AI_COUNTRY_HEADER` configured in staging/prod as intended.

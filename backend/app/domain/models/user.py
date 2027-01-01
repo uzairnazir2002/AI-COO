@@ -18,4 +18,7 @@ class User(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     mfa_secret_encrypted: Mapped[str | None] = mapped_column(String(512), nullable=True)
     mfa_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     mfa_recovery_code_hashes: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    # Set only for demo visitors: when this account and its business are deleted, and who started it (a hash).
+    demo_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    demo_visitor: Mapped[str | None] = mapped_column(String(32), nullable=True)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)

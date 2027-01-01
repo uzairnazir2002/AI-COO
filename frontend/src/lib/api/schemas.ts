@@ -12,6 +12,7 @@ export const meSchema = z.object({
     id: z.string().uuid(),
     email: z.string().email(),
     created_at: z.string(),
+    demo_expires_at: z.string().nullable().optional(),
   }),
   orgs: z.array(
     z.object({

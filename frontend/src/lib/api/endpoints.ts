@@ -1,6 +1,7 @@
 export const apiPaths = {
   register: "/api/v1/auth/register",
   login: "/api/v1/auth/login",
+  demo: "/api/v1/auth/demo",
   confirm: "/api/v1/auth/confirm",
   resendConfirmation: "/api/v1/auth/resend-confirmation",
   inviteAccept: "/api/v1/auth/invite/accept",

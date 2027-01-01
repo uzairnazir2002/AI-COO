@@ -49,6 +49,16 @@ class AIUsageService:
                 f"You have used all {limit} questions for today. You can ask again tomorrow (the day starts at 00:00 UTC)."
             )
 
+    async def take_visitor_question(self, visitor: str) -> None:
+        """Demo accounts are free to make, so their questions are also counted per visitor."""
+        limit = self.settings.ai_daily_questions_per_user
+        if not await self._take(f"visitor:{visitor}", limit):
+            raise LimitExceededError(f"You have used all {limit} demo questions for today. You can ask again tomorrow.")
+
+    async def take_demo_start(self, visitor: str) -> None:
+        if not await self._take(f"demo:{visitor}", self.settings.demo_starts_per_visitor):
+            raise LimitExceededError("You have started the demo many times today. Please try again tomorrow.")
+
     async def take_ai_answer(self) -> bool:
         """False when the whole app has used its AI answers for today; plain answers still work."""
         return await self._take(APP_SCOPE, self.settings.ai_daily_questions_total)

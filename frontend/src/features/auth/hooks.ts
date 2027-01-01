@@ -14,7 +14,7 @@ import {
   type TokenResponse,
 } from "@/lib/api/schemas";
 import { qk } from "@/lib/query/keys";
-import { setTokens } from "@/lib/auth/tokens";
+import { rememberDemo, setTokens } from "@/lib/auth/tokens";
 
 export function useLogin() {
   const toast = useToast();
@@ -30,6 +30,7 @@ export function useLogin() {
         schema: tokenSchema,
       }),
     onSuccess: async (data) => {
+      rememberDemo(false);
       if (!cookie && data.access_token && data.refresh_token) {
         setTokens(data.access_token, data.refresh_token);
       }

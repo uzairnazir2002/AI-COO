@@ -7,6 +7,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.core.demo import refuse_in_demo
 from app.core.security import decode_token
 from app.db.session import get_db
 from app.domain.models.user import User
@@ -44,6 +45,7 @@ async def get_current_user(
         raise HTTPException(status_code=401, detail="User not found")
     if not user.is_active:
         raise HTTPException(status_code=401, detail="Account is not active")
+    refuse_in_demo(user, request)
     return user
 
 

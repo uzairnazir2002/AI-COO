@@ -43,6 +43,10 @@ celery_app.conf.update(
             "task": "app.jobs.tasks.privacy.purge_deletion_requests",
             "schedule": crontab(minute=30, hour=2),
         },
+        "expired-demos": {
+            "task": "app.jobs.tasks.privacy.delete_expired_demos",
+            "schedule": crontab(minute=45),
+        },
         "bank-sync-active-connections": {
             "task": "app.jobs.tasks.banks.sync_all_active_bank_connections",
             "schedule": crontab(minute="*/30"),

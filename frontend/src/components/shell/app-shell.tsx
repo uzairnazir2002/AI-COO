@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useLocations } from "@/features/locations/hooks";
 import { useOrgEventFeed } from "@/features/notifications/hooks";
+import { DemoNotice } from "@/features/demo/demo-notice";
 import { logout } from "@/lib/api/client";
 import { canEdit } from "@/lib/auth/rbac";
 import { canSeeSystem } from "@/lib/ux/experience";
@@ -123,6 +124,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className={cn("min-w-0", isMdUp && "h-dvh overflow-y-auto")}>
+        <DemoNotice />
         <header className="sticky top-0 z-20 border-b border-border bg-background">
           <div className="mx-auto flex w-full max-w-[1400px] flex-wrap items-center gap-2 px-4 py-2.5 md:px-6">
             <div className="min-w-0 flex-1 md:max-w-56 md:flex-none">
@@ -193,14 +195,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               ) : null}
               <NotificationCenter streamStatus={streamStatus} />
               <ProfileMenu
-                email={user?.email}
+                email={user?.demo_expires_at ? "Demo visitor" : user?.email}
                 role={role}
                 experienceTier={experienceTier}
                 onExperienceTierChange={setExperienceTier}
                 onLogout={async () => {
+                  const home = user?.demo_expires_at ? "/" : "/auth/login";
                   await logout();
                   clearSession();
-                  router.replace("/auth/login");
+                  router.replace(home);
                 }}
               />
             </div>

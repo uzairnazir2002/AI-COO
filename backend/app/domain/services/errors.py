@@ -20,3 +20,7 @@ class ConflictError(AppError):
 
 class LimitExceededError(AppError):
     status_code = 429
+
+
+class UnavailableError(AppError):
+    status_code = 503

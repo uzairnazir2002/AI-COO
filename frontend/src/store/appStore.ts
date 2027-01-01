@@ -10,7 +10,13 @@ export type OrgRole = "OWNER" | "EDITOR" | "MANAGER" | "VIEWER";
 export type ExperienceTier = "simple" | "standard" | "advanced";
 
 export type MeOrg = { org_id: string; role: OrgRole; name: string; currency: string; timezone: string };
-export type MeUser = { id: string; email: string; created_at: string };
+export type MeUser = {
+  id: string;
+  email: string;
+  created_at: string;
+  /** Set only for demo visitors: when their made-up business is deleted. */
+  demo_expires_at?: string | null;
+};
 
 type AppState = {
   selectedOrgId: string | null;

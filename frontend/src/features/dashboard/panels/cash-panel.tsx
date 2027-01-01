@@ -45,8 +45,8 @@ function BigNumber({
   onClick: () => void;
 }) {
   return (
-    <button type="button" onClick={onClick} className="group w-full space-y-1 p-5 text-left hover:bg-muted/50 md:p-6">
-      <span className="flex items-center justify-between text-sm text-muted-foreground">
+    <button type="button" onClick={onClick} className="group flex w-full flex-col space-y-1 p-5 text-left hover:bg-muted/50 md:p-6">
+      <span className="flex w-full items-center justify-between text-sm text-muted-foreground">
         {label}
         <span className="flex items-center text-xs text-primary">
           How?

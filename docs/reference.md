@@ -37,6 +37,7 @@ This README describes the repository reevaluated on **September 15, 2026**, at b
 | Area | Implemented capabilities |
 | --- | --- |
 | Accounts | Registration/confirmation/resend, login/refresh/logout, current user, invite acceptance, MFA/recovery, session management, reauth, deletion requests |
+| Demo | `/demo` starts a private made-up business without sign-up; it expires and is deleted (see [the demo](operations/demo.md)) |
 | Organizations | Create/switch, membership/invitations/roles, thresholds, owner policy, plan/usage, billing/deletion visibility |
 | Dashboard | Cash, MTD revenue/expense/net/burn, cashflow, budget variance, location benchmark, alerts and AI |
 | Transactions | CRUD, search/filters/pagination, inline editing, category remap, CSV preview/commit/profiles/history/error download |
@@ -2220,6 +2221,10 @@ Code defaults come from Settings; exported variables and the example template ca
 | `AI_COUNTRY_HEADER` | `str` | `''` | `ai_country_header` |
 | `AI_DAILY_QUESTIONS_PER_USER` | `int` | `20` | `ai_daily_questions_per_user` |
 | `AI_DAILY_QUESTIONS_TOTAL` | `int` | `150` | `ai_daily_questions_total` |
+| `DEMO_ENABLED` | `bool` | `False` | `demo_enabled` |
+| `DEMO_HOURS` | `int` | `24` | `demo_hours` |
+| `DEMO_MAX_ACTIVE` | `int` | `100` | `demo_max_active` |
+| `DEMO_STARTS_PER_VISITOR` | `int` | `10` | `demo_starts_per_visitor` |
 | `AI_OPENAI_API_KEY` | `str` | `''` | `ai_openai_api_key` |
 | `AI_OPENAI_MODEL` | `str` | `'gpt-4o-mini'` | `ai_openai_model` |
 | `AI_OPENAI_BASE_URL` | `str` | `'https://api.openai.com/v1'` | `ai_openai_base_url` |

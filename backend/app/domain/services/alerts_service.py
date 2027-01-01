@@ -30,6 +30,9 @@ from app.domain.services.budget_service import BudgetService
 from app.domain.services.inventory_service import InventoryService
 
 
+MIN_SPIKE = Decimal("1.25")
+
+
 def _count(number: int, noun: str) -> str:
     return f"1 {noun} is" if number == 1 else f"{number} {noun}s are"
 
@@ -761,7 +764,8 @@ class AlertsService:
                     detection_method = "MULTIPLIER"
                     score = spike_multiplier
 
-            if is_spike and baseline > 0:
+            # Very steady costs look unusual after a tiny change, so the change must also be worth reading about.
+            if is_spike and baseline > 0 and latest >= baseline * MIN_SPIKE:
                 variance = ((latest - baseline) / baseline * Decimal("100")).quantize(Decimal("0.01"))
                 suffix = self._location_suffix(location)
                 created += await self._raise_alert(

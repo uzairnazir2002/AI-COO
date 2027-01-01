@@ -18,7 +18,11 @@ const displayFont = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "AI COO",
+  // Link previews need full addresses: set NEXT_PUBLIC_SITE_URL to the public address when building.
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
+  title: { default: "AI COO", template: "%s | AI COO" },
+  openGraph: { type: "website", siteName: "AI COO" },
+  twitter: { card: "summary_large_image" },
   description: "See how your business is doing: cash, costs, team and stock in one place, with an assistant that answers from your own numbers.",
 };
 

@@ -25,6 +25,7 @@ from app.domain.schemas.auth import (
     AccountDeletionRequestIn,
     ConfirmIn,
     DeletionRequestOut,
+    DemoStartIn,
     DevConfirmationTokenOut,
     InviteAcceptIn,
     LoginIn,
@@ -52,6 +53,7 @@ from app.domain.schemas.auth import (
 )
 from app.domain.schemas.privacy import DeletionRequestItemOut, DeletionRequestListOut
 from app.domain.services.auth_service import AuthService
+from app.domain.services.demo_service import DemoService
 from app.domain.services.errors import UnauthorizedError
 from app.domain.services.privacy_service import PrivacyService
 from app.domain.repos.deletion_repo import DeletionRepo
@@ -141,6 +143,20 @@ async def register(request: Request, response: Response, body: RegisterIn, db: A
         expires_in=body_token.expires_in,
         account_confirmed=False,
     )
+
+
+@router.post("/demo", response_model=TokenOut)
+async def start_demo(request: Request, response: Response, body: DemoStartIn, db: AsyncSession = Depends(get_db)):
+    """Sign the visitor in to their own copy of a made-up business. No email or password needed."""
+    await enforce_auth_rate_limit(request, "demo", 5)
+    user = await DemoService(db).start(
+        ip_address=request.client.host if request.client else None, timezone_name=body.timezone
+    )
+    svc = AuthService(AuthRepo(db), OrgRepo(db), AuditRepo(db), OutboxRepo(db))
+    tok = await svc.issue_registration_tokens(user.id, request)
+    _set_auth_cookies(response, tok.access_token, tok.refresh_token)
+    await db.commit()
+    return _token_response(tok)
 
 
 @router.post("/login", response_model=TokenOut)
@@ -335,7 +351,12 @@ async def me(user: User = Depends(get_current_user), db: AsyncSession = Depends(
     business = await repo.business_settings_for_user(user.id)
     defaults = (DEFAULT_CURRENCY, DEFAULT_TIMEZONE)
     return MeOut(
-        user=MeUser(id=user.id, email=user.email, created_at=user.created_at),
+        user=MeUser(
+            id=user.id,
+            email=user.email,
+            created_at=user.created_at,
+            demo_expires_at=getattr(user, "demo_expires_at", None),
+        ),
         orgs=[
             MeOrg(org_id=o.id, role=str(m.role), name=o.name, currency=currency, timezone=timezone_name)
             for o, m in orgs
